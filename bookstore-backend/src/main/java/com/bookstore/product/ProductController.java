@@ -20,8 +20,9 @@ public class ProductController {
     public ResponseEntity<PagedProductResponse> getProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
-            @RequestParam(defaultValue = "newest") String sort
+            @RequestParam(defaultValue = "newest") String sort,
+            @RequestParam(required = false) Long categoryId
     ) {
-        return ResponseEntity.ok(productService.getProducts(page, size, sort));
+        return ResponseEntity.ok(productService.getProducts(page, size, sort, categoryId));
     }
 }

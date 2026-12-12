@@ -1,5 +1,12 @@
 import axiosClient from './axiosClient';
 
+export interface CategoryItem {
+  categoryId: number;
+  name: string;
+  description: string | null;
+  productCount: number;
+}
+
 export interface ProductListItem {
   productId: number;
   name: string;
@@ -23,16 +30,23 @@ export interface PagedProductResponse {
 export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc';
 
 export const productApi = {
+  getCategories: async (): Promise<CategoryItem[]> => {
+    const response = await axiosClient.get<CategoryItem[]>('/categories');
+    return response.data;
+  },
+
   getProducts: async (params?: {
     page?: number;
     size?: number;
     sort?: ProductSortOption;
+    categoryId?: number;
   }): Promise<PagedProductResponse> => {
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
         size: params?.size ?? 12,
         sort: params?.sort ?? 'newest',
+        ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
       },
     });
     return response.data;
