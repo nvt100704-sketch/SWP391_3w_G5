@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient';
+import { AuthUser } from '../utils/authStorage';
 
 export interface RegisterRequest {
   fullName: string;
@@ -15,6 +16,17 @@ export interface VerifyEmailRequest {
 
 export interface ResendOtpRequest {
   email: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse extends AuthUser {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
 }
 
 export interface MessageResponse {
@@ -35,6 +47,11 @@ export const authApi = {
 
   resendOtp: async (payload: ResendOtpRequest): Promise<MessageResponse> => {
     const response = await axiosClient.post<MessageResponse>('/auth/resend-otp', payload);
+    return response.data;
+  },
+
+  login: async (payload: LoginRequest): Promise<LoginResponse> => {
+    const response = await axiosClient.post<LoginResponse>('/auth/login', payload);
     return response.data;
   },
 };
