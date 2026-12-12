@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { authApi, MessageResponse } from '../api/authApi';
+import { authApi } from '../api/authApi';
 import { ApiErrorResponse } from '../api/axiosClient';
 import { Header } from '../components/Header';
 import { FormInput } from '../components/FormInput';
@@ -16,13 +16,13 @@ interface FormValues {
 type FormErrors = Partial<Record<keyof FormValues, string>>;
 
 export const RegisterPage: React.FC = () => {
+  const navigate = useNavigate();
   const [values, setValues] = useState<FormValues>({
     email: '',
     password: '',
   });
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string>('');
-  const [successData, setSuccessData] = useState<MessageResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -68,7 +68,7 @@ export const RegisterPage: React.FC = () => {
         password: values.password,
         confirmPassword: values.password,
       });
-      setSuccessData(response);
+      navigate('/verify-email', { state: { email: response.email } });
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
         const data = err.response.data;
@@ -133,70 +133,44 @@ export const RegisterPage: React.FC = () => {
             </h1>
           </header>
 
-          {successData ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <Alert type="success" message={successData.message} />
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  color: 'var(--color-text-secondary)',
-                  textAlign: 'center',
-                }}
-              >
-                Mã OTP đã được gửi tới <strong>{successData.email}</strong>
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  window.location.href = `/verify-email?email=${encodeURIComponent(successData.email)}`;
-                }}
-              >
-                Tiếp tục xác thực OTP
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
+            {serverError && <Alert type="error" message={serverError} />}
+
+            <FormInput
+              label="Email"
+              name="email"
+              type="email"
+              inputMode="email"
+              placeholder="nguyenvana@gmail.com"
+              autoComplete="email"
+              value={values.email}
+              onChange={handleChange}
+              error={fieldErrors.email}
+              required
+            />
+
+            <FormInput
+              label="Mật khẩu"
+              name="password"
+              type="password"
+              placeholder="Nhập mật khẩu"
+              autoComplete="new-password"
+              value={values.password}
+              onChange={handleChange}
+              error={fieldErrors.password}
+              required
+            />
+
+            <div style={{ marginTop: '4px' }}>
+              <Button type="submit" loading={loading}>
+                Đăng ký
               </Button>
             </div>
-          ) : (
-            <form
-              onSubmit={handleSubmit}
-              noValidate
-              style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-            >
-              {serverError && <Alert type="error" message={serverError} />}
-
-              <FormInput
-                label="Email"
-                name="email"
-                type="email"
-                inputMode="email"
-                placeholder="nguyenvana@gmail.com"
-                autoComplete="email"
-                value={values.email}
-                onChange={handleChange}
-                error={fieldErrors.email}
-                required
-              />
-
-              <FormInput
-                label="Mật khẩu"
-                name="password"
-                type="password"
-                placeholder="Nhập mật khẩu"
-                autoComplete="new-password"
-                value={values.password}
-                onChange={handleChange}
-                error={fieldErrors.password}
-                required
-              />
-
-              <div style={{ marginTop: '4px' }}>
-                <Button type="submit" loading={loading}>
-                  Đăng ký
-                </Button>
-              </div>
-            </form>
-          )}
+          </form>
 
           <footer
             style={{
