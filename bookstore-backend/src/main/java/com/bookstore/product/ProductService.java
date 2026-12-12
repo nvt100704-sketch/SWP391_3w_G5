@@ -1,11 +1,14 @@
 package com.bookstore.product;
 
+import com.bookstore.category.CategoryRepository;
+import com.bookstore.common.exception.BusinessException;
 import com.bookstore.inventory.Inventory;
 import com.bookstore.inventory.InventoryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,20 +23,38 @@ public class ProductService {
     private static final int MAX_PAGE_SIZE = 48;
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
     private final InventoryRepository inventoryRepository;
 
-    public ProductService(ProductRepository productRepository, InventoryRepository inventoryRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            InventoryRepository inventoryRepository
+    ) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
         this.inventoryRepository = inventoryRepository;
     }
 
     @Transactional(readOnly = true)
-    public PagedProductResponse getProducts(int page, int size, String sort) {
+    public PagedProductResponse getProducts(int page, int size, String sort, Long categoryId) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(safePage, safeSize, resolveSort(sort));
 
-        Page<Product> productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
+        Page<Product> productPage;
+        if (categoryId != null) {
+            categoryRepository.findByCategoryIdAndDeletedAtIsNullAndStatus(categoryId, "ACTIVE")
+                    .orElseThrow(() -> new BusinessException("Danh mục không tồn tại", HttpStatus.NOT_FOUND));
+            productPage = productRepository.findByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
+                    categoryId,
+                    VISIBLE_STATUSES,
+                    pageable
+            );
+        } else {
+            productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
+        }
+
         List<Long> productIds = productPage.getContent().stream()
                 .map(Product::getProductId)
                 .toList();

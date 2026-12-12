@@ -13,5 +13,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @EntityGraph(attributePaths = {"category"})
     Page<Product> findByDeletedAtIsNullAndStatusIn(Collection<String> statuses, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"category"})
+    Page<Product> findByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
+            Long categoryId,
+            Collection<String> statuses,
+            Pageable pageable
+    );
+
+    long countByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
+            Long categoryId,
+            Collection<String> statuses
+    );
+
     Optional<Product> findByNameIgnoreCaseAndDeletedAtIsNull(String name);
 }
