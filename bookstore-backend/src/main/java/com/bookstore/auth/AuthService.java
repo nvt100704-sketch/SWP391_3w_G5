@@ -1,8 +1,13 @@
 package com.bookstore.auth;
 
 import com.bookstore.common.exception.BusinessException;
+import com.bookstore.common.security.JwtService;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
+import com.bookstore.staff.Admin;
+import com.bookstore.staff.AdminRepository;
+import com.bookstore.staff.Staff;
+import com.bookstore.staff.StaffRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -10,25 +15,35 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Service
 public class AuthService {
 
     private final CustomerRepository customerRepository;
+    private final AdminRepository adminRepository;
+    private final StaffRepository staffRepository;
     private final PasswordEncoder passwordEncoder;
     private final OtpStore otpStore;
     private final EmailService emailService;
+    private final JwtService jwtService;
 
     public AuthService(
             CustomerRepository customerRepository,
+            AdminRepository adminRepository,
+            StaffRepository staffRepository,
             PasswordEncoder passwordEncoder,
             OtpStore otpStore,
-            EmailService emailService
+            EmailService emailService,
+            JwtService jwtService
     ) {
         this.customerRepository = customerRepository;
+        this.adminRepository = adminRepository;
+        this.staffRepository = staffRepository;
         this.passwordEncoder = passwordEncoder;
         this.otpStore = otpStore;
         this.emailService = emailService;
+        this.jwtService = jwtService;
     }
 
     @Transactional
@@ -109,6 +124,64 @@ public class AuthService {
         );
     }
 
+    public LoginResponse login(LoginRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        AccountMatch account = findAccountByEmail(normalizedEmail)
+                .orElseThrow(() -> new BusinessException(
+                        "Email hoặc mật khẩu không chính xác",
+                        HttpStatus.UNAUTHORIZED
+                ));
+
+        if (!passwordEncoder.matches(request.getPassword(), account.passwordHash())) {
+            throw new BusinessException(
+                    "Email hoặc mật khẩu không chính xác",
+                    HttpStatus.UNAUTHORIZED
+            );
+        }
+
+        if ("PENDING_VERIFICATION".equals(account.status())) {
+            throw new BusinessException(
+                    "Tài khoản chưa xác thực email. Vui lòng xác thực OTP trước khi đăng nhập.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        if (!"ACTIVE".equals(account.status())) {
+            throw new BusinessException(
+                    "Tài khoản hiện đang bị khóa hoặc ngừng hoạt động.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        String token = jwtService.generateToken(account.userId(), account.email(), account.role());
+        return new LoginResponse(
+                token,
+                "Bearer",
+                jwtService.getExpirationSeconds(),
+                account.userId(),
+                account.email(),
+                account.fullName(),
+                account.role()
+        );
+    }
+
+    private Optional<AccountMatch> findAccountByEmail(String normalizedEmail) {
+        Optional<Admin> admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
+        if (admin.isPresent()) {
+            Admin a = admin.get();
+            return Optional.of(new AccountMatch(a.getAdminId(), a.getEmail(), null, a.getPasswordHash(), a.getStatus(), "ADMIN"));
+        }
+
+        Optional<Staff> staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
+        if (staff.isPresent()) {
+            Staff s = staff.get();
+            return Optional.of(new AccountMatch(s.getStaffId(), s.getEmail(), null, s.getPasswordHash(), s.getStatus(), "STAFF"));
+        }
+
+        return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
+                .map(c -> new AccountMatch(c.getCustomerId(), c.getEmail(), c.getFullName(), c.getPasswordHash(), c.getStatus(), "CUSTOMER"));
+    }
+
     private Customer findActiveOrPendingCustomer(String normalizedEmail) {
         return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
                 .orElseThrow(() -> new BusinessException(
@@ -119,5 +192,15 @@ public class AuthService {
 
     private boolean isAlreadyVerified(Customer customer) {
         return "ACTIVE".equals(customer.getStatus()) || customer.getEmailVerifiedAt() != null;
+    }
+
+    private record AccountMatch(
+            Long userId,
+            String email,
+            String fullName,
+            String passwordHash,
+            String status,
+            String role
+    ) {
     }
 }

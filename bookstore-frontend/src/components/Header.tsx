@@ -1,7 +1,22 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { authStorage, AuthUser } from '../utils/authStorage';
 
 export const Header: React.FC = () => {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
+
+  useEffect(() => {
+    return authStorage.subscribe(() => {
+      setUser(authStorage.getUser());
+    });
+  }, []);
+
+  const handleLogout = () => {
+    authStorage.clearSession();
+    navigate('/login');
+  };
+
   return (
     <header
       style={{
@@ -22,6 +37,7 @@ export const Header: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '16px',
         }}
       >
         <Link
@@ -38,19 +54,80 @@ export const Header: React.FC = () => {
         >
           BookStore
         </Link>
-        <Link
-          to="/"
-          style={{
-            fontFamily: 'var(--font-brand)',
-            fontSize: '13px',
-            lineHeight: '18px',
-            fontWeight: 600,
-            color: 'var(--color-text-primary)',
-            textDecoration: 'none',
-          }}
-        >
-          Trang chủ
-        </Link>
+
+        <nav style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          {user ? (
+            <>
+              <span
+                style={{
+                  fontSize: '13px',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                {user.email}
+              </span>
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: '4px',
+                  backgroundColor: 'var(--color-accent-lime)',
+                  color: '#1A1E00',
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                }}
+              >
+                {user.role}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                style={{
+                  background: 'none',
+                  border: '1px solid var(--color-border-subtle)',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--color-text-primary)',
+                  cursor: 'pointer',
+                }}
+              >
+                Đăng xuất
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                style={{
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '13px',
+                  lineHeight: '18px',
+                  fontWeight: 600,
+                  color: 'var(--color-text-primary)',
+                  textDecoration: 'none',
+                }}
+              >
+                Đăng nhập
+              </Link>
+              <Link
+                to="/register"
+                style={{
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '13px',
+                  lineHeight: '18px',
+                  fontWeight: 600,
+                  color: 'var(--color-brand-teal)',
+                  textDecoration: 'none',
+                }}
+              >
+                Đăng ký
+              </Link>
+            </>
+          )}
+        </nav>
       </div>
     </header>
   );
