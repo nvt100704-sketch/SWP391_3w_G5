@@ -9,8 +9,11 @@ import { Button } from '../components/Button';
 import { Alert } from '../components/Alert';
 
 interface FormValues {
+  fullName: string;
   email: string;
+  phone: string;
   password: string;
+  confirmPassword: string;
 }
 
 type FormErrors = Partial<Record<keyof FormValues, string>>;
@@ -18,8 +21,11 @@ type FormErrors = Partial<Record<keyof FormValues, string>>;
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [values, setValues] = useState<FormValues>({
+    fullName: '',
     email: '',
+    phone: '',
     password: '',
+    confirmPassword: '',
   });
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string>('');
@@ -34,16 +40,34 @@ export const RegisterPage: React.FC = () => {
 
   const validate = (): FormErrors => {
     const errors: FormErrors = {};
+    if (!values.fullName.trim()) {
+      errors.fullName = 'Họ và tên không được để trống';
+    } else if (values.fullName.trim().length > 150) {
+      errors.fullName = 'Họ và tên tối đa 150 ký tự';
+    }
+
     if (!values.email.trim()) {
       errors.email = 'Email không được để trống';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
       errors.email = 'Email không đúng định dạng';
     }
+
+    if (values.phone.trim() && !/^[0-9+\-\s]{9,20}$/.test(values.phone.trim())) {
+      errors.phone = 'Số điện thoại không hợp lệ';
+    }
+
     if (!values.password) {
       errors.password = 'Mật khẩu không được để trống';
     } else if (values.password.length < 6) {
       errors.password = 'Mật khẩu phải từ 6 ký tự trở lên';
     }
+
+    if (!values.confirmPassword) {
+      errors.confirmPassword = 'Xác nhận mật khẩu không được để trống';
+    } else if (values.confirmPassword !== values.password) {
+      errors.confirmPassword = 'Mật khẩu xác nhận không khớp';
+    }
+
     return errors;
   };
 
@@ -57,26 +81,21 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    const trimmedEmail = values.email.trim();
-    const defaultFullName = trimmedEmail.split('@')[0] || 'Khách hàng';
-
     setLoading(true);
     try {
       const response = await authApi.register({
-        fullName: defaultFullName,
-        email: trimmedEmail,
+        fullName: values.fullName.trim(),
+        email: values.email.trim(),
+        phone: values.phone.trim() || undefined,
         password: values.password,
-        confirmPassword: values.password,
+        confirmPassword: values.confirmPassword,
       });
       navigate('/verify-email', { state: { email: response.email } });
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
         const data = err.response.data;
-        if (data.errors) {
-          setFieldErrors({
-            email: data.errors.email,
-            password: data.errors.password,
-          });
+        if (data.errors && Object.keys(data.errors).length > 0) {
+          setFieldErrors(data.errors as FormErrors);
         }
         setServerError(
           data.message === 'Email already exists'
@@ -101,20 +120,20 @@ export const RegisterPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '24px 16px',
+          padding: '32px 16px',
         }}
       >
         <article
           style={{
             width: '100%',
-            maxWidth: '420px',
+            maxWidth: '440px',
             backgroundColor: 'var(--color-card-bg)',
             border: '1px solid var(--color-border-subtle)',
             borderRadius: '8px',
             padding: '32px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px',
+            gap: '20px',
           }}
         >
           <header>
@@ -141,6 +160,18 @@ export const RegisterPage: React.FC = () => {
             {serverError && <Alert type="error" message={serverError} />}
 
             <FormInput
+              label="Họ và tên"
+              name="fullName"
+              type="text"
+              placeholder="Nguyễn Văn A"
+              autoComplete="name"
+              value={values.fullName}
+              onChange={handleChange}
+              error={fieldErrors.fullName}
+              required
+            />
+
+            <FormInput
               label="Email"
               name="email"
               type="email"
@@ -154,14 +185,52 @@ export const RegisterPage: React.FC = () => {
             />
 
             <FormInput
-              label="Mật khẩu"
-              name="password"
-              type="password"
-              placeholder="Nhập mật khẩu"
-              autoComplete="new-password"
-              value={values.password}
+              label="Số điện thoại"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="0901234567 (không bắt buộc)"
+              autoComplete="tel"
+              value={values.phone}
               onChange={handleChange}
-              error={fieldErrors.password}
+              error={fieldErrors.phone}
+            />
+
+            <div>
+              <FormInput
+                label="Mật khẩu"
+                name="password"
+                type="password"
+                placeholder="Tối thiểu 6 ký tự"
+                autoComplete="new-password"
+                value={values.password}
+                onChange={handleChange}
+                error={fieldErrors.password}
+                required
+              />
+              {!fieldErrors.password && (
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    color: 'var(--color-text-muted)',
+                  }}
+                >
+                  Mật khẩu tối thiểu 6 ký tự.
+                </p>
+              )}
+            </div>
+
+            <FormInput
+              label="Xác nhận mật khẩu"
+              name="confirmPassword"
+              type="password"
+              placeholder="Nhập lại mật khẩu"
+              autoComplete="new-password"
+              value={values.confirmPassword}
+              onChange={handleChange}
+              error={fieldErrors.confirmPassword}
               required
             />
 

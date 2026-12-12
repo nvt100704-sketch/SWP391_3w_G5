@@ -46,28 +46,24 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    @Transactional
     public MessageResponse register(RegisterRequest request) {
         if (!request.getPassword().equals(request.getConfirmPassword())) {
             throw new BusinessException("Mật khẩu xác nhận không khớp");
         }
 
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        if (customerRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
+        if (emailExistsAcrossRoles(normalizedEmail)) {
             throw new BusinessException("Email already exists");
         }
 
-        Customer customer = new Customer();
-        customer.setEmail(normalizedEmail);
-        customer.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        customer.setFullName(request.getFullName().trim());
-        customer.setPhone(StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null);
-        customer.setStatus("PENDING_VERIFICATION");
-        customer.setEmailVerifiedAt(null);
-
-        customerRepository.save(customer);
-
-        String otp = otpStore.generateAndSave(normalizedEmail);
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
+        String otp = otpStore.savePendingRegistration(
+                request.getFullName().trim(),
+                normalizedEmail,
+                phone,
+                passwordHash
+        );
         emailService.sendOtpEmail(normalizedEmail, otp);
 
         return new MessageResponse(
@@ -79,16 +75,38 @@ public class AuthService {
     @Transactional
     public MessageResponse verifyEmail(VerifyEmailRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        Customer customer = findActiveOrPendingCustomer(normalizedEmail);
+        Optional<Customer> existingOpt = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
 
-        if (isAlreadyVerified(customer)) {
-            throw new BusinessException("Tài khoản đã được xác thực trước đó.", HttpStatus.BAD_REQUEST);
+        if (existingOpt.isPresent()) {
+            Customer existing = existingOpt.get();
+            if (isAlreadyVerified(existing)) {
+                throw new BusinessException("Tài khoản đã được xác thực trước đó.", HttpStatus.BAD_REQUEST);
+            }
+            // Support activating pre-seeded PENDING_VERIFICATION accounts
+            otpStore.verifyAndConsumePending(normalizedEmail, request.getOtp())
+                    .orElseThrow(() -> new BusinessException("Mã OTP không hợp lệ hoặc đã hết hạn.", HttpStatus.BAD_REQUEST));
+            existing.setStatus("ACTIVE");
+            existing.setEmailVerifiedAt(LocalDateTime.now());
+            customerRepository.save(existing);
+
+            return new MessageResponse(
+                    "Xác thực email thành công. Bạn có thể đăng nhập ngay bây giờ.",
+                    normalizedEmail
+            );
         }
 
-        if (!otpStore.verifyAndConsume(normalizedEmail, request.getOtp())) {
-            throw new BusinessException("Mã OTP không hợp lệ hoặc đã hết hạn.", HttpStatus.BAD_REQUEST);
+        OtpStore.PendingRegistration pending = otpStore.verifyAndConsumePending(normalizedEmail, request.getOtp())
+                .orElseThrow(() -> new BusinessException("Mã OTP không hợp lệ hoặc đã hết hạn.", HttpStatus.BAD_REQUEST));
+
+        if (emailExistsAcrossRoles(normalizedEmail)) {
+            throw new BusinessException("Email already exists");
         }
 
+        Customer customer = new Customer();
+        customer.setEmail(pending.email());
+        customer.setPasswordHash(pending.passwordHash());
+        customer.setFullName(pending.fullName());
+        customer.setPhone(pending.phone());
         customer.setStatus("ACTIVE");
         customer.setEmailVerifiedAt(LocalDateTime.now());
         customerRepository.save(customer);
@@ -101,9 +119,9 @@ public class AuthService {
 
     public MessageResponse resendOtp(ResendOtpRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        Customer customer = findActiveOrPendingCustomer(normalizedEmail);
+        Optional<Customer> existingOpt = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
 
-        if (isAlreadyVerified(customer)) {
+        if (existingOpt.isPresent() && isAlreadyVerified(existingOpt.get())) {
             throw new BusinessException("Tài khoản đã được xác thực trước đó.", HttpStatus.BAD_REQUEST);
         }
 
@@ -115,7 +133,24 @@ public class AuthService {
             );
         }
 
-        String otp = otpStore.generateAndSave(normalizedEmail);
+        String otp;
+        if (otpStore.getPending(normalizedEmail).isPresent()) {
+            otp = otpStore.refreshOtp(normalizedEmail);
+        } else if (existingOpt.isPresent()) {
+            Customer pendingCustomer = existingOpt.get();
+            otp = otpStore.savePendingRegistration(
+                    pendingCustomer.getFullName(),
+                    pendingCustomer.getEmail(),
+                    pendingCustomer.getPhone(),
+                    pendingCustomer.getPasswordHash()
+            );
+        } else {
+            throw new BusinessException(
+                    "Không tìm thấy yêu cầu đăng ký cho email này.",
+                    HttpStatus.NOT_FOUND
+            );
+        }
+
         emailService.sendOtpEmail(normalizedEmail, otp);
 
         return new MessageResponse(
@@ -165,6 +200,12 @@ public class AuthService {
         );
     }
 
+    private boolean emailExistsAcrossRoles(String normalizedEmail) {
+        return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
+                || staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
+                || customerRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
+    }
+
     private Optional<AccountMatch> findAccountByEmail(String normalizedEmail) {
         Optional<Admin> admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
         if (admin.isPresent()) {
@@ -180,14 +221,6 @@ public class AuthService {
 
         return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
                 .map(c -> new AccountMatch(c.getCustomerId(), c.getEmail(), c.getFullName(), c.getPasswordHash(), c.getStatus(), "CUSTOMER"));
-    }
-
-    private Customer findActiveOrPendingCustomer(String normalizedEmail) {
-        return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
-                .orElseThrow(() -> new BusinessException(
-                        "Không tìm thấy tài khoản với email này.",
-                        HttpStatus.NOT_FOUND
-                ));
     }
 
     private boolean isAlreadyVerified(Customer customer) {

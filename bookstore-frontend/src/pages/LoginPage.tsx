@@ -9,12 +9,9 @@ import { FormInput } from '../components/FormInput';
 import { Button } from '../components/Button';
 import { Alert } from '../components/Alert';
 
-type AccountTab = 'customer' | 'staff';
-
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<AccountTab>('customer');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [emailError, setEmailError] = useState<string>('');
@@ -142,147 +139,78 @@ export const LoginPage: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <>
-              <div
-                role="tablist"
-                aria-label="Loại tài khoản"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  borderBottom: '1px solid var(--color-border-subtle)',
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+            >
+              {serverError && <Alert type="error" message={serverError} />}
+
+              {unverifiedEmail && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() =>
+                    navigate('/verify-email', { state: { email: unverifiedEmail } })
+                  }
+                >
+                  Đi tới xác thực OTP
+                </Button>
+              )}
+
+              <FormInput
+                label="Email"
+                name="email"
+                type="email"
+                inputMode="email"
+                placeholder="nguyenvana@gmail.com"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError('');
+                  setServerError('');
+                  setUnverifiedEmail('');
                 }}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'customer'}
-                  onClick={() => setActiveTab('customer')}
+                error={emailError}
+                required
+              />
+
+              <FormInput
+                label="Mật khẩu"
+                name="password"
+                type="password"
+                placeholder="Nhập mật khẩu"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setPasswordError('');
+                  setServerError('');
+                }}
+                error={passwordError}
+                required
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <span
+                  title="Tính năng sẽ được cập nhật ở UC-09"
                   style={{
-                    padding: '12px 0',
-                    background: 'none',
-                    border: 'none',
-                    borderBottom:
-                      activeTab === 'customer'
-                        ? '2px solid var(--color-brand-teal)'
-                        : '2px solid transparent',
-                    marginBottom: '-1px',
                     fontFamily: 'var(--font-brand)',
                     fontSize: '13px',
-                    fontWeight: 600,
-                    color:
-                      activeTab === 'customer'
-                        ? 'var(--color-brand-teal)'
-                        : 'var(--color-text-secondary)',
-                    cursor: 'pointer',
+                    fontWeight: 500,
+                    color: 'var(--color-text-muted)',
+                    cursor: 'not-allowed',
                   }}
                 >
-                  Khách hàng
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'staff'}
-                  onClick={() => setActiveTab('staff')}
-                  style={{
-                    padding: '12px 0',
-                    background: 'none',
-                    border: 'none',
-                    borderBottom:
-                      activeTab === 'staff'
-                        ? '2px solid var(--color-brand-teal)'
-                        : '2px solid transparent',
-                    marginBottom: '-1px',
-                    fontFamily: 'var(--font-brand)',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color:
-                      activeTab === 'staff'
-                        ? 'var(--color-brand-teal)'
-                        : 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Nhân viên / Quản trị
-                </button>
+                  Quên mật khẩu?
+                </span>
               </div>
 
-              <form
-                onSubmit={handleSubmit}
-                noValidate
-                style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
-              >
-                {serverError && <Alert type="error" message={serverError} />}
-
-                {unverifiedEmail && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() =>
-                      navigate('/verify-email', { state: { email: unverifiedEmail } })
-                    }
-                  >
-                    Đi tới xác thực OTP
-                  </Button>
-                )}
-
-                <FormInput
-                  label="Email"
-                  name="email"
-                  type="email"
-                  inputMode="email"
-                  placeholder={
-                    activeTab === 'customer'
-                      ? 'customer@bookstore.vn'
-                      : 'staff@bookstore.vn'
-                  }
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setEmailError('');
-                    setServerError('');
-                    setUnverifiedEmail('');
-                  }}
-                  error={emailError}
-                  required
-                />
-
-                <FormInput
-                  label="Mật khẩu"
-                  name="password"
-                  type="password"
-                  placeholder="Nhập mật khẩu"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setPasswordError('');
-                    setServerError('');
-                  }}
-                  error={passwordError}
-                  required
-                />
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <span
-                    title="Tính năng sẽ được cập nhật ở UC-09"
-                    style={{
-                      fontFamily: 'var(--font-brand)',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      color: 'var(--color-text-muted)',
-                      cursor: 'not-allowed',
-                    }}
-                  >
-                    Quên mật khẩu?
-                  </span>
-                </div>
-
-                <Button type="submit" loading={loading}>
-                  Đăng nhập
-                </Button>
-              </form>
-            </>
+              <Button type="submit" loading={loading}>
+                Đăng nhập
+              </Button>
+            </form>
           )}
 
           <footer
