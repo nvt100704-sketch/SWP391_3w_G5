@@ -5,6 +5,7 @@ import { authStorage, AuthUser } from '../utils/authStorage';
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     return authStorage.subscribe(() => {
@@ -17,117 +18,243 @@ export const Header: React.FC = () => {
     navigate('/login');
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigate('/');
+  };
+
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
-        width: '100%',
-        backgroundColor: 'var(--color-card-bg)',
-        borderBottom: '1px solid var(--color-border-subtle)',
-      }}
-    >
+    <header style={{ position: 'sticky', top: 0, zIndex: 20, width: '100%' }}>
+      {/* Top Strip (#015D47) */}
       <div
         style={{
-          maxWidth: '1280px',
-          margin: '0 auto',
-          padding: '0 32px',
-          height: '64px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
+          backgroundColor: 'var(--color-brand-teal)',
+          color: '#FFFFFF',
+          fontSize: '12px',
+          lineHeight: '16px',
         }}
       >
-        <Link
-          to="/"
+        <div
           style={{
-            fontFamily: 'var(--font-brand)',
-            fontSize: '22px',
-            lineHeight: '28px',
-            letterSpacing: '-0.4px',
-            fontWeight: 700,
-            color: 'var(--color-brand-teal)',
-            textDecoration: 'none',
+            maxWidth: '1240px',
+            margin: '0 auto',
+            padding: '6px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
         >
-          BookStore
-        </Link>
+          <span>BookStore — Nhà sách trực tuyến chính hãng</span>
+          <span>Giao hàng toàn quốc</span>
+        </div>
+      </div>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          {user ? (
-            <>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: 'var(--color-text-secondary)',
-                }}
-              >
-                {user.email}
-              </span>
-              <span
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  backgroundColor: 'var(--color-accent-lime)',
-                  color: '#1A1E00',
-                  fontFamily: 'var(--font-brand)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                }}
-              >
-                {user.role}
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--color-border-subtle)',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontFamily: 'var(--font-brand)',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  color: 'var(--color-text-primary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Đăng xuất
-              </button>
-            </>
-          ) : (
-            <>
+      {/* Main White Header */}
+      <div
+        style={{
+          backgroundColor: 'var(--color-card-bg)',
+          borderBottom: '1px solid var(--color-border-subtle)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1240px',
+            margin: '0 auto',
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '20px',
+            flexWrap: 'wrap',
+          }}
+        >
+          {/* Logo + Category Icon */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <Link
+              to="/"
+              style={{
+                fontFamily: 'var(--font-brand)',
+                fontSize: '24px',
+                lineHeight: '28px',
+                letterSpacing: '-0.4px',
+                fontWeight: 700,
+                color: 'var(--color-brand-teal)',
+                textDecoration: 'none',
+              }}
+            >
+              BookStore
+            </Link>
+            <Link
+              to="/"
+              title="Danh mục sản phẩm"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: 'var(--color-text-secondary)',
+                textDecoration: 'none',
+                fontSize: '13px',
+                fontWeight: 500,
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>Danh mục</span>
+            </Link>
+          </div>
+
+          {/* Search Bar (UI scaffold ready for UC-04) */}
+          <form
+            onSubmit={handleSearchSubmit}
+            style={{
+              flex: 1,
+              minWidth: '240px',
+              maxWidth: '520px',
+              display: 'flex',
+              alignItems: 'center',
+              border: '1px solid var(--color-border-subtle)',
+              borderRadius: '8px',
+              padding: '3px',
+              backgroundColor: 'var(--color-card-bg)',
+            }}
+          >
+            <input
+              type="text"
+              placeholder="Tìm kiếm sách, văn phòng phẩm..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                flex: 1,
+                border: 'none',
+                outline: 'none',
+                padding: '6px 12px',
+                fontSize: '13px',
+                fontFamily: 'var(--font-body)',
+                color: 'var(--color-text-primary)',
+                backgroundColor: 'transparent',
+              }}
+            />
+            <button
+              type="submit"
+              aria-label="Tìm kiếm"
+              style={{
+                backgroundColor: 'var(--color-action-orange)',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '7px 14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+          </form>
+
+          {/* Actions: Giỏ hàng & Tài khoản */}
+          <nav style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+            <Link
+              to="/"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '2px',
+                textDecoration: 'none',
+                color: 'var(--color-text-secondary)',
+                fontSize: '12px',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              <span>Giỏ hàng</span>
+            </Link>
+
+            {user ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '2px',
+                    color: 'var(--color-brand-teal)',
+                    fontSize: '12px',
+                  }}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {user.fullName || user.email}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    backgroundColor: 'var(--color-accent-lime)',
+                    color: 'var(--color-brand-teal)',
+                    fontFamily: 'var(--font-brand)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {user.role}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  style={{
+                    background: 'none',
+                    border: '1px solid var(--color-border-subtle)',
+                    borderRadius: '6px',
+                    padding: '5px 10px',
+                    fontFamily: 'var(--font-brand)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: 'var(--color-text-primary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Đăng xuất
+                </button>
+              </div>
+            ) : (
               <Link
                 to="/login"
                 style={{
-                  fontFamily: 'var(--font-brand)',
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  fontWeight: 600,
-                  color: 'var(--color-text-primary)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '2px',
                   textDecoration: 'none',
+                  color: 'var(--color-text-secondary)',
+                  fontSize: '12px',
                 }}
               >
-                Đăng nhập
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>Tài khoản</span>
               </Link>
-              <Link
-                to="/register"
-                style={{
-                  fontFamily: 'var(--font-brand)',
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  fontWeight: 600,
-                  color: 'var(--color-brand-teal)',
-                  textDecoration: 'none',
-                }}
-              >
-                Đăng ký
-              </Link>
-            </>
-          )}
-        </nav>
+            )}
+          </nav>
+        </div>
       </div>
     </header>
   );
