@@ -11,6 +11,30 @@ import { authStorage } from '../utils/authStorage';
 
 type Feedback = { type: 'success' | 'error'; message: string };
 
+const genderOptions = ['Nam', 'Nữ', 'Khác'];
+const fullNamePattern = " *\\p{L}[\\p{L}\\p{M} .’'\\-]*";
+
+function getBirthDateBounds() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date());
+  const year = Number(parts.find(({ type }) => type === 'year')?.value);
+  const month = Number(parts.find(({ type }) => type === 'month')?.value);
+  const day = Number(parts.find(({ type }) => type === 'day')?.value);
+
+  const yearsAgo = (years: number, extraDays = 0) => {
+    const cutoffYear = year - years;
+    const lastDayOfMonth = new Date(Date.UTC(cutoffYear, month, 0)).getUTCDate();
+    return new Date(Date.UTC(cutoffYear, month - 1, Math.min(day, lastDayOfMonth) + extraDays))
+      .toISOString().slice(0, 10);
+  };
+
+  return { earliest: yearsAgo(131, 1), latest: yearsAgo(16) };
+}
+
 const panelStyle: React.CSSProperties = {
   padding: '24px',
   backgroundColor: 'var(--color-card-bg)',
@@ -118,6 +142,8 @@ function ProfileContent() {
     }
   };
 
+  const birthDateBounds = getBirthDateBounds();
+
   return (
     <>
       <Header />
@@ -132,10 +158,43 @@ function ProfileContent() {
               <h2 style={{ margin: 0 }}>Thông tin cá nhân</h2>
               {profileFeedback && <Alert {...profileFeedback} />}
               <FormInput label="Email" name="email" type="email" defaultValue={profile.email} readOnly />
-              <FormInput label="Họ và tên" name="fullName" defaultValue={profile.fullName} readOnly={!editing} maxLength={150} required />
+              <FormInput
+                label="Họ và tên"
+                name="fullName"
+                defaultValue={profile.fullName}
+                readOnly={!editing}
+                maxLength={150}
+                pattern={fullNamePattern}
+                title="Họ và tên chỉ được chứa chữ và dấu phân cách tên"
+                required
+              />
               <FormInput label="Số điện thoại" name="phone" type="tel" defaultValue={profile.phone ?? ''} readOnly={!editing} maxLength={20} />
-              <FormInput label="Ngày sinh" name="dateOfBirth" type="date" defaultValue={profile.dateOfBirth ?? ''} readOnly={!editing} />
-              <FormInput label="Giới tính" name="gender" defaultValue={profile.gender ?? ''} readOnly={!editing} maxLength={20} />
+              <FormInput
+                label="Ngày sinh"
+                name="dateOfBirth"
+                type="date"
+                defaultValue={profile.dateOfBirth ?? ''}
+                min={birthDateBounds.earliest}
+                max={birthDateBounds.latest}
+                title="Tuổi khách hàng phải từ 16 đến 130"
+                readOnly={!editing}
+              />
+              {editing ? (
+                <div style={{ display: 'grid', gap: '4px' }}>
+                  <label htmlFor="gender" style={{ fontFamily: 'var(--font-brand)', fontSize: '13px', fontWeight: 600 }}>
+                    Giới tính
+                  </label>
+                  <select id="gender" name="gender" className="bs-input" defaultValue={profile.gender ?? ''}>
+                    <option value="">Không cung cấp</option>
+                    {profile.gender && !genderOptions.includes(profile.gender) && (
+                      <option value={profile.gender}>Giá trị cũ không hợp lệ, vui lòng chọn lại</option>
+                    )}
+                    {genderOptions.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+                  </select>
+                </div>
+              ) : (
+                <FormInput label="Giới tính" name="gender" value={profile.gender ?? ''} readOnly />
+              )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                 {editing ? (
                   <>

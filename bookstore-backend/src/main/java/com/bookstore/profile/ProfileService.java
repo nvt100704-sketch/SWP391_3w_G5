@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
@@ -72,11 +73,24 @@ public class ProfileService {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+        LocalDate dateOfBirth;
         try {
-            return LocalDate.parse(value);
+            dateOfBirth = LocalDate.parse(value);
         } catch (DateTimeParseException exception) {
             throw new BusinessException("Ngày sinh không hợp lệ");
         }
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        if (dateOfBirth.getYear() < 1 || dateOfBirth.isAfter(today)) {
+            throw new BusinessException("Ngày sinh không hợp lệ");
+        }
+        if (dateOfBirth.isAfter(today.minusYears(16))) {
+            throw new BusinessException("Khách hàng phải đủ 16 tuổi");
+        }
+        if (!dateOfBirth.isAfter(today.minusYears(131))) {
+            throw new BusinessException("Tuổi khách hàng không được vượt quá 130");
+        }
+        return dateOfBirth;
     }
 
     private ProfileResponse toResponse(Customer customer) {

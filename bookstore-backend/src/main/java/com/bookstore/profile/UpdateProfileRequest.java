@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 public record UpdateProfileRequest(
         @NotBlank(message = "Họ và tên không được để trống")
         @Size(max = 150, message = "Họ và tên tối đa 150 ký tự")
+        @Pattern(regexp = " *\\p{L}[\\p{L}\\p{M} .’'\\-]*", message = "Họ và tên chỉ được chứa chữ và dấu phân cách tên")
         String fullName,
 
         @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
@@ -16,7 +17,7 @@ public record UpdateProfileRequest(
         @Size(max = 10, message = "Ngày sinh không hợp lệ")
         String dateOfBirth,
 
-        @Size(max = 20, message = "Giới tính tối đa 20 ký tự")
+        @Pattern(regexp = "Nam|Nữ|Khác|", message = "Vui lòng chọn Nam, Nữ hoặc Khác")
         String gender
 ) {
 }
