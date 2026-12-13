@@ -1,0 +1,84 @@
+package com.bookstore.category;
+
+import com.bookstore.common.exception.BusinessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class CategoryService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final CategoryRepository categoryRepository;
+
+    public CategoryService(CategoryRepository categoryRepository) {
+        this.categoryRepository = categoryRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public PagedCategoryResponse getCategories(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "categoryId"))
+        );
+
+        Page<Category> categoryPage = categoryRepository.findByDeletedAtIsNull(pageable);
+
+        List<CategoryResponse> items = categoryPage.getContent().stream()
+                .map(this::toResponse)
+                .toList();
+
+        return new PagedCategoryResponse(
+                items,
+                categoryPage.getNumber(),
+                categoryPage.getSize(),
+                categoryPage.getTotalElements(),
+                categoryPage.getTotalPages()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryResponse> getActiveCategories() {
+        return categoryRepository.findByDeletedAtIsNullAndStatusOrderByNameAsc("ACTIVE").stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public CategoryResponse create(CategoryRequest req) {
+        String normalizedName = req.getName().trim();
+
+        if (categoryRepository.findByNameIgnoreCaseAndDeletedAtIsNull(normalizedName).isPresent()) {
+            throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        }
+
+        Category category = new Category();
+        category.setName(normalizedName);
+        category.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
+        category.setStatus("ACTIVE");
+
+        Category saved = categoryRepository.save(category);
+        return toResponse(saved);
+    }
+
+    private CategoryResponse toResponse(Category c) {
+        return new CategoryResponse(
+                c.getCategoryId(),
+                c.getName(),
+                c.getDescription(),
+                c.getStatus(),
+                c.getCreatedAt(),
+                c.getUpdatedAt()
+        );
+    }
+}
