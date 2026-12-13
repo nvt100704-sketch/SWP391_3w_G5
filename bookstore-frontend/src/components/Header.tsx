@@ -307,9 +307,19 @@ export const Header: React.FC = () => {
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
                   </svg>
-                  <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {user.fullName || user.email}
-                  </span>
+                  {user.role === 'CUSTOMER' ? (
+                    <Link
+                      to="/profile"
+                      aria-label="Hồ sơ của tôi"
+                      style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'inherit' }}
+                    >
+                      {user.fullName || user.email}
+                    </Link>
+                  ) : (
+                    <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {user.fullName || user.email}
+                    </span>
+                  )}
                 </div>
                 <span
                   style={{

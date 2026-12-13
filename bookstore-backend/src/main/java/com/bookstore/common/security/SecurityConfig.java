@@ -55,6 +55,7 @@ public class SecurityConfig {
                                 "/api/categories",
                                 "/api/categories/**"
                         ).permitAll()
+                        .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
