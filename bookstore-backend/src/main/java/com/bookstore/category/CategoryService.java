@@ -88,6 +88,17 @@ public class CategoryService {
         return toResponse(updated);
     }
 
+    @Transactional
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .filter(c -> c.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+
+        category.setDeletedAt(java.time.LocalDateTime.now());
+        category.setStatus("INACTIVE");
+        categoryRepository.save(category);
+    }
+
     private CategoryResponse toResponse(Category c) {
         return new CategoryResponse(
                 c.getCategoryId(),

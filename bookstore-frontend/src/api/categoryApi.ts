@@ -50,4 +50,8 @@ export const categoryApi = {
         const response = await axiosClient.put(`/categories/${id}`, payload);
         return response.data;
     },
+
+    deleteCategory: async (id: number): Promise<void> => {
+        await axiosClient.delete(`/categories/${id}`);
+    },
 };
