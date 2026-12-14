@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { inventoryApi, InventoryPage as InventoryResult } from '../../api/inventoryApi';
 import { productManagementError, productStatusLabel } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
@@ -14,6 +14,13 @@ export const InventoryPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (selected && dialog && !dialog.open) dialog.showModal();
+    if (!selected && dialog?.open) dialog.close();
+  }, [selected]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,9 +66,11 @@ export const InventoryPage: React.FC = () => {
         </label>
         <Button type="submit" style={{ width: 'auto' }}>Tìm kiếm</Button>
       </form>
-      {notice && <Alert type="success" message={notice} />}
-      {selected && <form onSubmit={submit} style={{ display: 'grid', gap: '12px', marginBottom: '20px' }}>
-        <h3>Nhập kho: {selected.name}</h3>
+      {notice && <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 30 }}><Alert type="success" message={notice} /></div>}
+      <dialog ref={dialogRef} aria-labelledby="import-title" onCancel={(event) => { event.preventDefault(); if (!saving) setSelected(undefined); }} style={{ width: 'min(460px, calc(100% - 32px))', padding: '24px', border: '1px solid var(--color-border-subtle)', borderRadius: '10px', boxShadow: '0 12px 48px #0003' }}>
+      {selected && <form onSubmit={submit} style={{ display: 'grid', gap: '12px' }}>
+        <h3 id="import-title">Nhập kho: {selected.name}</h3>
+        {error && <Alert type="error" message={error} />}
         <label>Số lượng nhập <input className="bs-input" type="number" name="quantity" min="1" max="2147483647" step="1" required /></label>
         <label>Ghi chú <input className="bs-input" name="note" /></label>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -69,7 +78,8 @@ export const InventoryPage: React.FC = () => {
           <Button type="button" variant="secondary" disabled={saving} style={{ width: 'auto' }} onClick={() => setSelected(undefined)}>Hủy</Button>
         </div>
       </form>}
-      {error && <Alert type="error" message={error} />}
+      </dialog>
+      {error && !selected && <Alert type="error" message={error} />}
       {!result && !error && <p role="status">Đang tải tồn kho...</p>}
       {result && <>
         <p role="status">{result.totalElements} sản phẩm</p>
