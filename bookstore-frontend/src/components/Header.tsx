@@ -316,7 +316,7 @@ export const Header: React.FC = () => {
           {/* Actions: Giỏ hàng & Tài khoản */}
           <nav style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
             <Link
-              to="/"
+              to="/cart"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
