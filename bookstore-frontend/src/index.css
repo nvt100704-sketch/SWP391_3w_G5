@@ -163,3 +163,57 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.bs-admin-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: #F0F0F0;
+}
+
+.bs-admin-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background-color: #015D47;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.bs-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bs-dashboard-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 1100px) {
+  .bs-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bs-dashboard-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .bs-admin-shell {
+    flex-direction: column;
+  }
+  .bs-admin-sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+  }
+  .bs-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
