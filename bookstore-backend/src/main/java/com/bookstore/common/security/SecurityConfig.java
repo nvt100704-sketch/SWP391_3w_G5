@@ -58,6 +58,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
+                        .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
@@ -66,7 +67,6 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/staff/products", "/api/staff/products/**").hasRole("STAFF")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
-                        .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .anyRequest().authenticated()
                 )
