@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -29,8 +30,7 @@ public class CategoryService {
         Pageable pageable = PageRequest.of(
                 safePage,
                 safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "categoryId"))
-        );
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "categoryId")));
 
         Page<Category> categoryPage = categoryRepository.findByDeletedAtIsNull(pageable);
 
@@ -43,8 +43,7 @@ public class CategoryService {
                 categoryPage.getNumber(),
                 categoryPage.getSize(),
                 categoryPage.getTotalElements(),
-                categoryPage.getTotalPages()
-        );
+                categoryPage.getTotalPages());
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +70,24 @@ public class CategoryService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public CategoryResponse updateCategory(Long id, CategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .filter(c -> c.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+
+        String trimmedName = request.getName().trim();
+        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(trimmedName, id)) {
+            throw new BusinessException("Danh mục '" + trimmedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        }
+
+        category.setName(trimmedName);
+        category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
+
+        Category updated = categoryRepository.save(category);
+        return toResponse(updated);
+    }
+
     private CategoryResponse toResponse(Category c) {
         return new CategoryResponse(
                 c.getCategoryId(),
@@ -78,7 +95,6 @@ public class CategoryService {
                 c.getDescription(),
                 c.getStatus(),
                 c.getCreatedAt(),
-                c.getUpdatedAt()
-        );
+                c.getUpdatedAt());
     }
 }

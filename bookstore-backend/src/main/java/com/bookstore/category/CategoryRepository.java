@@ -18,4 +18,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findByCategoryIdAndDeletedAtIsNullAndStatus(Long categoryId, String status);
 
     Page<Category> findByDeletedAtIsNull(Pageable pageable);
+    
+    boolean existsByNameIgnoreCaseAndCategoryIdNot(String name, Long id);
+
+    boolean existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(String name, Long categoryId);
 }
