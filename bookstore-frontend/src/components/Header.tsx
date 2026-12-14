@@ -1,11 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
+import { authApi } from '../api/authApi';
+import { CategoryItem, productApi } from '../api/productApi';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
+  const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return authStorage.subscribe(() => {
@@ -13,14 +19,49 @@ export const Header: React.FC = () => {
     });
   }, []);
 
-  const handleLogout = () => {
-    authStorage.clearSession();
-    navigate('/login');
+  useEffect(() => {
+    productApi
+      .getCategories()
+      .then(setCategories)
+      .catch(() => {
+        // Header popover degrades gracefully if categories fail to load
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [menuOpen]);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authApi.logout();
+      navigate('/login');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     navigate('/');
+  };
+
+  const handleSelectCategory = (categoryId?: number) => {
+    setMenuOpen(false);
+    if (categoryId !== undefined) {
+      navigate(`/products?categoryId=${categoryId}`);
+    } else {
+      navigate('/products');
+    }
   };
 
   return (
@@ -68,7 +109,7 @@ export const Header: React.FC = () => {
             flexWrap: 'wrap',
           }}
         >
-          {/* Logo + Category Icon */}
+          {/* Logo + Category Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <Link
               to="/"
@@ -84,30 +125,106 @@ export const Header: React.FC = () => {
             >
               BookStore
             </Link>
-            <Link
-              to="/"
-              title="Danh mục sản phẩm"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--color-text-secondary)',
-                textDecoration: 'none',
-                fontSize: '13px',
-                fontWeight: 500,
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-                <rect x="14" y="14" width="7" height="7" rx="1" />
-              </svg>
-              <span>Danh mục</span>
-            </Link>
+
+            <div ref={menuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'none',
+                  border: '1px solid transparent',
+                  borderRadius: '6px',
+                  padding: '6px 8px',
+                  color: menuOpen ? 'var(--color-action-orange)' : 'var(--color-text-secondary)',
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+                <span>Danh mục</span>
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 6px)',
+                    left: 0,
+                    minWidth: '220px',
+                    backgroundColor: 'var(--color-card-bg)',
+                    border: '1px solid var(--color-border-subtle)',
+                    borderRadius: '8px',
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
+                    padding: '6px',
+                    zIndex: 30,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectCategory(undefined)}
+                    style={{
+                      textAlign: 'left',
+                      background: 'none',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '8px 10px',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      color: 'var(--color-brand-teal)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Tất cả sản phẩm
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.categoryId}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleSelectCategory(cat.categoryId)}
+                      style={{
+                        textAlign: 'left',
+                        background: 'none',
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '8px 10px',
+                        fontSize: '13px',
+                        color: 'var(--color-text-primary)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span>{cat.name}</span>
+                      <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                        {cat.productCount}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Search Bar (UI scaffold ready for UC-04) */}
+          {/* Search Bar (UI scaffold ready for UC-05) */}
           <form
             onSubmit={handleSearchSubmit}
             style={{
@@ -198,9 +315,19 @@ export const Header: React.FC = () => {
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
                   </svg>
-                  <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {user.fullName || user.email}
-                  </span>
+                  {user.role === 'CUSTOMER' ? (
+                    <Link
+                      to="/profile"
+                      aria-label="Hồ sơ của tôi"
+                      style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'inherit' }}
+                    >
+                      {user.fullName || user.email}
+                    </Link>
+                  ) : (
+                    <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {user.fullName || user.email}
+                    </span>
+                  )}
                 </div>
                 <span
                   style={{
@@ -215,8 +342,17 @@ export const Header: React.FC = () => {
                 >
                   {user.role}
                 </span>
+                {user.role !== 'CUSTOMER' && (
+                  <Link
+                    to={user.role === 'ADMIN' ? '/admin/products' : '/staff/products'}
+                    style={{ color: 'var(--color-brand-teal)', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    Quản lý sản phẩm
+                  </Link>
+                )}
                 <button
                   type="button"
+                  disabled={loggingOut}
                   onClick={handleLogout}
                   style={{
                     background: 'none',
@@ -227,10 +363,11 @@ export const Header: React.FC = () => {
                     fontSize: '12px',
                     fontWeight: 600,
                     color: 'var(--color-text-primary)',
-                    cursor: 'pointer',
+                    cursor: loggingOut ? 'not-allowed' : 'pointer',
+                    opacity: loggingOut ? 0.65 : 1,
                   }}
                 >
-                  Đăng xuất
+                  {loggingOut ? 'Đang xử lý...' : 'Đăng xuất'}
                 </button>
               </div>
             ) : (

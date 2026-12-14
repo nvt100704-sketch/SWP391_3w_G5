@@ -1,50 +1,102 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PagedProductResponse, productApi, ProductSortOption } from '../api/productApi';
+import { Link, useSearchParams } from 'react-router-dom';
+import axios from 'axios';
+import {
+  CategoryItem,
+  PagedProductResponse,
+  productApi,
+  ProductSortOption,
+} from '../api/productApi';
+import { ApiErrorResponse } from '../api/axiosClient';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
 import { Alert } from '../components/Alert';
 
-const SIDEBAR_CATEGORIES = [
-  'Tất cả sản phẩm',
-  'Sách Văn Học',
-  'Sách Kinh Tế',
-  'Sách Kỹ Năng Sống',
-  'Sách Thiếu Nhi',
-  'Văn Phòng Phẩm',
-];
-
 const PAGE_SIZE = 12;
 
 export const ProductPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawCategoryId = searchParams.get('categoryId');
+  const parsedCategoryId =
+    rawCategoryId && /^\d+$/.test(rawCategoryId) ? Number(rawCategoryId) : undefined;
+  const hasInvalidCategoryParam = Boolean(rawCategoryId && parsedCategoryId === undefined);
+
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
   const [data, setData] = useState<PagedProductResponse | null>(null);
   const [page, setPage] = useState<number>(0);
   const [sort, setSort] = useState<ProductSortOption>('newest');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
 
+  useEffect(() => {
+    setCategoriesLoading(true);
+    productApi
+      .getCategories()
+      .then(setCategories)
+      .catch(() => {
+        setCategories([]);
+      })
+      .finally(() => setCategoriesLoading(false));
+  }, []);
+
+  // Reset page to 0 whenever category changes via URL (e.g., Header dropdown or Back/Forward)
+  useEffect(() => {
+    setPage(0);
+  }, [rawCategoryId]);
+
   const fetchProducts = useCallback(async () => {
+    if (hasInvalidCategoryParam) {
+      setError('Danh mục không hợp lệ.');
+      setData(null);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError('');
     try {
-      const response = await productApi.getProducts({ page, size: PAGE_SIZE, sort });
+      const response = await productApi.getProducts({
+        page,
+        size: PAGE_SIZE,
+        sort,
+        categoryId: parsedCategoryId,
+      });
       setData(response);
-    } catch {
-      setError('Không thể tải danh sách sản phẩm. Vui lòng thử lại.');
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.status === 404) {
+        setError(err.response.data?.message || 'Danh mục không tồn tại.');
+        setData(null);
+      } else {
+        setError('Không thể tải danh sách sản phẩm. Vui lòng thử lại.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [page, sort]);
+  }, [page, sort, parsedCategoryId, hasInvalidCategoryParam]);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
 
+  const handleSelectCategory = (categoryId?: number) => {
+    setPage(0);
+    if (categoryId !== undefined) {
+      setSearchParams({ categoryId: String(categoryId) });
+    } else {
+      setSearchParams({});
+    }
+  };
+
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSort(e.target.value as ProductSortOption);
     setPage(0);
   };
+
+  const activeCategory = categories.find((c) => c.categoryId === parsedCategoryId);
+  const breadcrumbLabel = activeCategory ? activeCategory.name : 'Tất cả sản phẩm';
 
   return (
     <div
@@ -57,7 +109,7 @@ export const ProductPage: React.FC = () => {
     >
       <Header />
 
-      {/* Breadcrumb */}
+      {/* Dynamic Breadcrumb */}
       <div
         style={{
           maxWidth: '1240px',
@@ -71,11 +123,17 @@ export const ProductPage: React.FC = () => {
           gap: '8px',
         }}
       >
-        <Link to="/" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
+        <Link
+          to="/"
+          onClick={() => setPage(0)}
+          style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}
+        >
           Trang chủ
         </Link>
         <span>›</span>
-        <span style={{ color: 'var(--color-brand-teal)', fontWeight: 600 }}>Tất cả sản phẩm</span>
+        <span style={{ color: 'var(--color-brand-teal)', fontWeight: 600 }}>
+          {breadcrumbLabel}
+        </span>
       </div>
 
       {/* Two-Column Storefront Layout */}
@@ -104,23 +162,100 @@ export const ProductPage: React.FC = () => {
             >
               Danh mục sản phẩm
             </h2>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {SIDEBAR_CATEGORIES.map((category, idx) => (
-                <li
-                  key={category}
-                  style={{
-                    fontSize: '13px',
-                    padding: '6px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: idx === 0 ? '#F4FFF8' : 'transparent',
-                    color: idx === 0 ? 'var(--color-brand-teal)' : 'var(--color-text-primary)',
-                    fontWeight: idx === 0 ? 600 : 400,
-                  }}
-                >
-                  {category}
+
+            {categoriesLoading ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      height: '32px',
+                      borderRadius: '6px',
+                      backgroundColor: '#F3F4F6',
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory(undefined)}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      fontSize: '13px',
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      borderLeft:
+                        parsedCategoryId === undefined && !hasInvalidCategoryParam
+                          ? '3px solid var(--color-action-orange)'
+                          : '3px solid transparent',
+                      backgroundColor:
+                        parsedCategoryId === undefined && !hasInvalidCategoryParam
+                          ? '#FFF5F0'
+                          : 'transparent',
+                      color:
+                        parsedCategoryId === undefined && !hasInvalidCategoryParam
+                          ? 'var(--color-action-orange)'
+                          : 'var(--color-text-primary)',
+                      fontWeight:
+                        parsedCategoryId === undefined && !hasInvalidCategoryParam ? 700 : 400,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Tất cả sản phẩm
+                  </button>
                 </li>
-              ))}
-            </ul>
+                {categories.map((category) => {
+                  const isActive = category.categoryId === parsedCategoryId;
+                  return (
+                    <li key={category.categoryId}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategory(category.categoryId)}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          fontSize: '13px',
+                          padding: '8px 10px',
+                          borderRadius: '6px',
+                          border: 'none',
+                          borderLeft: isActive
+                            ? '3px solid var(--color-action-orange)'
+                            : '3px solid transparent',
+                          backgroundColor: isActive ? '#FFF5F0' : 'transparent',
+                          color: isActive
+                            ? 'var(--color-action-orange)'
+                            : 'var(--color-text-primary)',
+                          fontWeight: isActive ? 700 : 400,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <span>{category.name}</span>
+                        <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                          {category.productCount}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
 
           <section style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: '16px' }}>
@@ -170,7 +305,9 @@ export const ProductPage: React.FC = () => {
             <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
               {data
                 ? `Hiển thị ${data.items.length} / ${data.totalElements} sản phẩm`
-                : 'Đang tải sản phẩm...'}
+                : loading
+                  ? 'Đang tải sản phẩm...'
+                  : '0 sản phẩm'}
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -207,22 +344,43 @@ export const ProductPage: React.FC = () => {
           {error ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
               <Alert type="error" message={error} />
-              <button
-                type="button"
-                onClick={fetchProducts}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: 'var(--color-action-orange)',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Thử lại
-              </button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                {parsedCategoryId !== undefined || hasInvalidCategoryParam ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory(undefined)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: 'var(--color-action-orange)',
+                      color: '#FFFFFF',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Xem tất cả sản phẩm
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={fetchProducts}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: 'var(--color-action-orange)',
+                      color: '#FFFFFF',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Thử lại
+                  </button>
+                )}
+              </div>
             </div>
           ) : loading ? (
             <div className="bs-product-grid">
@@ -245,9 +403,35 @@ export const ProductPage: React.FC = () => {
                 textAlign: 'center',
                 color: 'var(--color-text-secondary)',
                 fontSize: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '14px',
               }}
             >
-              Chưa có sản phẩm nào
+              <span>
+                {parsedCategoryId !== undefined
+                  ? 'Chưa có sản phẩm nào trong danh mục này'
+                  : 'Chưa có sản phẩm nào'}
+              </span>
+              {parsedCategoryId !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory(undefined)}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: 'var(--color-action-orange)',
+                    color: '#FFFFFF',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Xem tất cả sản phẩm
+                </button>
+              )}
             </div>
           ) : (
             <>

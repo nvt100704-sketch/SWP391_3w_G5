@@ -1,0 +1,148 @@
+package com.bookstore.product;
+
+import com.bookstore.category.Category;
+import com.bookstore.category.CategoryRepository;
+import com.bookstore.common.exception.BusinessException;
+import com.bookstore.inventory.Inventory;
+import com.bookstore.inventory.InventoryRepository;
+import com.bookstore.staff.Admin;
+import com.bookstore.staff.AdminRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+public class ProductManagementService {
+
+    private final ProductRepository productRepository;
+    private final ProductService productService;
+    private final CategoryRepository categoryRepository;
+    private final AdminRepository adminRepository;
+    private final InventoryRepository inventoryRepository;
+    private final BookRepository bookRepository;
+    private final StationeryRepository stationeryRepository;
+
+    public ProductManagementService(
+            ProductRepository productRepository, ProductService productService,
+            CategoryRepository categoryRepository, AdminRepository adminRepository,
+            InventoryRepository inventoryRepository, BookRepository bookRepository,
+            StationeryRepository stationeryRepository
+    ) {
+        this.productRepository = productRepository;
+        this.productService = productService;
+        this.categoryRepository = categoryRepository;
+        this.adminRepository = adminRepository;
+        this.inventoryRepository = inventoryRepository;
+        this.bookRepository = bookRepository;
+        this.stationeryRepository = stationeryRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public PagedProductResponse getProducts(String keyword, String status, int page, int size) {
+        PageRequest pageable = PageRequest.of(
+                Math.max(0, page),
+                Math.min(48, Math.max(1, size)),
+                Sort.by(Sort.Direction.DESC, "createdAt", "productId")
+        );
+        return productService.toPagedResponse(productRepository.searchManagedProducts(keyword.strip(), status.strip(), pageable));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getProduct(Long id) {
+        return productService.toDetailResponse(
+                productRepository.findByProductIdAndDeletedAtIsNull(id)
+                        .orElseThrow(this::productNotFound)
+        );
+    }
+
+    @Transactional
+    public ProductDetailResponse create(SaveProductRequest request, String email) {
+        Admin admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
+        Product product = new Product();
+        product.setManagedByAdmin(admin);
+        product.setStatus("OUT_OF_STOCK");
+        applyDetails(product, request);
+        productRepository.save(product);
+        saveTypeDetails(product, request);
+
+        Inventory inventory = new Inventory();
+        inventory.setProductId(product.getProductId());
+        inventory.setOnHandQuantity(0);
+        inventory.setReservedQuantity(0);
+        inventoryRepository.save(inventory);
+
+        return productService.toDetailResponse(product);
+    }
+
+    @Transactional
+    public ProductDetailResponse update(Long id, SaveProductRequest request) {
+        Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
+        String previousType = product.getProductType();
+        applyDetails(product, request);
+        if (!previousType.equals(product.getProductType())) {
+            if ("BOOK".equals(previousType)) {
+                bookRepository.deleteById(id);
+            } else if ("STATIONERY".equals(previousType)) {
+                stationeryRepository.deleteById(id);
+            }
+        }
+        saveTypeDetails(product, request);
+        return productService.toDetailResponse(product);
+    }
+
+    @Transactional
+    public ProductDetailResponse changeStatus(Long id, ChangeProductStatusRequest request) {
+        Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
+        product.setStatus(request.status());
+        return productService.toDetailResponse(product);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
+        product.setDeletedAt(LocalDateTime.now());
+    }
+
+    private void applyDetails(Product product, SaveProductRequest request) {
+        if (product.getCategory() == null || !product.getCategory().getCategoryId().equals(request.categoryId())) {
+            Category category = categoryRepository
+                    .findByCategoryIdAndDeletedAtIsNullAndStatus(request.categoryId(), "ACTIVE")
+                    .orElseThrow(() -> new BusinessException("Danh mục không khả dụng", HttpStatus.BAD_REQUEST));
+            product.setCategory(category);
+        }
+        product.setName(request.name().strip());
+        product.setProductType(request.productType());
+        product.setSellingPrice(request.sellingPrice());
+        product.setDescription(clean(request.description()));
+        product.setImageUrl(clean(request.imageUrl()));
+    }
+
+    private void saveTypeDetails(Product product, SaveProductRequest request) {
+        Long id = product.getProductId();
+        if ("BOOK".equals(product.getProductType())) {
+            Book book = bookRepository.findById(id).orElseGet(Book::new);
+            book.setProductId(id);
+            book.setAuthorName(clean(request.authorName()));
+            book.setPublisherName(clean(request.publisherName()));
+            bookRepository.save(book);
+        } else {
+            Stationery stationery = stationeryRepository.findById(id).orElseGet(Stationery::new);
+            stationery.setProductId(id);
+            stationery.setBrandName(clean(request.brandName()));
+            stationeryRepository.save(stationery);
+        }
+    }
+
+    private String clean(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private BusinessException productNotFound() {
+        return new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND);
+    }
+}

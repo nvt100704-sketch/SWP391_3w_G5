@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { authApi } from '../api/authApi';
@@ -9,6 +9,12 @@ import { FormInput } from '../components/FormInput';
 import { Button } from '../components/Button';
 import { Alert } from '../components/Alert';
 
+function resolveLandingPath(role: AuthUser['role']): string {
+  if (role === 'ADMIN') return '/admin/dashboard';
+  if (role === 'STAFF') return '/admin/orders';
+  return '/';
+}
+
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
@@ -18,8 +24,14 @@ export const LoginPage: React.FC = () => {
   const [passwordError, setPasswordError] = useState<string>('');
   const [serverError, setServerError] = useState<string>('');
   const [unverifiedEmail, setUnverifiedEmail] = useState<string>('');
-  const [loggedInUser, setLoggedInUser] = useState<AuthUser | null>(() => authStorage.getUser());
   const [loading, setLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const existingUser = authStorage.getUser();
+    if (existingUser && authStorage.getToken()) {
+      navigate(resolveLandingPath(existingUser.role), { replace: true });
+    }
+  }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +70,7 @@ export const LoginPage: React.FC = () => {
         role: response.role,
       };
       authStorage.saveSession(response.accessToken, user);
-      setLoggedInUser(user);
+      navigate(resolveLandingPath(user.role), { replace: true });
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response) {
         const status = err.response.status;
@@ -120,98 +132,79 @@ export const LoginPage: React.FC = () => {
             </h1>
           </header>
 
-          {loggedInUser ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <Alert
-                type="success"
-                message={`Đăng nhập thành công (${loggedInUser.role}): ${loggedInUser.email}`}
-              />
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+          >
+            {serverError && <Alert type="error" message={serverError} />}
+
+            {unverifiedEmail && (
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  authStorage.clearSession();
-                  setLoggedInUser(null);
-                  setPassword('');
+                onClick={() =>
+                  navigate('/verify-email', { state: { email: unverifiedEmail } })
+                }
+              >
+                Đi tới xác thực OTP
+              </Button>
+            )}
+
+            <FormInput
+              label="Email"
+              name="email"
+              type="email"
+              inputMode="email"
+              placeholder="nguyenvana@gmail.com"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError('');
+                setServerError('');
+                setUnverifiedEmail('');
+              }}
+              error={emailError}
+              required
+            />
+
+            <FormInput
+              label="Mật khẩu"
+              name="password"
+              type="password"
+              placeholder="Nhập mật khẩu"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordError('');
+                setServerError('');
+              }}
+              error={passwordError}
+              required
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Link
+                to="/forgot-password"
+                state={email.trim() ? { email: email.trim() } : undefined}
+                style={{
+                  fontFamily: 'var(--font-brand)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--color-brand-teal)',
+                  textDecoration: 'none',
                 }}
               >
-                Đăng xuất
-              </Button>
+                Quên mật khẩu?
+              </Link>
             </div>
-          ) : (
-            <form
-              onSubmit={handleSubmit}
-              noValidate
-              style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
-            >
-              {serverError && <Alert type="error" message={serverError} />}
 
-              {unverifiedEmail && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() =>
-                    navigate('/verify-email', { state: { email: unverifiedEmail } })
-                  }
-                >
-                  Đi tới xác thực OTP
-                </Button>
-              )}
-
-              <FormInput
-                label="Email"
-                name="email"
-                type="email"
-                inputMode="email"
-                placeholder="nguyenvana@gmail.com"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setEmailError('');
-                  setServerError('');
-                  setUnverifiedEmail('');
-                }}
-                error={emailError}
-                required
-              />
-
-              <FormInput
-                label="Mật khẩu"
-                name="password"
-                type="password"
-                placeholder="Nhập mật khẩu"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setPasswordError('');
-                  setServerError('');
-                }}
-                error={passwordError}
-                required
-              />
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <span
-                  title="Tính năng sẽ được cập nhật ở UC-09"
-                  style={{
-                    fontFamily: 'var(--font-brand)',
-                    fontSize: '13px',
-                    fontWeight: 500,
-                    color: 'var(--color-text-muted)',
-                    cursor: 'not-allowed',
-                  }}
-                >
-                  Quên mật khẩu?
-                </span>
-              </div>
-
-              <Button type="submit" loading={loading}>
-                Đăng nhập
-              </Button>
-            </form>
-          )}
+            <Button type="submit" loading={loading}>
+              Đăng nhập
+            </Button>
+          </form>
 
           <footer
             style={{

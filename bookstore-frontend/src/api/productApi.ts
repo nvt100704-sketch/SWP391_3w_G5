@@ -1,5 +1,12 @@
 import axiosClient from './axiosClient';
 
+export interface CategoryItem {
+  categoryId: number;
+  name: string;
+  description: string | null;
+  productCount: number;
+}
+
 export interface ProductListItem {
   productId: number;
   name: string;
@@ -10,6 +17,13 @@ export interface ProductListItem {
   imageUrl: string | null;
   status: 'ACTIVE' | 'OUT_OF_STOCK' | string;
   availableStock: number;
+}
+
+export interface ProductDetail extends ProductListItem {
+  description: string | null;
+  authorName: string | null;
+  publisherName: string | null;
+  brandName: string | null;
 }
 
 export interface PagedProductResponse {
@@ -23,18 +37,30 @@ export interface PagedProductResponse {
 export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc';
 
 export const productApi = {
+  getCategories: async (): Promise<CategoryItem[]> => {
+    const response = await axiosClient.get<CategoryItem[]>('/categories');
+    return response.data;
+  },
+
   getProducts: async (params?: {
     page?: number;
     size?: number;
     sort?: ProductSortOption;
+    categoryId?: number;
   }): Promise<PagedProductResponse> => {
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
         size: params?.size ?? 12,
         sort: params?.sort ?? 'newest',
+        ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
       },
     });
+    return response.data;
+  },
+
+  getProductById: async (id: number | string): Promise<ProductDetail> => {
+    const response = await axiosClient.get<ProductDetail>(`/products/${id}`);
     return response.data;
   },
 };

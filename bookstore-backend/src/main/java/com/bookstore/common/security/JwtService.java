@@ -95,7 +95,7 @@ public class JwtService {
                 return null;
             }
 
-            return new JwtClaims(userIdNum.longValue(), email, role);
+            return new JwtClaims(userIdNum.longValue(), email, role, Instant.ofEpochSecond(expNum.longValue()));
         } catch (Exception ex) {
             return null;
         }
@@ -112,6 +112,6 @@ public class JwtService {
         return URL_ENCODER.encodeToString(rawSig);
     }
 
-    public record JwtClaims(Long userId, String email, String role) {
+    public record JwtClaims(Long userId, String email, String role, Instant expiresAt) {
     }
 }

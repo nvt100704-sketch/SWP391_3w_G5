@@ -6,8 +6,12 @@ import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
 import com.bookstore.inventory.Inventory;
 import com.bookstore.inventory.InventoryRepository;
+import com.bookstore.product.Book;
+import com.bookstore.product.BookRepository;
 import com.bookstore.product.Product;
 import com.bookstore.product.ProductRepository;
+import com.bookstore.product.Stationery;
+import com.bookstore.product.StationeryRepository;
 import com.bookstore.staff.Admin;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
@@ -37,6 +41,8 @@ public class DataSeeder implements CommandLineRunner {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final InventoryRepository inventoryRepository;
+    private final BookRepository bookRepository;
+    private final StationeryRepository stationeryRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
@@ -46,6 +52,8 @@ public class DataSeeder implements CommandLineRunner {
             CategoryRepository categoryRepository,
             ProductRepository productRepository,
             InventoryRepository inventoryRepository,
+            BookRepository bookRepository,
+            StationeryRepository stationeryRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.adminRepository = adminRepository;
@@ -54,6 +62,8 @@ public class DataSeeder implements CommandLineRunner {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.inventoryRepository = inventoryRepository;
+        this.bookRepository = bookRepository;
+        this.stationeryRepository = stationeryRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -66,9 +76,12 @@ public class DataSeeder implements CommandLineRunner {
         seedStaff(admin, now);
         seedCustomer("customer@bookstore.vn", "Nguyen Van Khach", "0901234567", "ACTIVE", now);
         seedCustomer("pending@bookstore.vn", "Tran Thi Cho", "0909876543", "PENDING_VERIFICATION", null);
-        seedCatalog(admin);
+        if (productRepository.count() == 0) {
+            seedCatalog(admin);
+            log.info("[DEV-SEEDER] Empty catalog initialized with samples.");
+        }
 
-        log.info("[DEV-SEEDER] Dev sample accounts & catalog verified/seeded.");
+        log.info("[DEV-SEEDER] Dev sample accounts verified/seeded.");
     }
 
     private Admin seedAdmin(LocalDateTime verifiedAt) {
@@ -143,22 +156,54 @@ public class DataSeeder implements CommandLineRunner {
         Category vanPhongPham = seedCategory("Văn Phòng Phẩm", "Bút viết, sổ tay, dụng cụ học tập");
 
         List<SeedProduct> items = List.of(
-                new SeedProduct("Nhà Giả Kim (Tái Bản)", "BOOK", vanHoc, 79000, 35, "ACTIVE", "#015D47"),
-                new SeedProduct("Đắc Nhân Tâm", "BOOK", kyNang, 86000, 42, "ACTIVE", "#FD550A"),
-                new SeedProduct("Tuổi Trẻ Đáng Giá Bao Nhiêu", "BOOK", kyNang, 90000, 28, "ACTIVE", "#0F766E"),
-                new SeedProduct("Cây Cam Ngọt Của Tôi", "BOOK", vanHoc, 108000, 19, "ACTIVE", "#B45309"),
-                new SeedProduct("Chiến Binh Cầu Vồng", "BOOK", vanHoc, 115000, 14, "ACTIVE", "#1D4ED8"),
-                new SeedProduct("Dế Mèn Phiêu Lưu Ký", "BOOK", thieuNhi, 55000, 50, "ACTIVE", "#15803D"),
-                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "OUT_OF_STOCK", "#0369A1"),
-                new SeedProduct("Cha Giàu Cha Nghèo (Tập 1)", "BOOK", kinhTe, 125000, 24, "ACTIVE", "#991B1B"),
-                new SeedProduct("Tư Duy Nhanh Và Chậm", "BOOK", kinhTe, 195000, 16, "ACTIVE", "#4338CA"),
-                new SeedProduct("Atomic Habits — Thay Đổi Tí Hon", "BOOK", kyNang, 168000, 31, "ACTIVE", "#015D47"),
-                new SeedProduct("Chiến Tranh Tiền Tệ", "BOOK", kinhTe, 142000, 12, "ACTIVE", "#7C2D12"),
-                new SeedProduct("Số Đỏ — Vũ Trọng Phụng", "BOOK", vanHoc, 68000, 22, "ACTIVE", "#BE123C"),
-                new SeedProduct("Bút Bi Thiên Long TL-027 (Hộp 10 Cây)", "STATIONERY", vanPhongPham, 45000, 80, "ACTIVE", "#0F766E"),
-                new SeedProduct("Sổ Tay Bìa Da A5 Kẻ Ngang 200 Trang", "STATIONERY", vanPhongPham, 65000, 40, "ACTIVE", "#374151"),
-                new SeedProduct("Bộ Bút Đánh Dấu Pastel 6 Màu", "STATIONERY", vanPhongPham, 38000, 55, "ACTIVE", "#D97706"),
-                new SeedProduct("Doraemon — Truyện Ngắn Tập 1", "BOOK", thieuNhi, 25000, 64, "ACTIVE", "#0284C7")
+                new SeedProduct("Nhà Giả Kim (Tái Bản)", "BOOK", vanHoc, 79000, 35, "ACTIVE", "#015D47",
+                        "Paulo Coelho", "NXB Hội Nhà Văn", null,
+                        "Tiểu thuyết kinh điển kể về hành trình theo đuổi vận mệnh của chàng chăn cừu Santiago từ Tây Ban Nha đến sa mạc Sahara.\n\nTác phẩm truyền cảm hứng mạnh mẽ về ước mơ, niềm tin và lắng nghe tiếng gọi trái tim."),
+                new SeedProduct("Đắc Nhân Tâm", "BOOK", kyNang, 86000, 42, "ACTIVE", "#FD550A",
+                        "Dale Carnegie", "NXB Tổng Hợp TP.HCM", null,
+                        "Cuốn sách nghệ thuật giao tiếp và ứng xử bán chạy nhất mọi thời đại, giúp xây dựng mối quan hệ bền vững trong công việc và cuộc sống.\n\nNội dung thực tiễn, dễ áp dụng cho mọi lứa tuổi."),
+                new SeedProduct("Tuổi Trẻ Đáng Giá Bao Nhiêu", "BOOK", kyNang, 90000, 28, "ACTIVE", "#0F766E",
+                        "Rosie Nguyễn", "NXB Hội Nhà Văn", null,
+                        "Cuốn sách đồng hành cùng người trẻ Việt Nam trên hành trình học tập, trải nghiệm và khám phá năng lực bản thân."),
+                new SeedProduct("Cây Cam Ngọt Của Tôi", "BOOK", vanHoc, 108000, 19, "ACTIVE", "#B45309",
+                        "José Mauro de Vasconcelos", "NXB Hội Nhà Văn", null,
+                        "Câu chuyện cảm động về cậu bé Zezé thông minh, tinh nghịch nhưng giàu tình cảm tại Brazil."),
+                new SeedProduct("Chiến Binh Cầu Vồng", "BOOK", vanHoc, 115000, 14, "ACTIVE", "#1D4ED8",
+                        "Andrea Hirata", "NXB Hội Nhà Văn", null,
+                        "Tác phẩm truyền cảm hứng về nghị lực vượt khó của mười đứa trẻ nghèo trên hòn đảo Belitong."),
+                new SeedProduct("Dế Mèn Phiêu Lưu Ký", "BOOK", thieuNhi, 55000, 50, "ACTIVE", "#15803D",
+                        "Tô Hoài", "NXB Kim Đồng", null,
+                        "Tác phẩm văn học thiếu nhi kinh điển của Việt Nam về chuyến phiêu lưu trưởng thành của chú Dế Mèn."),
+                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "OUT_OF_STOCK", "#0369A1",
+                        "Antoine de Saint-Exupéry", "NXB Kim Đồng", null,
+                        "Kiệt tác văn học thế giới dành cho thiếu nhi và người lớn về tình bạn, tình yêu và ý nghĩa cuộc sống."),
+                new SeedProduct("Cha Giàu Cha Nghèo (Tập 1)", "BOOK", kinhTe, 125000, 24, "ACTIVE", "#991B1B",
+                        "Robert T. Kiyosaki", "NXB Trẻ", null,
+                        "Cuốn sách tài chính cá nhân kinh điển thay đổi tư duy về tiền bạc, đầu tư và tự do tài chính."),
+                new SeedProduct("Tư Duy Nhanh Và Chậm", "BOOK", kinhTe, 195000, 16, "ACTIVE", "#4338CA",
+                        "Daniel Kahneman", "NXB Thế Giới", null,
+                        "Công trình nghiên cứu sâu sắc về hai hệ thống tư duy chi phối quyết định của con người trong kinh tế và đời sống."),
+                new SeedProduct("Atomic Habits — Thay Đổi Tí Hon", "BOOK", kyNang, 168000, 31, "ACTIVE", "#015D47",
+                        "James Clear", "NXB Thế Giới", null,
+                        "Phương pháp khoa học xây dựng thói quen tốt và loại bỏ thói quen xấu thông qua những thay đổi nhỏ mỗi ngày."),
+                new SeedProduct("Chiến Tranh Tiền Tệ", "BOOK", kinhTe, 142000, 12, "ACTIVE", "#7C2D12",
+                        "Song Hongbing", "NXB Lao Động", null,
+                        "Góc nhìn lịch sử về sự vận hành của hệ thống tài chính ngân hàng toàn cầu và các cuộc khủng hoảng tiền tệ."),
+                new SeedProduct("Số Đỏ — Vũ Trọng Phụng", "BOOK", vanHoc, 68000, 22, "ACTIVE", "#BE123C",
+                        "Vũ Trọng Phụng", "NXB Văn Học", null,
+                        "Tác phẩm trào phúng xuất sắc của văn học hiện thực phê phán Việt Nam với nhân vật Xuân Tóc Đỏ."),
+                new SeedProduct("Bút Bi Thiên Long TL-027 (Hộp 10 Cây)", "STATIONERY", vanPhongPham, 45000, 80, "ACTIVE", "#0F766E",
+                        null, null, "Thiên Long",
+                        "Bút bi mực xanh nét 0.5mm viết êm, mực ra đều, phù hợp cho học sinh, sinh viên và văn phòng."),
+                new SeedProduct("Sổ Tay Bìa Da A5 Kẻ Ngang 200 Trang", "STATIONERY", vanPhongPham, 65000, 40, "ACTIVE", "#374151",
+                        null, null, "Hồng Hà",
+                        "Sổ tay bìa da PU chống thấm nhẹ, giấy kem chống lóa 100gsm dày dặn không lem mực."),
+                new SeedProduct("Bộ Bút Đánh Dấu Pastel 6 Màu", "STATIONERY", vanPhongPham, 38000, 55, "ACTIVE", "#D97706",
+                        null, null, "Deli",
+                        "Bộ 6 bút dạ quang màu pastel dịu mắt, đầu vát tiện lợi cho ghi chú và học tập."),
+                new SeedProduct("Doraemon — Truyện Ngắn Tập 1", "BOOK", thieuNhi, 25000, 64, "ACTIVE", "#0284C7",
+                        "Fujiko F. Fujio", "NXB Kim Đồng", null,
+                        "Bộ truyện tranh gắn liền với tuổi thơ của nhiều thế hệ bạn đọc Việt Nam.")
         );
 
         for (SeedProduct item : items) {
@@ -178,25 +223,46 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedProduct(Admin admin, SeedProduct item) {
-        if (productRepository.findByNameIgnoreCaseAndDeletedAtIsNull(item.name()).isPresent()) {
-            return;
-        }
-        Product product = new Product();
-        product.setManagedByAdmin(admin);
-        product.setCategory(item.category());
-        product.setName(item.name());
-        product.setProductType(item.productType());
-        product.setDescription(item.name() + " — Sản phẩm chính hãng tại BookStore.");
-        product.setStatus(item.status());
-        product.setSellingPrice(BigDecimal.valueOf(item.price()));
-        product.setImageUrl(buildCoverSvgDataUrl(item.name(), item.colorHex()));
-        Product saved = productRepository.save(product);
+        Product saved = productRepository.findByNameIgnoreCaseAndDeletedAtIsNull(item.name())
+                .map(existing -> {
+                    if (existing.getDescription() == null || existing.getDescription().length() < 60) {
+                        existing.setDescription(item.description());
+                        return productRepository.save(existing);
+                    }
+                    return existing;
+                })
+                .orElseGet(() -> {
+                    Product product = new Product();
+                    product.setManagedByAdmin(admin);
+                    product.setCategory(item.category());
+                    product.setName(item.name());
+                    product.setProductType(item.productType());
+                    product.setDescription(item.description());
+                    product.setStatus(item.status());
+                    product.setSellingPrice(BigDecimal.valueOf(item.price()));
+                    product.setImageUrl(buildCoverSvgDataUrl(item.name(), item.colorHex()));
+                    Product created = productRepository.save(product);
 
-        Inventory inventory = new Inventory();
-        inventory.setProductId(saved.getProductId());
-        inventory.setOnHandQuantity(item.stock());
-        inventory.setReservedQuantity(0);
-        inventoryRepository.save(inventory);
+                    Inventory inventory = new Inventory();
+                    inventory.setProductId(created.getProductId());
+                    inventory.setOnHandQuantity(item.stock());
+                    inventory.setReservedQuantity(0);
+                    inventoryRepository.save(inventory);
+                    return created;
+                });
+
+        if ("BOOK".equals(item.productType()) && !bookRepository.existsById(saved.getProductId())) {
+            Book book = new Book();
+            book.setProductId(saved.getProductId());
+            book.setAuthorName(item.authorName());
+            book.setPublisherName(item.publisherName());
+            bookRepository.save(book);
+        } else if ("STATIONERY".equals(item.productType()) && !stationeryRepository.existsById(saved.getProductId())) {
+            Stationery stationery = new Stationery();
+            stationery.setProductId(saved.getProductId());
+            stationery.setBrandName(item.brandName());
+            stationeryRepository.save(stationery);
+        }
     }
 
     private String buildCoverSvgDataUrl(String title, String bgHex) {
@@ -218,7 +284,11 @@ public class DataSeeder implements CommandLineRunner {
             long price,
             int stock,
             String status,
-            String colorHex
+            String colorHex,
+            String authorName,
+            String publisherName,
+            String brandName,
+            String description
     ) {
     }
 }

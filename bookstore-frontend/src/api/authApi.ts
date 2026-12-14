@@ -1,5 +1,5 @@
 import axiosClient from './axiosClient';
-import { AuthUser } from '../utils/authStorage';
+import { authStorage, AuthUser } from '../utils/authStorage';
 
 export interface RegisterRequest {
   fullName: string;
@@ -16,6 +16,17 @@ export interface VerifyEmailRequest {
 
 export interface ResendOtpRequest {
   email: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export interface LoginRequest {
@@ -52,6 +63,26 @@ export const authApi = {
 
   login: async (payload: LoginRequest): Promise<LoginResponse> => {
     const response = await axiosClient.post<LoginResponse>('/auth/login', payload);
+    return response.data;
+  },
+
+  logout: async (): Promise<void> => {
+    try {
+      if (authStorage.getToken()) {
+        await axiosClient.post<MessageResponse>('/auth/logout');
+      }
+    } finally {
+      authStorage.clearSession();
+    }
+  },
+
+  forgotPassword: async (payload: ForgotPasswordRequest): Promise<MessageResponse> => {
+    const response = await axiosClient.post<MessageResponse>('/auth/forgot-password', payload);
+    return response.data;
+  },
+
+  resetPassword: async (payload: ResetPasswordRequest): Promise<MessageResponse> => {
+    const response = await axiosClient.post<MessageResponse>('/auth/reset-password', payload);
     return response.data;
   },
 };

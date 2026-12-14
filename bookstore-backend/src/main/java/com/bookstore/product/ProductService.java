@@ -1,11 +1,14 @@
 package com.bookstore.product;
 
+import com.bookstore.category.CategoryRepository;
+import com.bookstore.common.exception.BusinessException;
 import com.bookstore.inventory.Inventory;
 import com.bookstore.inventory.InventoryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,20 +23,48 @@ public class ProductService {
     private static final int MAX_PAGE_SIZE = 48;
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
     private final InventoryRepository inventoryRepository;
+    private final BookRepository bookRepository;
+    private final StationeryRepository stationeryRepository;
 
-    public ProductService(ProductRepository productRepository, InventoryRepository inventoryRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            InventoryRepository inventoryRepository,
+            BookRepository bookRepository,
+            StationeryRepository stationeryRepository
+    ) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
         this.inventoryRepository = inventoryRepository;
+        this.bookRepository = bookRepository;
+        this.stationeryRepository = stationeryRepository;
     }
 
     @Transactional(readOnly = true)
-    public PagedProductResponse getProducts(int page, int size, String sort) {
+    public PagedProductResponse getProducts(int page, int size, String sort, Long categoryId) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(safePage, safeSize, resolveSort(sort));
 
-        Page<Product> productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
+        Page<Product> productPage;
+        if (categoryId != null) {
+            categoryRepository.findByCategoryIdAndDeletedAtIsNullAndStatus(categoryId, "ACTIVE")
+                    .orElseThrow(() -> new BusinessException("Danh mục không tồn tại", HttpStatus.NOT_FOUND));
+            productPage = productRepository.findByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
+                    categoryId,
+                    VISIBLE_STATUSES,
+                    pageable
+            );
+        } else {
+            productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
+        }
+
+        return toPagedResponse(productPage);
+    }
+
+    PagedProductResponse toPagedResponse(Page<Product> productPage) {
         List<Long> productIds = productPage.getContent().stream()
                 .map(Product::getProductId)
                 .toList();
@@ -63,6 +94,55 @@ public class ProductService {
                 productPage.getSize(),
                 productPage.getTotalElements(),
                 productPage.getTotalPages()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getProductDetail(Long productId) {
+        Product product = productRepository
+                .findByProductIdAndDeletedAtIsNullAndStatusIn(productId, VISIBLE_STATUSES)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND));
+
+        return toDetailResponse(product);
+    }
+
+    ProductDetailResponse toDetailResponse(Product product) {
+        Long productId = product.getProductId();
+        int availableStock = inventoryRepository.findById(productId)
+                .map(Inventory::getAvailableQuantity)
+                .orElse(0);
+
+        String authorName = null;
+        String publisherName = null;
+        String brandName = null;
+
+        if ("BOOK".equalsIgnoreCase(product.getProductType())) {
+            Book book = bookRepository.findById(productId).orElse(null);
+            if (book != null) {
+                authorName = book.getAuthorName();
+                publisherName = book.getPublisherName();
+            }
+        } else if ("STATIONERY".equalsIgnoreCase(product.getProductType())) {
+            Stationery stationery = stationeryRepository.findById(productId).orElse(null);
+            if (stationery != null) {
+                brandName = stationery.getBrandName();
+            }
+        }
+
+        return new ProductDetailResponse(
+                product.getProductId(),
+                product.getName(),
+                product.getProductType(),
+                product.getDescription(),
+                product.getStatus(),
+                product.getSellingPrice(),
+                product.getImageUrl(),
+                product.getCategory().getCategoryId(),
+                product.getCategory().getName(),
+                availableStock,
+                authorName,
+                publisherName,
+                brandName
         );
     }
 
