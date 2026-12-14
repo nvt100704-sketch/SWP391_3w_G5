@@ -175,11 +175,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
           }}
         >
           {NAV_ITEMS.map((item) => {
-            const isActive = location.pathname === item.to;
+            const to = item.to === '/admin/products' && user?.role === 'STAFF' ? '/staff/products' : item.to;
+            const isActive = location.pathname === to || location.pathname.startsWith(`${to}/`);
             return (
               <Link
                 key={item.to}
-                to={item.to}
+                to={to}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

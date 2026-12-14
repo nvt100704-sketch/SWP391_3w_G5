@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { ProductPage } from '../pages/ProductPage';
 import { ProductDetailPage } from '../pages/ProductDetailPage';
@@ -10,7 +10,19 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
-import { authStorage } from '../utils/authStorage';
+import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
+import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
+import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
+import { authStorage, AuthUser } from '../utils/authStorage';
+
+const getSessionRole = () => authStorage.getToken() ? authStorage.getUser()?.role : undefined;
+
+const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.ReactNode }> = ({ role, children }) => {
+  const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
+  if (!currentRole) return <Navigate to="/login" replace />;
+  if (currentRole !== role) return <Navigate to="/" replace />;
+  return <>{children}</>;
+};
 
 const AdminRoute: React.FC = () => {
   const token = authStorage.getToken();
@@ -43,7 +55,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
-          <Route path="/admin/products" element={<AdminPlaceholderPage title="Quản lý sản phẩm" />} />
+          <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
+          <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />
+          <Route path="/staff/products/:id" element={<ProductRoleRoute role="STAFF"><StaffProductDetailPage /></ProductRoleRoute>} />
           <Route path="/admin/categories" element={<AdminPlaceholderPage title="Quản lý danh mục" />} />
           <Route path="/admin/inventory" element={<AdminPlaceholderPage title="Quản lý tồn kho" />} />
           <Route path="/admin/vouchers" element={<AdminPlaceholderPage title="Mã giảm giá" />} />
