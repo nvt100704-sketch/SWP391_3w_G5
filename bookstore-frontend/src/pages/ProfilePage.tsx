@@ -70,6 +70,7 @@ export const ProfilePage: React.FC = () => {
 function ProfileContent() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [section, setSection] = useState('profile');
   const [loadError, setLoadError] = useState<Feedback>();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -161,7 +162,7 @@ function ProfileContent() {
   return (
     <>
       <Header />
-      <main style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 16px', display: 'grid', gap: '20px' }}>
+      <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '24px 16px', display: 'grid', gap: '20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
           <h1 style={{ margin: 0 }}>Hồ sơ của tôi</h1>
           <Button
@@ -175,9 +176,22 @@ function ProfileContent() {
           </Button>
         </div>
 
+        <nav aria-label="Điều hướng tài khoản" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {[
+            ['profile', 'Hồ sơ cá nhân'], ['orders', 'Đơn hàng của tôi'],
+            ['vouchers', 'Ví voucher'], ['notifications', 'Thông báo'], ['reviews', 'Nhận xét của tôi'],
+          ].map(([key, label]) => (
+            <button key={key} type="button" aria-current={section === key ? 'page' : undefined}
+              onClick={() => setSection(key)} style={{ padding: '10px 14px', cursor: 'pointer',
+                border: '1px solid var(--color-border-subtle)', borderRadius: '8px',
+                background: section === key ? 'var(--color-brand-teal)' : 'var(--color-card-bg)',
+                color: section === key ? 'white' : 'inherit' }}>{label}</button>
+          ))}
+        </nav>
+        {section !== 'profile' && <div style={panelStyle}><p>Chức năng này đang được phát triển.</p></div>}
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}
-        {profile && (
+        {profile && section === 'profile' && (
           <>
             <form key={editing ? 'edit-profile' : 'view-profile'} style={panelStyle} onSubmit={saveProfile}>
               <h2 style={{ margin: 0 }}>Thông tin cá nhân</h2>
