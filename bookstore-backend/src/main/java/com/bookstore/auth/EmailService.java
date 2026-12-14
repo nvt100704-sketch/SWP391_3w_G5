@@ -42,4 +42,20 @@ public class EmailService {
         // Dev fallback when SMTP credentials are not configured
         log.info("[DEV-OTP] Email: {} | OTP: {} (valid for 5 minutes)", toEmail, otp);
     }
+
+    public void sendPasswordResetOtpEmail(String toEmail, String otp) {
+        if (mailSender != null && StringUtils.hasText(mailHost)) {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromAddress);
+            message.setTo(toEmail);
+            message.setSubject("[BookStore] Mã OTP đặt lại mật khẩu");
+            message.setText("Mã OTP đặt lại mật khẩu của bạn là: " + otp
+                    + "\nMã có hiệu lực trong 5 phút. Vui lòng không chia sẻ mã này cho người khác.");
+            mailSender.send(message);
+            return;
+        }
+
+        // Dev fallback when SMTP credentials are not configured
+        log.info("[DEV-RESET-OTP] Email: {} | OTP: {} (valid for 5 minutes)", toEmail, otp);
+    }
 }

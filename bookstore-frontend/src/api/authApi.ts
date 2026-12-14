@@ -18,6 +18,17 @@ export interface ResendOtpRequest {
   email: string;
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -63,5 +74,15 @@ export const authApi = {
     } finally {
       authStorage.clearSession();
     }
+  },
+
+  forgotPassword: async (payload: ForgotPasswordRequest): Promise<MessageResponse> => {
+    const response = await axiosClient.post<MessageResponse>('/auth/forgot-password', payload);
+    return response.data;
+  },
+
+  resetPassword: async (payload: ResetPasswordRequest): Promise<MessageResponse> => {
+    const response = await axiosClient.post<MessageResponse>('/auth/reset-password', payload);
+    return response.data;
   },
 };

@@ -215,6 +215,94 @@ public class AuthService {
         return new MessageResponse("Đăng xuất thành công", email);
     }
 
+    public MessageResponse forgotPassword(ForgotPasswordRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        AccountMatch account = findAccountByEmail(normalizedEmail)
+                .orElseThrow(() -> new BusinessException(
+                        "Không tìm thấy tài khoản với email này.",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        if (!"ACTIVE".equals(account.status())) {
+            throw new BusinessException(
+                    "Tài khoản chưa xác thực hoặc hiện đang bị khóa.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        long remaining = otpStore.remainingResetCooldownSeconds(normalizedEmail);
+        if (remaining > 0) {
+            throw new BusinessException(
+                    "Vui lòng đợi " + remaining + " giây trước khi gửi lại mã OTP.",
+                    HttpStatus.TOO_MANY_REQUESTS
+            );
+        }
+
+        String otp = otpStore.generateResetOtp(normalizedEmail);
+        emailService.sendPasswordResetOtpEmail(normalizedEmail, otp);
+
+        return new MessageResponse(
+                "Đã gửi mã OTP đặt lại mật khẩu tới email của bạn.",
+                normalizedEmail
+        );
+    }
+
+    @Transactional
+    public MessageResponse resetPassword(ResetPasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp", HttpStatus.BAD_REQUEST);
+        }
+
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        AccountMatch account = findAccountByEmail(normalizedEmail)
+                .orElseThrow(() -> new BusinessException(
+                        "Không tìm thấy tài khoản với email này.",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        if (!"ACTIVE".equals(account.status())) {
+            throw new BusinessException(
+                    "Tài khoản chưa xác thực hoặc hiện đang bị khóa.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        if (!otpStore.verifyAndConsumeResetOtp(normalizedEmail, request.getOtp())) {
+            throw new BusinessException("Mã OTP không hợp lệ hoặc đã hết hạn.", HttpStatus.BAD_REQUEST);
+        }
+
+        String encodedPassword = passwordEncoder.encode(request.getNewPassword());
+        updatePasswordForRole(account.userId(), account.role(), encodedPassword);
+
+        return new MessageResponse(
+                "Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.",
+                normalizedEmail
+        );
+    }
+
+    private void updatePasswordForRole(Long userId, String role, String encodedPassword) {
+        switch (role) {
+            case "ADMIN" -> {
+                Admin admin = adminRepository.findById(userId)
+                        .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
+                admin.setPasswordHash(encodedPassword);
+                adminRepository.save(admin);
+            }
+            case "STAFF" -> {
+                Staff staff = staffRepository.findById(userId)
+                        .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
+                staff.setPasswordHash(encodedPassword);
+                staffRepository.save(staff);
+            }
+            default -> {
+                Customer customer = customerRepository.findById(userId)
+                        .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
+                customer.setPasswordHash(encodedPassword);
+                customerRepository.save(customer);
+            }
+        }
+    }
+
     private boolean emailExistsAcrossRoles(String normalizedEmail) {
         return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
                 || staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
