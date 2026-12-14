@@ -22,7 +22,7 @@ const getSessionRole = () => authStorage.getToken() ? authStorage.getUser()?.rol
 const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.ReactNode }> = ({ role, children }) => {
   const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
   if (!currentRole) return <Navigate to="/login" replace />;
-  if (currentRole !== role) return <Navigate to="/" replace />;
+  if (currentRole !== role && !(role === 'STAFF' && currentRole === 'ADMIN')) return <Navigate to="/" replace />;
   return <>{children}</>;
 };
 
@@ -57,7 +57,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
-          <Route path="/admin/products" element={<AdminPlaceholderPage title="Quản lý sản phẩm" />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />

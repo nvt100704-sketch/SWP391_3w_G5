@@ -64,7 +64,7 @@ public class SecurityConfig {
                                 "/api/categories",
                                 "/api/categories/**"
                         ).permitAll()
-                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasRole("STAFF")
+                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
                         .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
