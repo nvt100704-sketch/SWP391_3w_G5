@@ -13,6 +13,7 @@ export interface CartItem {
 }
 
 export const cartApi = {
+  add: async (productId: number, quantity: number) => { await axiosClient.post('/cart/items', { productId, quantity }); },
   remove: async (itemId: number) => { await axiosClient.delete(`/cart/items/${itemId}`); },
   view: async (signal: AbortSignal) => (await axiosClient.get<CartItem[]>('/cart', { signal })).data,
 };
