@@ -12,22 +12,22 @@ const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'curren
 export const CartPage: React.FC = () => {
   const customerId = useSyncExternalStore(authStorage.subscribe, getCustomerId);
   if (!customerId) return <Navigate to={authStorage.getToken() ? '/' : '/login'} replace />;
-  return <CartContent key={customerId} />;
+  return <CartContent key={customerId} customerId={customerId} />;
 };
 
-function CartContent() {
+function CartContent({ customerId }: { customerId: number }) {
   const [items, setItems] = useState<CartItem[]>();
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<number>();
   const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState<number>();
   useEffect(() => {
-    const controller = new AbortController();
-    cartApi.view(controller.signal).then(response => { setItems(response.items); setNotices(response.notices); }, (reason: unknown) => {
-      if (!controller.signal.aborted) setError(productManagementError(reason, 'Không thể tải giỏ hàng.'));
+    let active = true;
+    cartApi.view(customerId).then(response => { if (active) { setItems(response.items); setNotices(response.notices); } }, (reason: unknown) => {
+      if (active) setError(productManagementError(reason, 'Không thể tải giỏ hàng.'));
     });
-    return () => controller.abort();
-  }, []);
+    return () => { active = false; };
+  }, [customerId]);
   const remove = async (itemId: number) => {
     if (removing !== undefined) return;
     setRemoving(itemId);
