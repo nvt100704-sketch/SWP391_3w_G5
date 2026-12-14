@@ -52,17 +52,18 @@ public class SecurityConfig {
                                 "/api/auth/resend-otp",
                                 "/api/auth/login",
                                 "/api/auth/forgot-password",
-                                "/api/auth/reset-password"
-                        ).permitAll()
+                                "/api/auth/reset-password")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
                                 "/api/categories",
-                                "/api/categories/**"
-                        ).permitAll()
+                                "/api/categories/**")
+                        .permitAll()
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
-                        .anyRequest().authenticated()
-                )
+                        .requestMatchers("/api/admin/vouchers", "/api/admin/vouchers/**")
+                        .hasAnyRole("ADMIN", "STAFF")
+                        .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

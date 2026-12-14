@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
+import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { authStorage } from '../utils/authStorage';
 
 const AdminRoute: React.FC = () => {
@@ -46,7 +47,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/products" element={<AdminPlaceholderPage title="Quản lý sản phẩm" />} />
           <Route path="/admin/categories" element={<AdminPlaceholderPage title="Quản lý danh mục" />} />
           <Route path="/admin/inventory" element={<AdminPlaceholderPage title="Quản lý tồn kho" />} />
-          <Route path="/admin/vouchers" element={<AdminPlaceholderPage title="Mã giảm giá" />} />
+          <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
           <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
         </Route>
