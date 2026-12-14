@@ -47,13 +47,16 @@ export const productApi = {
     size?: number;
     sort?: ProductSortOption;
     categoryId?: number;
+    keyword?: string;
   }): Promise<PagedProductResponse> => {
+    const trimmedKeyword = params?.keyword?.trim();
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
         size: params?.size ?? 12,
         sort: params?.sort ?? 'newest',
         ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
+        ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
       },
     });
     return response.data;
