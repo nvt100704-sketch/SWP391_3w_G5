@@ -199,18 +199,19 @@ export const LoginPage: React.FC = () => {
               />
 
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <span
-                  title="Tính năng sẽ được cập nhật ở UC-09"
+                <Link
+                  to="/forgot-password"
+                  state={email.trim() ? { email: email.trim() } : undefined}
                   style={{
                     fontFamily: 'var(--font-brand)',
                     fontSize: '13px',
-                    fontWeight: 500,
-                    color: 'var(--color-text-muted)',
-                    cursor: 'not-allowed',
+                    fontWeight: 600,
+                    color: 'var(--color-brand-teal)',
+                    textDecoration: 'none',
                   }}
                 >
                   Quên mật khẩu?
-                </span>
+                </Link>
               </div>
 
               <Button type="submit" loading={loading}>

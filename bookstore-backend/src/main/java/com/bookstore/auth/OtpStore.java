@@ -15,8 +15,10 @@ public class OtpStore {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long RESEND_COOLDOWN_SECONDS = 60;
+    private static final String RESET_PREFIX = "RESET_PASSWORD:";
 
     private final Map<String, PendingRegistration> store = new ConcurrentHashMap<>();
+    private final Map<String, ResetOtpEntry> resetStore = new ConcurrentHashMap<>();
     private final long ttlSeconds;
 
     public OtpStore(@Value("${app.otp.ttl-minutes:5}") long ttlMinutes) {
@@ -100,6 +102,53 @@ public class OtpStore {
         store.remove(normalize(email));
     }
 
+    // --- Password Reset OTP (isolated by RESET_PASSWORD: prefix) ---
+
+    public String generateResetOtp(String email) {
+        String key = resetKey(email);
+        String otp = generateOtp();
+        Instant now = Instant.now();
+        resetStore.put(key, new ResetOtpEntry(otp, now.plusSeconds(ttlSeconds), now));
+        return otp;
+    }
+
+    public boolean verifyAndConsumeResetOtp(String email, String otp) {
+        String key = resetKey(email);
+        ResetOtpEntry entry = resetStore.get(key);
+        if (entry == null || Instant.now().isAfter(entry.expiresAt())) {
+            resetStore.remove(key);
+            return false;
+        }
+        if (!entry.otp().equals(otp)) {
+            return false;
+        }
+        resetStore.remove(key);
+        return true;
+    }
+
+    public long remainingResetCooldownSeconds(String email) {
+        ResetOtpEntry entry = resetStore.get(resetKey(email));
+        if (entry == null) {
+            return 0;
+        }
+        Instant allowedAt = entry.sentAt().plusSeconds(RESEND_COOLDOWN_SECONDS);
+        long remaining = Duration.between(Instant.now(), allowedAt).getSeconds();
+        return Math.max(0, remaining);
+    }
+
+    public void invalidateResetOtp(String email) {
+        resetStore.remove(resetKey(email));
+    }
+
+    Optional<String> getResetOtpForTest(String email) {
+        ResetOtpEntry entry = resetStore.get(resetKey(email));
+        return entry == null ? Optional.empty() : Optional.of(entry.otp());
+    }
+
+    void saveResetOtpForTest(String email, String otp, Instant expiresAt, Instant sentAt) {
+        resetStore.put(resetKey(email), new ResetOtpEntry(otp, expiresAt, sentAt));
+    }
+
     void savePendingForTest(
             String fullName,
             String email,
@@ -119,6 +168,13 @@ public class OtpStore {
 
     private String normalize(String email) {
         return email.trim().toLowerCase();
+    }
+
+    private String resetKey(String email) {
+        return RESET_PREFIX + normalize(email);
+    }
+
+    private record ResetOtpEntry(String otp, Instant expiresAt, Instant sentAt) {
     }
 
     public record PendingRegistration(
