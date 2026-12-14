@@ -193,7 +193,7 @@ function ProfileContent() {
                 color: section === key ? 'white' : 'inherit' }}>{label}</button>
           ))}
         </nav>
-        {section !== 'profile' && section !== 'password' && <div style={panelStyle}><p>Chức năng này đang được phát triển.</p></div>}
+        {section !== 'profile' && section !== 'password' && <div style={panelStyle} />}
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}
         {profile && (section === 'profile' || section === 'password') && (
