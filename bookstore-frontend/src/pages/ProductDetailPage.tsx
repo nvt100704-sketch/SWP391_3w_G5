@@ -73,7 +73,7 @@ export const ProductDetailPage: React.FC = () => {
   const isOutOfStock =
     !product || product.status === 'OUT_OF_STOCK' || product.availableStock <= 0;
 
-  const addToCart = async () => {
+  const addToCart = async (buyNow = false) => {
     if (!authStorage.getToken()) { navigate('/login'); return; }
     if (authStorage.getUser()?.role !== 'CUSTOMER') { setCartError('Chỉ khách hàng mới có thể thêm vào giỏ hàng.'); return; }
     if (!product || adding) return;
@@ -82,14 +82,11 @@ export const ProductDetailPage: React.FC = () => {
     setAdding(true);
     try {
       await cartApi.add(product.productId, quantity);
-      setCartNotice('Đã thêm sản phẩm vào giỏ hàng.');
+      if (buyNow) navigate('/cart');
+      else setCartNotice('Đã thêm sản phẩm vào giỏ hàng.');
     } catch (reason) {
       setCartError(productManagementError(reason, 'Không thể thêm vào giỏ hàng.'));
     } finally { setAdding(false); }
-  };
-
-  const handleActionPlaceholder = () => {
-    setCartNotice('Tính năng giỏ hàng đang được hoàn thiện.');
   };
 
   const specs: Array<{ label: string; value: string }> = product
@@ -311,7 +308,7 @@ export const ProductDetailPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={isOutOfStock || adding}
-                      onClick={addToCart}
+                      onClick={() => void addToCart()}
                       style={{
                         height: '44px',
                         borderRadius: '6px',
@@ -329,8 +326,8 @@ export const ProductDetailPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={isOutOfStock}
-                      onClick={handleActionPlaceholder}
+                      disabled={isOutOfStock || adding}
+                      onClick={() => void addToCart(true)}
                       style={{
                         height: '44px',
                         borderRadius: '6px',
