@@ -22,6 +22,7 @@ function CartContent({ customerId }: { customerId: number }) {
   const [removing, setRemoving] = useState<number>();
   const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState<number>();
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
   useEffect(() => {
     let active = true;
     cartApi.view(customerId).then(response => { if (active) { setItems(response.items); setNotices(response.notices); } }, (reason: unknown) => {
@@ -49,7 +50,25 @@ function CartContent({ customerId }: { customerId: number }) {
       await cartApi.updateQuantity(item.cartItemId, quantity);
       setItems(current => current?.map(row => row.cartItemId === item.cartItemId ? { ...row, quantity } : row));
     } catch (reason) { setError(productManagementError(reason, 'Không thể cập nhật số lượng.')); }
-    finally { setBusy(undefined); }
+    finally {
+      setBusy(undefined);
+      setQuantityDrafts(current => { const next = { ...current }; delete next[item.cartItemId]; return next; });
+    }
+  };
+  const submitQuantity = (item: CartItem) => {
+    const value = quantityDrafts[item.cartItemId];
+    if (value === undefined) return;
+    const quantity = Number(value);
+    if (!value || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) {
+      setError('Vui lòng nhập số lượng nguyên từ 1 trở lên.');
+      setQuantityDrafts(current => { const next = { ...current }; delete next[item.cartItemId]; return next; });
+      return;
+    }
+    if (quantity === item.quantity) {
+      setQuantityDrafts(current => { const next = { ...current }; delete next[item.cartItemId]; return next; });
+      return;
+    }
+    void update(item, quantity);
   };
   const select = async (item: CartItem, selected: boolean) => {
     if (busy !== undefined) return;
@@ -80,9 +99,18 @@ function CartContent({ customerId }: { customerId: number }) {
               </div>
             </div>
             <div className="cart-quantity" aria-label={`Số lượng ${item.name}`}>
-              <button type="button" aria-label={`Giảm ${item.name}`} disabled={busy !== undefined || item.quantity <= 1 || unavailable} onClick={() => void update(item, item.quantity - 1)}>−</button>
-              <span>{item.quantity}</span>
-              <button type="button" aria-label={`Tăng ${item.name}`} disabled={busy !== undefined || unavailable} onClick={() => void update(item, item.quantity + 1)}>+</button>
+              <button type="button" aria-label={`Giảm ${item.name}`} disabled={busy !== undefined || item.quantity <= 1 || unavailable} onPointerDown={event => event.preventDefault()} onClick={() => void update(item, item.quantity - 1)}>−</button>
+              <input type="text" inputMode="numeric" aria-label={`Nhập số lượng ${item.name}`} value={quantityDrafts[item.cartItemId] ?? String(item.quantity)}
+                disabled={busy !== undefined || unavailable} onChange={event => {
+                  const value = event.target.value;
+                  if (/^\d*$/.test(value)) setQuantityDrafts(current => ({ ...current, [item.cartItemId]: value }));
+                }} onBlur={() => submitQuantity(item)} onKeyDown={event => {
+                  if (event.key === 'Enter') event.currentTarget.blur();
+                  if (event.key === 'Escape') {
+                    setQuantityDrafts(current => { const next = { ...current }; delete next[item.cartItemId]; return next; });
+                  }
+                }} />
+              <button type="button" aria-label={`Tăng ${item.name}`} disabled={busy !== undefined || unavailable} onPointerDown={event => event.preventDefault()} onClick={() => void update(item, item.quantity + 1)}>+</button>
             </div>
             <strong className="cart-line-total" aria-label={`Thành tiền ${item.name}`}>{money(item.unitPrice * item.quantity)}</strong>
             <button className="cart-remove" type="button" disabled={removing !== undefined} onClick={() => void remove(item.cartItemId)} aria-label={`Xóa ${item.name} khỏi giỏ hàng`} title="Xóa sản phẩm">
