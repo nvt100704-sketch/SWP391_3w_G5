@@ -183,7 +183,7 @@ function ProfileContent() {
 
         <nav aria-label="Điều hướng tài khoản" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {[
-            ['profile', 'Hồ sơ cá nhân'], ['orders', 'Đơn hàng của tôi'],
+            ['profile', 'Hồ sơ cá nhân'], ['password', 'Đổi mật khẩu'], ['orders', 'Đơn hàng của tôi'],
             ['vouchers', 'Ví voucher'], ['notifications', 'Thông báo'], ['reviews', 'Nhận xét của tôi'],
           ].map(([key, label]) => (
             <button key={key} type="button" aria-current={section === key ? 'page' : undefined}
@@ -193,12 +193,12 @@ function ProfileContent() {
                 color: section === key ? 'white' : 'inherit' }}>{label}</button>
           ))}
         </nav>
-        {section !== 'profile' && <div style={panelStyle}><p>Chức năng này đang được phát triển.</p></div>}
+        {section !== 'profile' && section !== 'password' && <div style={panelStyle}><p>Chức năng này đang được phát triển.</p></div>}
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}
-        {profile && section === 'profile' && (
+        {profile && (section === 'profile' || section === 'password') && (
           <>
-            <form key={editing ? 'edit-profile' : 'view-profile'} style={panelStyle} onSubmit={saveProfile}>
+            {section === 'profile' && <form key={editing ? 'edit-profile' : 'view-profile'} style={panelStyle} onSubmit={saveProfile}>
               <h2 style={{ margin: 0 }}>Thông tin cá nhân</h2>
               {profileFeedback && <Alert {...profileFeedback} />}
               <FormInput label="Email" name="email" type="email" defaultValue={profile.email} readOnly />
@@ -289,16 +289,16 @@ function ProfileContent() {
                   }}>Chỉnh sửa hồ sơ</Button>
                 )}
               </div>
-            </form>
+            </form>}
 
-            <form style={panelStyle} onSubmit={changePassword}>
+            {section === 'password' && <form style={panelStyle} onSubmit={changePassword}>
               <h2 style={{ margin: 0 }}>Đổi mật khẩu</h2>
               {passwordFeedback && <Alert {...passwordFeedback} />}
               <FormInput label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required />
               <FormInput label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" minLength={6} maxLength={100} required />
               <FormInput label="Xác nhận mật khẩu mới" name="confirmPassword" type="password" autoComplete="new-password" required />
               <Button type="submit" loading={changingPassword} style={{ width: 'auto', justifySelf: 'start' }}>Đổi mật khẩu</Button>
-            </form>
+            </form>}
           </>
         )}
       </main>
