@@ -10,10 +10,13 @@ public record UpdateProfileRequest(
         @Pattern(regexp = " *\\p{L}[\\p{L}\\p{M} .’'\\-]*", message = "Họ và tên chỉ được chứa chữ và dấu phân cách tên")
         String fullName,
 
-        @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
-        @Pattern(regexp = "^$|^[0-9+\\-\\s]{9,20}$", message = "Số điện thoại không hợp lệ")
+        @Pattern(regexp = "^$|^0[0-9]{9}$", message = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0")
         String phone,
 
+        @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
+        String address,
+
+        @NotBlank(message = "Vui lòng nhập ngày sinh")
         @Size(max = 10, message = "Ngày sinh không hợp lệ")
         String dateOfBirth,
 

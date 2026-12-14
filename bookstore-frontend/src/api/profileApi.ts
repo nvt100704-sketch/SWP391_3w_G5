@@ -5,11 +5,12 @@ export interface Profile {
   email: string;
   fullName: string;
   phone: string | null;
+  address: string | null;
   dateOfBirth: string | null;
   gender: string | null;
 }
 
-type UpdateProfileRequest = Pick<Profile, 'fullName' | 'phone' | 'dateOfBirth' | 'gender'>;
+type UpdateProfileRequest = Pick<Profile, 'fullName' | 'phone' | 'address' | 'dateOfBirth' | 'gender'>;
 
 interface ChangePasswordRequest {
   currentPassword: string;
