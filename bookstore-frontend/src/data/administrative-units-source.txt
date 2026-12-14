@@ -1,0 +1,1 @@
+Source: https://github.com/thanglequoc/vietnamese-provinces-database, release v5.2.0 (MIT License). Data reduced to province and ward names.

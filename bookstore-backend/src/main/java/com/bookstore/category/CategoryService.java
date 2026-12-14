@@ -1,37 +1,100 @@
 package com.bookstore.category;
 
-import com.bookstore.product.ProductRepository;
+import com.bookstore.common.exception.BusinessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
 public class CategoryService {
 
-    private static final List<String> VISIBLE_PRODUCT_STATUSES = List.of("ACTIVE", "OUT_OF_STOCK");
+    private static final int MAX_PAGE_SIZE = 50;
 
     private final CategoryRepository categoryRepository;
-    private final ProductRepository productRepository;
 
-    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository) {
+    public CategoryService(CategoryRepository categoryRepository) {
         this.categoryRepository = categoryRepository;
-        this.productRepository = productRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public PagedCategoryResponse getCategories(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "categoryId")));
+
+        Page<Category> categoryPage = categoryRepository.findByDeletedAtIsNull(pageable);
+
+        List<CategoryResponse> items = categoryPage.getContent().stream()
+                .map(this::toResponse)
+                .toList();
+
+        return new PagedCategoryResponse(
+                items,
+                categoryPage.getNumber(),
+                categoryPage.getSize(),
+                categoryPage.getTotalElements(),
+                categoryPage.getTotalPages());
     }
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getActiveCategories() {
-        return categoryRepository.findByDeletedAtIsNullAndStatusOrderByNameAsc("ACTIVE")
-                .stream()
-                .map(c -> new CategoryResponse(
-                        c.getCategoryId(),
-                        c.getName(),
-                        c.getDescription(),
-                        productRepository.countByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
-                                c.getCategoryId(),
-                                VISIBLE_PRODUCT_STATUSES
-                        )
-                ))
+        return categoryRepository.findByDeletedAtIsNullAndStatusOrderByNameAsc("ACTIVE").stream()
+                .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public CategoryResponse create(CategoryRequest req) {
+        String normalizedName = req.getName().trim();
+
+        if (categoryRepository.findByNameIgnoreCaseAndDeletedAtIsNull(normalizedName).isPresent()) {
+            throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        }
+
+        Category category = new Category();
+        category.setName(normalizedName);
+        category.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
+        category.setStatus("ACTIVE");
+
+        Category saved = categoryRepository.save(category);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public CategoryResponse updateCategory(Long id, CategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .filter(c -> c.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+
+        String trimmedName = request.getName().trim();
+        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(trimmedName, id)) {
+            throw new BusinessException("Danh mục '" + trimmedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        }
+
+        category.setName(trimmedName);
+        category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
+
+        Category updated = categoryRepository.save(category);
+        return toResponse(updated);
+    }
+
+    private CategoryResponse toResponse(Category c) {
+        return new CategoryResponse(
+                c.getCategoryId(),
+                c.getName(),
+                c.getDescription(),
+                c.getStatus(),
+                c.getCreatedAt(),
+                c.getUpdatedAt());
     }
 }

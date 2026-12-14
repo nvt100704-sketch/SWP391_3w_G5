@@ -1,7 +1,7 @@
 # BookStore Management System (SWP391) — Locked PostgreSQL Schema (19 Tables)
 
 > **MANDATORY SCHEMA CONTRACT**
-> Only the **19 tables**, exact table names, column names, data types, PK/FK relationships, and unique constraints listed below are permitted.
+> Only the **19 tables**, exact table names, column names, data types, PK/FK relationships, and unique constraints listed below are permitted. The customer address column is an explicitly requested addition.
 > **DO NOT** create a 20th table (e.g., `product_variants`, `otp_tokens`, `refresh_tokens`) or invent extra columns.
 > If a Use Case requires transient data (such as OTP or password reset tokens), **STOP** and ask the user how to handle it (e.g., in-memory cache / stateless token) instead of altering this schema.
 
@@ -18,6 +18,7 @@
 ### 1. `customers`
 Customer credentials, contact/profile data, and account status.
 - **Columns:**
+  - `address VARCHAR(500)` (nullable; customer profile address)
   - `customer_id BIGINT` (PK)
   - `email VARCHAR(254)` (UQ)
   - `password_hash VARCHAR(255)`
@@ -112,7 +113,9 @@ Stock import records; stock increases when saved.
 - **Columns:**
   - `receipt_id BIGINT` (PK)
   - `product_id BIGINT` (FK -> `inventory.product_id`)
-  - `imported_by BIGINT` (FK -> `staff.staff_id`)
+  - `imported_by BIGINT` (nullable FK -> `staff.staff_id`)
+  - `imported_by_admin BIGINT` (nullable FK -> `admins.admin_id`)
+  - Exactly one of `imported_by` and `imported_by_admin` must be set.
   - `quantity INTEGER`
   - `note TEXT`
   - `received_at TIMESTAMP`
