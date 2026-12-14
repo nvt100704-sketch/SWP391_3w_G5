@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -29,20 +30,32 @@ public class CartService {
         this.products = products;
     }
 
-    @Transactional(readOnly = true)
-    public List<CartItemResponse> view(String email) {
-        Customer customer = requireCustomer(email);
+    @Transactional
+    public CartResponse view(String email) {
+        Customer customer = requireCustomerForUpdate(email);
         return carts.findByCustomerCustomerId(customer.getCustomerId()).map(cart -> {
             List<CartItem> cartItems = items.findByCartCartIdOrderByCartItemIdAsc(cart.getCartId());
             List<Long> ids = cartItems.stream().map(item -> item.getProduct().getProductId()).toList();
             Map<Long, Integer> stocks = inventory.findByProductIdIn(ids).stream().collect(Collectors.toMap(Inventory::getProductId, Inventory::getAvailableQuantity));
-            return cartItems.stream().map(item -> {
+            List<String> notices = new ArrayList<>();
+            List<CartItemResponse> response = cartItems.stream().map(item -> {
                 var product = item.getProduct();
+                int available = stocks.getOrDefault(product.getProductId(), 0);
+                if (available > 0 && item.getQuantity() > available) {
+                    item.setQuantity(available);
+                    notices.add(product.getName() + ": số lượng đã điều chỉnh theo tồn kho (" + available + ").");
+                }
+                boolean unavailable = available <= 0 || product.getDeletedAt() != null || !"ACTIVE".equals(product.getStatus());
+                if (unavailable && Boolean.TRUE.equals(item.getSelected())) {
+                    item.setSelected(false);
+                    notices.add(product.getName() + ": hiện không thể chọn mua.");
+                }
                 return new CartItemResponse(item.getCartItemId(), product.getProductId(), product.getName(), product.getImageUrl(),
-                        product.getSellingPrice(), item.getQuantity(), stocks.getOrDefault(product.getProductId(), 0),
-                        product.getStatus(), product.getDeletedAt() != null);
+                        product.getSellingPrice(), item.getQuantity(), available, product.getStatus(), product.getDeletedAt() != null,
+                        Boolean.TRUE.equals(item.getSelected()));
             }).toList();
-        }).orElseGet(List::of);
+            return new CartResponse(response, notices);
+        }).orElseGet(() -> new CartResponse(List.of(), List.of()));
     }
 
     @Transactional
@@ -73,6 +86,41 @@ public class CartService {
     }
 
     @Transactional
+    public void updateQuantity(String email, Long itemId, UpdateCartItemRequest request) {
+        Customer customer = requireCustomerForUpdate(email);
+        CartItem item = requireItem(itemId, customer);
+        int available = inventory.findById(item.getProduct().getProductId()).map(Inventory::getAvailableQuantity).orElse(0);
+        int quantity = request.quantity().intValueExact();
+        if (item.getProduct().getDeletedAt() != null || !"ACTIVE".equals(item.getProduct().getStatus()) || quantity > available)
+            throw new BusinessException("Số lượng yêu cầu không có sẵn. Tồn khả dụng: " + available);
+        item.setQuantity(quantity);
+    }
+
+    @Transactional
+    public void select(String email, Long itemId, SelectCartItemRequest request) {
+        Customer customer = requireCustomerForUpdate(email);
+        CartItem item = requireItem(itemId, customer);
+        if (request.selected()) {
+            int available = inventory.findById(item.getProduct().getProductId()).map(Inventory::getAvailableQuantity).orElse(0);
+            if (item.getProduct().getDeletedAt() != null || !"ACTIVE".equals(item.getProduct().getStatus()) || item.getQuantity() > available)
+                throw new BusinessException("Sản phẩm không còn đủ hàng để chọn mua");
+        }
+        item.setSelected(request.selected());
+    }
+
+    private CartItem requireItem(Long itemId, Customer customer) {
+        return items.findByCartItemIdAndCartCustomerCustomerId(itemId, customer.getCustomerId())
+                .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm trong giỏ hàng", HttpStatus.NOT_FOUND));
+    }
+
+    private Customer requireCustomerForUpdate(String email) {
+        Customer customer = customers.findForProfileUpdate(email)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy khách hàng", HttpStatus.NOT_FOUND));
+        if (!"ACTIVE".equals(customer.getStatus())) throw new BusinessException("Tài khoản không hoạt động", HttpStatus.FORBIDDEN);
+        return customer;
+    }
+
+    @Transactional
     public void remove(String email, Long itemId) {
         Customer customer = customers.findForProfileUpdate(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy khách hàng", HttpStatus.NOT_FOUND));
@@ -82,10 +130,4 @@ public class CartService {
         items.delete(item);
     }
 
-    private Customer requireCustomer(String email) {
-        Customer customer = customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy khách hàng", HttpStatus.NOT_FOUND));
-        if (!"ACTIVE".equals(customer.getStatus())) throw new BusinessException("Tài khoản không hoạt động", HttpStatus.FORBIDDEN);
-        return customer;
-    }
 }

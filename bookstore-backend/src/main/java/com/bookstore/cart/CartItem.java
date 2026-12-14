@@ -24,6 +24,8 @@ public class CartItem {
     public void setCart(Cart cart) { this.cart = cart; }
     public Product getProduct() { return product; }
     public void setProduct(Product product) { this.product = product; }
+    public Boolean getSelected() { return selected; }
+    public void setSelected(Boolean selected) { this.selected = selected; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
 }
