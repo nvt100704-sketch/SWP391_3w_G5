@@ -1,45 +1,53 @@
 import axiosClient from './axiosClient';
 
 export interface CategoryResponse {
-  categoryId: number;
-  name: string;
-  description: string | null;
-  status: string;
-  createdAt: string;
-  updatedAt: string;
+    categoryId: number;
+    name: string;
+    description: string | null;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface PagedCategoryResponse {
-  items: CategoryResponse[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
+    items: CategoryResponse[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
 }
 
 export interface CategoryRequest {
-  name: string;
-  description?: string;
+    name: string;
+    description?: string;
 }
 
 export const categoryApi = {
-  getCategories: async (params?: { page?: number; size?: number }): Promise<PagedCategoryResponse> => {
-    const response = await axiosClient.get<PagedCategoryResponse>('/categories/paged', {
-      params: {
-        page: params?.page ?? 0,
-        size: params?.size ?? 10,
-      },
-    });
-    return response.data;
-  },
+    getCategories: async (params?: { page?: number; size?: number }): Promise<PagedCategoryResponse> => {
+        const response = await axiosClient.get<PagedCategoryResponse>('/categories/paged', {
+            params: {
+                page: params?.page ?? 0,
+                size: params?.size ?? 10,
+            },
+        });
+        return response.data;
+    },
 
-  getActiveCategories: async (): Promise<CategoryResponse[]> => {
-    const response = await axiosClient.get<CategoryResponse[]>('/categories');
-    return response.data;
-  },
+    getActiveCategories: async (): Promise<CategoryResponse[]> => {
+        const response = await axiosClient.get<CategoryResponse[]>('/categories');
+        return response.data;
+    },
 
-  createCategory: async (payload: CategoryRequest): Promise<CategoryResponse> => {
-    const response = await axiosClient.post<CategoryResponse>('/categories', payload);
-    return response.data;
-  },
+    createCategory: async (payload: CategoryRequest): Promise<CategoryResponse> => {
+        const response = await axiosClient.post<CategoryResponse>('/categories', payload);
+        return response.data;
+    },
+
+    updateCategory: async (
+        id: number,
+        payload: { name: string; description?: string }
+    ) => {
+        const response = await axiosClient.put(`/categories/${id}`, payload);
+        return response.data;
+    },
 };
