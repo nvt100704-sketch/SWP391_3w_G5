@@ -11,6 +11,7 @@ import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
 import { authStorage } from '../utils/authStorage';
+import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 
 const AdminRoute: React.FC = () => {
   const token = authStorage.getToken();
@@ -44,11 +45,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
           <Route path="/admin/products" element={<AdminPlaceholderPage title="Quản lý sản phẩm" />} />
-          <Route path="/admin/categories" element={<AdminPlaceholderPage title="Quản lý danh mục" />} />
+          <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/inventory" element={<AdminPlaceholderPage title="Quản lý tồn kho" />} />
           <Route path="/admin/vouchers" element={<AdminPlaceholderPage title="Mã giảm giá" />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
-          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />  
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
