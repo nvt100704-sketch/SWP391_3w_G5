@@ -22,6 +22,7 @@ export const ProductPage: React.FC = () => {
   const parsedCategoryId =
     rawCategoryId && /^\d+$/.test(rawCategoryId) ? Number(rawCategoryId) : undefined;
   const hasInvalidCategoryParam = Boolean(rawCategoryId && parsedCategoryId === undefined);
+  const keyword = searchParams.get('keyword')?.trim() || '';
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
@@ -42,10 +43,10 @@ export const ProductPage: React.FC = () => {
       .finally(() => setCategoriesLoading(false));
   }, []);
 
-  // Reset page to 0 whenever category changes via URL (e.g., Header dropdown or Back/Forward)
+  // Reset page to 0 whenever category or keyword changes via URL
   useEffect(() => {
     setPage(0);
-  }, [rawCategoryId]);
+  }, [rawCategoryId, keyword]);
 
   const fetchProducts = useCallback(async () => {
     if (hasInvalidCategoryParam) {
@@ -63,6 +64,7 @@ export const ProductPage: React.FC = () => {
         size: PAGE_SIZE,
         sort,
         categoryId: parsedCategoryId,
+        keyword: keyword || undefined,
       });
       setData(response);
     } catch (err) {
@@ -75,7 +77,7 @@ export const ProductPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, sort, parsedCategoryId, hasInvalidCategoryParam]);
+  }, [page, sort, parsedCategoryId, hasInvalidCategoryParam, keyword]);
 
   useEffect(() => {
     fetchProducts();
@@ -83,11 +85,28 @@ export const ProductPage: React.FC = () => {
 
   const handleSelectCategory = (categoryId?: number) => {
     setPage(0);
+    const next: Record<string, string> = {};
     if (categoryId !== undefined) {
-      setSearchParams({ categoryId: String(categoryId) });
+      next.categoryId = String(categoryId);
+    }
+    if (keyword) {
+      next.keyword = keyword;
+    }
+    setSearchParams(next);
+  };
+
+  const handleClearKeyword = () => {
+    setPage(0);
+    if (parsedCategoryId !== undefined) {
+      setSearchParams({ categoryId: String(parsedCategoryId) });
     } else {
       setSearchParams({});
     }
+  };
+
+  const handleResetAll = () => {
+    setPage(0);
+    setSearchParams({});
   };
 
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -96,7 +115,11 @@ export const ProductPage: React.FC = () => {
   };
 
   const activeCategory = categories.find((c) => c.categoryId === parsedCategoryId);
-  const breadcrumbLabel = activeCategory ? activeCategory.name : 'Tất cả sản phẩm';
+  const breadcrumbLabel = keyword
+    ? 'Kết quả tìm kiếm'
+    : activeCategory
+      ? activeCategory.name
+      : 'Tất cả sản phẩm';
 
   return (
     <div
@@ -302,13 +325,35 @@ export const ProductPage: React.FC = () => {
               borderBottom: '1px solid var(--color-border-subtle)',
             }}
           >
-            <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              {data
-                ? `Hiển thị ${data.items.length} / ${data.totalElements} sản phẩm`
-                : loading
-                  ? 'Đang tải sản phẩm...'
-                  : '0 sản phẩm'}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                {keyword && data
+                  ? `Kết quả tìm kiếm cho "${keyword}" (${data.totalElements} sản phẩm)`
+                  : data
+                    ? `Hiển thị ${data.items.length} / ${data.totalElements} sản phẩm`
+                    : loading
+                      ? 'Đang tải sản phẩm...'
+                      : '0 sản phẩm'}
+              </span>
+              {keyword && (
+                <button
+                  type="button"
+                  onClick={handleClearKeyword}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    fontFamily: 'var(--font-brand)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    color: 'var(--color-action-orange)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Xóa tìm kiếm
+                </button>
+              )}
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <label
@@ -410,14 +455,16 @@ export const ProductPage: React.FC = () => {
               }}
             >
               <span>
-                {parsedCategoryId !== undefined
-                  ? 'Chưa có sản phẩm nào trong danh mục này'
-                  : 'Chưa có sản phẩm nào'}
+                {keyword
+                  ? `Không tìm thấy sản phẩm nào phù hợp với từ khóa "${keyword}"`
+                  : parsedCategoryId !== undefined
+                    ? 'Chưa có sản phẩm nào trong danh mục này'
+                    : 'Chưa có sản phẩm nào'}
               </span>
-              {parsedCategoryId !== undefined && (
+              {(keyword || parsedCategoryId !== undefined) && (
                 <button
                   type="button"
-                  onClick={() => handleSelectCategory(undefined)}
+                  onClick={handleResetAll}
                   style={{
                     padding: '8px 16px',
                     borderRadius: '6px',

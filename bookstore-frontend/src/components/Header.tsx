@@ -1,17 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
 import { authApi } from '../api/authApi';
 import { CategoryItem, productApi } from '../api/productApi';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlKeyword = searchParams.get('keyword') ?? '';
+
   const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
   const [loggingOut, setLoggingOut] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(urlKeyword);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSearchQuery(urlKeyword);
+  }, [urlKeyword]);
 
   useEffect(() => {
     return authStorage.subscribe(() => {
@@ -52,7 +59,18 @@ export const Header: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    navigate('/');
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      navigate(`/products?keyword=${encodeURIComponent(trimmed)}`);
+    } else {
+      navigate('/products');
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    const categoryId = searchParams.get('categoryId');
+    navigate(categoryId ? `/products?categoryId=${encodeURIComponent(categoryId)}` : '/products');
   };
 
   const handleSelectCategory = (categoryId?: number) => {
@@ -255,6 +273,24 @@ export const Header: React.FC = () => {
                 backgroundColor: 'transparent',
               }}
             />
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa"
+                onClick={handleClearSearch}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '4px 8px',
+                  fontSize: '16px',
+                  lineHeight: 1,
+                  color: 'var(--color-text-muted)',
+                  cursor: 'pointer',
+                }}
+              >
+                ×
+              </button>
+            )}
             <button
               type="submit"
               aria-label="Tìm kiếm"
@@ -342,6 +378,14 @@ export const Header: React.FC = () => {
                 >
                   {user.role}
                 </span>
+                {user.role !== 'CUSTOMER' && (
+                  <Link
+                    to={user.role === 'ADMIN' ? '/admin/products' : '/staff/products'}
+                    style={{ color: 'var(--color-brand-teal)', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    Quản lý sản phẩm
+                  </Link>
+                )}
                 <button
                   type="button"
                   disabled={loggingOut}

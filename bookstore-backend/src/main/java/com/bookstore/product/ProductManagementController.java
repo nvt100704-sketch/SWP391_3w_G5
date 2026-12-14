@@ -1,0 +1,59 @@
+package com.bookstore.product;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.Principal;
+
+@RestController
+@RequestMapping("/api")
+public class ProductManagementController {
+
+    private final ProductManagementService productManagementService;
+
+    public ProductManagementController(ProductManagementService productManagementService) {
+        this.productManagementService = productManagementService;
+    }
+
+    @GetMapping({"/staff/products", "/admin/products"})
+    public ResponseEntity<PagedProductResponse> getProducts(
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size
+    ) {
+        return ResponseEntity.ok(productManagementService.getProducts(keyword, status, page, size));
+    }
+
+    @GetMapping("/staff/products/{id}")
+    public ResponseEntity<ProductDetailResponse> getProduct(@PathVariable Long id) {
+        return ResponseEntity.ok(productManagementService.getProduct(id));
+    }
+
+    @PutMapping("/staff/products/{id}")
+    public ResponseEntity<ProductDetailResponse> update(
+            @PathVariable Long id, @Valid @RequestBody SaveProductRequest request
+    ) {
+        return ResponseEntity.ok(productManagementService.update(id, request));
+    }
+
+    @PatchMapping("/staff/products/{id}/status")
+    public ResponseEntity<ProductDetailResponse> changeStatus(
+            @PathVariable Long id, @Valid @RequestBody ChangeProductStatusRequest request
+    ) {
+        return ResponseEntity.ok(productManagementService.changeStatus(id, request));
+    }
+
+    @PostMapping("/admin/products")
+    public ResponseEntity<ProductDetailResponse> create(@Valid @RequestBody SaveProductRequest request, Principal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productManagementService.create(request, principal.getName()));
+    }
+
+    @DeleteMapping("/admin/products/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        productManagementService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+}

@@ -11,8 +11,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -43,15 +45,24 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public PagedProductResponse getProducts(int page, int size, String sort, Long categoryId) {
+    public PagedProductResponse getProducts(int page, int size, String sort, Long categoryId, String keyword) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(safePage, safeSize, resolveSort(sort));
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
 
-        Page<Product> productPage;
         if (categoryId != null) {
             categoryRepository.findByCategoryIdAndDeletedAtIsNullAndStatus(categoryId, "ACTIVE")
                     .orElseThrow(() -> new BusinessException("Danh mục không tồn tại", HttpStatus.NOT_FOUND));
+        }
+
+        Page<Product> productPage;
+        if (trimmedKeyword != null) {
+            String pattern = "%" + trimmedKeyword.toLowerCase(Locale.ROOT) + "%";
+            productPage = categoryId != null
+                    ? productRepository.searchVisibleProductsByCategory(VISIBLE_STATUSES, categoryId, pattern, pageable)
+                    : productRepository.searchVisibleProducts(VISIBLE_STATUSES, pattern, pageable);
+        } else if (categoryId != null) {
             productPage = productRepository.findByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
                     categoryId,
                     VISIBLE_STATUSES,
@@ -61,6 +72,10 @@ public class ProductService {
             productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
         }
 
+        return toPagedResponse(productPage);
+    }
+
+    PagedProductResponse toPagedResponse(Page<Product> productPage) {
         List<Long> productIds = productPage.getContent().stream()
                 .map(Product::getProductId)
                 .toList();
@@ -99,6 +114,11 @@ public class ProductService {
                 .findByProductIdAndDeletedAtIsNullAndStatusIn(productId, VISIBLE_STATUSES)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND));
 
+        return toDetailResponse(product);
+    }
+
+    ProductDetailResponse toDetailResponse(Product product) {
+        Long productId = product.getProductId();
         int availableStock = inventoryRepository.findById(productId)
                 .map(Inventory::getAvailableQuantity)
                 .orElse(0);
