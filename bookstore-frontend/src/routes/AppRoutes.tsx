@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
+import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
@@ -55,6 +56,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/admin/products" element={<AdminPlaceholderPage title="Quản lý sản phẩm" />} />
+          <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products/:id" element={<ProductRoleRoute role="STAFF"><StaffProductDetailPage /></ProductRoleRoute>} />
@@ -62,7 +65,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/inventory" element={<AdminPlaceholderPage title="Quản lý tồn kho" />} />
           <Route path="/admin/vouchers" element={<AdminPlaceholderPage title="Mã giảm giá" />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
-          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />  
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,420 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { categoryApi, PagedCategoryResponse } from '../../api/categoryApi';
+import { AdminLayout } from '../../components/AdminLayout';
+import { Alert } from '../../components/Alert';
+
+const PAGE_SIZE = 10;
+
+export const AdminCategoryPage: React.FC = () => {
+  const [data, setData] = useState<PagedCategoryResponse | null>(null);
+  const [page, setPage] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [listError, setListError] = useState<string>('');
+
+  const [name, setName] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string>('');
+  const [successMsg, setSuccessMsg] = useState<string>('');
+
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+    setListError('');
+    try {
+      const response = await categoryApi.getCategories({ page, size: PAGE_SIZE });
+      setData(response);
+    } catch {
+      setListError('Không thể tải danh sách danh mục. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    setSuccessMsg('');
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setFormError('Tên danh mục không được để trống.');
+      return;
+    }
+
+    const validCategoryNameRegex = /^[a-zA-ZÀ-ỹ\s&\-_,./()]{2,100}$/;
+    if (!validCategoryNameRegex.test(trimmedName)) {
+      setFormError('Tên danh mục phải từ 2-100 ký tự, chỉ gồm chữ cái và ký tự hợp lệ (không chứa số hoặc ký tự đặc biệt).');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await categoryApi.createCategory({
+        name: trimmedName,
+        description: description.trim() || undefined,
+      });
+      setSuccessMsg(`Tạo danh mục "${created.name}" thành công!`);
+      setName('');
+      setDescription('');
+      setPage(0);
+      await fetchCategories();
+    } catch (err: any) {
+      const serverMsg =
+        err?.response?.data?.message || 'Không thể tạo danh mục. Tên danh mục có thể đã tồn tại.';
+      setFormError(serverMsg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        backgroundColor: '#F0F0F0',
+      }}
+    >
+      <AdminLayout title="Quản lý danh mục" >
+
+      <div
+        style={{
+          maxWidth: '1240px',
+          width: '100%',
+          margin: '0 auto',
+          padding: '14px 16px',
+          fontSize: '13px',
+          color: 'var(--color-text-secondary)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+        }}
+      >
+        <Link to="/" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
+          Trang chủ
+        </Link>
+        <span>›</span>
+        <span style={{ color: 'var(--color-brand-teal)', fontWeight: 600 }}>Quản lý danh mục</span>
+      </div>
+
+      <main
+        style={{
+          maxWidth: '1240px',
+          width: '100%',
+          margin: '0 auto 24px',
+          padding: '0 16px',
+          flex: 1,
+          display: 'grid',
+          gridTemplateColumns: '360px 1fr',
+          gap: '16px',
+          alignItems: 'start',
+        }}
+      >
+        <section
+          style={{
+            backgroundColor: 'var(--color-card-bg)',
+            borderRadius: '8px',
+            padding: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}
+        >
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-brand)',
+              fontSize: '16px',
+              fontWeight: 700,
+              color: 'var(--color-brand-teal)',
+              textTransform: 'uppercase',
+            }}
+          >
+            Thêm danh mục mới
+          </h2>
+
+          {formError && <Alert type="error" message={formError} />}
+          {successMsg && <Alert type="success" message={successMsg} />}
+
+          <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label
+                htmlFor="category-name"
+                style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}
+              >
+                Tên danh mục <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <input
+                id="category-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="VD: Sách Khoa Học"
+                maxLength={150}
+                style={{
+                  height: '38px',
+                  padding: '0 12px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border-subtle)',
+                  fontSize: '13px',
+                  outline: 'none',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label
+                htmlFor="category-description"
+                style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}
+              >
+                Mô tả
+              </label>
+              <textarea
+                id="category-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Mô tả ngắn gọn về danh mục..."
+                rows={4}
+                maxLength={1000}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--color-border-subtle)',
+                  fontSize: '13px',
+                  resize: 'vertical',
+                  outline: 'none',
+                  fontFamily: 'inherit',
+                }}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              style={{
+                height: '40px',
+                borderRadius: '6px',
+                border: 'none',
+                backgroundColor: submitting ? '#9CA3AF' : 'var(--color-action-orange)',
+                color: '#FFFFFF',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: submitting ? 'not-allowed' : 'pointer',
+                marginTop: '4px',
+              }}
+            >
+              {submitting ? 'Đang tạo...' : '+ Tạo danh mục'}
+            </button>
+          </form>
+        </section>
+
+        <section
+          style={{
+            backgroundColor: 'var(--color-card-bg)',
+            borderRadius: '8px',
+            padding: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingBottom: '12px',
+              borderBottom: '1px solid var(--color-border-subtle)',
+            }}
+          >
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-brand)',
+                fontSize: '16px',
+                fontWeight: 700,
+                color: 'var(--color-brand-teal)',
+                textTransform: 'uppercase',
+              }}
+            >
+              Danh sách danh mục
+            </h1>
+            <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+              {data ? `Tổng cộng: ${data.totalElements} danh mục` : 'Đang tải...'}
+            </span>
+          </div>
+
+          {listError ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
+              <Alert type="error" message={listError} />
+              <button
+                type="button"
+                onClick={fetchCategories}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: 'var(--color-action-orange)',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Thử lại
+              </button>
+            </div>
+          ) : loading ? (
+            <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
+              Đang tải danh sách danh mục...
+            </div>
+          ) : !data || data.items.length === 0 ? (
+            <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
+              Chưa có danh mục nào
+            </div>
+          ) : (
+            <>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr
+                      style={{
+                        backgroundColor: '#F4FFF8',
+                        color: 'var(--color-brand-teal)',
+                        textAlign: 'left',
+                        borderBottom: '1px solid var(--color-border-subtle)',
+                      }}
+                    >
+                      <th style={{ padding: '10px 12px' }}>ID</th>
+                      <th style={{ padding: '10px 12px' }}>Tên danh mục</th>
+                      <th style={{ padding: '10px 12px' }}>Mô tả</th>
+                      <th style={{ padding: '10px 12px' }}>Trạng thái</th>
+                      <th style={{ padding: '10px 12px' }}>Ngày tạo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((cat) => (
+                      <tr
+                        key={cat.categoryId}
+                        style={{ borderBottom: '1px solid var(--color-border-subtle)' }}
+                      >
+                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>#{cat.categoryId}</td>
+                        <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                          {cat.name}
+                        </td>
+                        <td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
+                          {cat.description || '—'}
+                        </td>
+                        <td style={{ padding: '10px 12px' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '3px 8px',
+                              borderRadius: '999px',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              backgroundColor: cat.status === 'ACTIVE' ? '#DCFCE7' : '#F3F4F6',
+                              color: cat.status === 'ACTIVE' ? '#166534' : '#4B5563',
+                            }}
+                          >
+                            {cat.status}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
+                          {new Date(cat.createdAt).toLocaleDateString('vi-VN')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {data.totalPages > 1 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    paddingTop: '12px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={data.page <= 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    style={{
+                      height: '34px',
+                      padding: '0 12px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--color-border-subtle)',
+                      backgroundColor: 'var(--color-card-bg)',
+                      color: data.page <= 0 ? 'var(--color-text-muted)' : 'var(--color-text-primary)',
+                      cursor: data.page <= 0 ? 'not-allowed' : 'pointer',
+                      fontSize: '13px',
+                    }}
+                  >
+                    Trước
+                  </button>
+
+                  {Array.from({ length: data.totalPages }).map((_, idx) => {
+                    const isActive = idx === data.page;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setPage(idx)}
+                        style={{
+                          width: '34px',
+                          height: '34px',
+                          borderRadius: '6px',
+                          border: isActive ? 'none' : '1px solid var(--color-border-subtle)',
+                          backgroundColor: isActive ? 'var(--color-action-orange)' : 'var(--color-card-bg)',
+                          color: isActive ? '#FFFFFF' : 'var(--color-text-primary)',
+                          fontWeight: isActive ? 700 : 500,
+                          fontSize: '13px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={data.page >= data.totalPages - 1}
+                    onClick={() => setPage((p) => Math.min(data.totalPages - 1, p + 1))}
+                    style={{
+                      height: '34px',
+                      padding: '0 12px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--color-border-subtle)',
+                      backgroundColor: 'var(--color-card-bg)',
+                      color:
+                        data.page >= data.totalPages - 1
+                          ? 'var(--color-text-muted)'
+                          : 'var(--color-text-primary)',
+                      cursor: data.page >= data.totalPages - 1 ? 'not-allowed' : 'pointer',
+                      fontSize: '13px',
+                    }}
+                  >
+                    Sau
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+
+      </ AdminLayout>
+    </div>
+  );
+};
