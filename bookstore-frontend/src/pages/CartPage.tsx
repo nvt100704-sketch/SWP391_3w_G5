@@ -18,6 +18,7 @@ export const CartPage: React.FC = () => {
 function CartContent() {
   const [items, setItems] = useState<CartItem[]>();
   const [error, setError] = useState('');
+  const [removing, setRemoving] = useState<number>();
   useEffect(() => {
     const controller = new AbortController();
     cartApi.view(controller.signal).then(setItems, (reason: unknown) => {
@@ -25,6 +26,19 @@ function CartContent() {
     });
     return () => controller.abort();
   }, []);
+  const remove = async (itemId: number) => {
+    if (removing !== undefined) return;
+    setRemoving(itemId);
+    setError('');
+    try {
+      await cartApi.remove(itemId);
+      setItems(current => current?.filter(item => item.cartItemId !== itemId));
+    } catch (reason) {
+      setError(productManagementError(reason, 'Không thể xóa sản phẩm.'));
+    } finally {
+      setRemoving(undefined);
+    }
+  };
   return <><Header /><main style={{ maxWidth: '1000px', margin: '0 auto', padding: '24px 16px' }}>
     <h1>Giỏ hàng</h1>
     {error && <Alert type="error" message={error} />}
@@ -34,6 +48,7 @@ function CartContent() {
         {item.imageUrl && <img src={item.imageUrl} alt="" style={{ width: '72px', height: '90px', objectFit: 'contain' }} />}
         <div><strong>{item.name}</strong><p>{money(item.unitPrice)} × {item.quantity} = {money(item.unitPrice * item.quantity)}</p>
           {(item.deleted || item.status !== 'ACTIVE' || item.quantity > item.availableStock) && <p role="status">Sản phẩm không còn đủ hàng hoặc không còn được bán. Tồn khả dụng: {item.availableStock}.</p>}
+          <button type="button" disabled={removing !== undefined} onClick={() => void remove(item.cartItemId)} aria-label={`Xóa ${item.name} khỏi giỏ hàng`}>Xóa</button>
         </div>
       </article>)}
       <p><strong>Tạm tính: {money(items.reduce((total, item) => total + item.unitPrice * item.quantity, 0))}</strong></p>

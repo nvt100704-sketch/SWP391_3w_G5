@@ -2,6 +2,10 @@ package com.bookstore.cart;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
@@ -13,4 +17,8 @@ public class CartController {
     public CartController(CartService cartService) { this.cartService = cartService; }
     @GetMapping
     public List<CartItemResponse> view(Authentication authentication) { return cartService.view(authentication.getName()); }
+    @DeleteMapping("/items/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(Authentication authentication, @PathVariable Long itemId) { cartService.remove(authentication.getName(), itemId); }
+
 }

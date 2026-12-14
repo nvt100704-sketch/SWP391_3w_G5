@@ -42,6 +42,16 @@ public class CartService {
         }).orElseGet(List::of);
     }
 
+    @Transactional
+    public void remove(String email, Long itemId) {
+        Customer customer = customers.findForProfileUpdate(email)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy khách hàng", HttpStatus.NOT_FOUND));
+        if (!"ACTIVE".equals(customer.getStatus())) throw new BusinessException("Tài khoản không hoạt động", HttpStatus.FORBIDDEN);
+        CartItem item = items.findByCartItemIdAndCartCustomerCustomerId(itemId, customer.getCustomerId())
+                .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm trong giỏ hàng", HttpStatus.NOT_FOUND));
+        items.delete(item);
+    }
+
     private Customer requireCustomer(String email) {
         Customer customer = customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy khách hàng", HttpStatus.NOT_FOUND));
