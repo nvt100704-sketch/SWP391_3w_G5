@@ -129,10 +129,16 @@ export const LoginPage: React.FC = () => {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  authStorage.clearSession();
-                  setLoggedInUser(null);
-                  setPassword('');
+                loading={loading}
+                onClick={async () => {
+                  setLoading(true);
+                  try {
+                    await authApi.logout();
+                    setLoggedInUser(null);
+                    setPassword('');
+                  } finally {
+                    setLoading(false);
+                  }
                 }}
               >
                 Đăng xuất

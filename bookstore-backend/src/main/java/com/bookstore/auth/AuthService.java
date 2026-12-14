@@ -2,6 +2,7 @@ package com.bookstore.auth;
 
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.common.security.JwtService;
+import com.bookstore.common.security.TokenBlacklistService;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
 import com.bookstore.staff.Admin;
@@ -27,6 +28,7 @@ public class AuthService {
     private final OtpStore otpStore;
     private final EmailService emailService;
     private final JwtService jwtService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     public AuthService(
             CustomerRepository customerRepository,
@@ -35,7 +37,8 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             OtpStore otpStore,
             EmailService emailService,
-            JwtService jwtService
+            JwtService jwtService,
+            TokenBlacklistService tokenBlacklistService
     ) {
         this.customerRepository = customerRepository;
         this.adminRepository = adminRepository;
@@ -44,6 +47,7 @@ public class AuthService {
         this.otpStore = otpStore;
         this.emailService = emailService;
         this.jwtService = jwtService;
+        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     public MessageResponse register(RegisterRequest request) {
@@ -198,6 +202,17 @@ public class AuthService {
                 account.fullName(),
                 account.role()
         );
+    }
+
+    public MessageResponse logout(String authorizationHeader, String email) {
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            String token = authorizationHeader.substring(7);
+            JwtService.JwtClaims claims = jwtService.parseAndValidate(token);
+            if (claims != null) {
+                tokenBlacklistService.revoke(token, claims.expiresAt());
+            }
+        }
+        return new MessageResponse("Đăng xuất thành công", email);
     }
 
     private boolean emailExistsAcrossRoles(String normalizedEmail) {

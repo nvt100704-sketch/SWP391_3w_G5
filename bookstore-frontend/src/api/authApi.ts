@@ -1,5 +1,5 @@
 import axiosClient from './axiosClient';
-import { AuthUser } from '../utils/authStorage';
+import { authStorage, AuthUser } from '../utils/authStorage';
 
 export interface RegisterRequest {
   fullName: string;
@@ -53,5 +53,15 @@ export const authApi = {
   login: async (payload: LoginRequest): Promise<LoginResponse> => {
     const response = await axiosClient.post<LoginResponse>('/auth/login', payload);
     return response.data;
+  },
+
+  logout: async (): Promise<void> => {
+    try {
+      if (authStorage.getToken()) {
+        await axiosClient.post<MessageResponse>('/auth/logout');
+      }
+    } finally {
+      authStorage.clearSession();
+    }
   },
 };
