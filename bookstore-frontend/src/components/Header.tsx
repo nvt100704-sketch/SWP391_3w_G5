@@ -342,6 +342,14 @@ export const Header: React.FC = () => {
                 >
                   {user.role}
                 </span>
+                {user.role !== 'CUSTOMER' && (
+                  <Link
+                    to={user.role === 'ADMIN' ? '/admin/products' : '/staff/products'}
+                    style={{ color: 'var(--color-brand-teal)', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    Quản lý sản phẩm
+                  </Link>
+                )}
                 <button
                   type="button"
                   disabled={loggingOut}

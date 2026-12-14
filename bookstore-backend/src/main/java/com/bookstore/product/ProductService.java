@@ -61,6 +61,10 @@ public class ProductService {
             productPage = productRepository.findByDeletedAtIsNullAndStatusIn(VISIBLE_STATUSES, pageable);
         }
 
+        return toPagedResponse(productPage);
+    }
+
+    PagedProductResponse toPagedResponse(Page<Product> productPage) {
         List<Long> productIds = productPage.getContent().stream()
                 .map(Product::getProductId)
                 .toList();
@@ -99,6 +103,11 @@ public class ProductService {
                 .findByProductIdAndDeletedAtIsNullAndStatusIn(productId, VISIBLE_STATUSES)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND));
 
+        return toDetailResponse(product);
+    }
+
+    ProductDetailResponse toDetailResponse(Product product) {
+        Long productId = product.getProductId();
         int availableStock = inventoryRepository.findById(productId)
                 .map(Inventory::getAvailableQuantity)
                 .orElse(0);

@@ -44,7 +44,11 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, denied) ->
+                                response.setStatus(HttpStatus.FORBIDDEN.value()))
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/auth/register",
@@ -60,6 +64,8 @@ public class SecurityConfig {
                                 "/api/categories",
                                 "/api/categories/**"
                         ).permitAll()
+                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasRole("STAFF")
+                        .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .anyRequest().authenticated()
                 )

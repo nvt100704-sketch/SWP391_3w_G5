@@ -76,9 +76,12 @@ public class DataSeeder implements CommandLineRunner {
         seedStaff(admin, now);
         seedCustomer("customer@bookstore.vn", "Nguyen Van Khach", "0901234567", "ACTIVE", now);
         seedCustomer("pending@bookstore.vn", "Tran Thi Cho", "0909876543", "PENDING_VERIFICATION", null);
-        seedCatalog(admin);
+        if (productRepository.count() == 0) {
+            seedCatalog(admin);
+            log.info("[DEV-SEEDER] Empty catalog initialized with samples.");
+        }
 
-        log.info("[DEV-SEEDER] Dev sample accounts & catalog verified/seeded.");
+        log.info("[DEV-SEEDER] Dev sample accounts verified/seeded.");
     }
 
     private Admin seedAdmin(LocalDateTime verifiedAt) {
