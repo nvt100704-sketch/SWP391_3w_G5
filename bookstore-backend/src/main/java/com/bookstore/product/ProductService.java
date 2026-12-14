@@ -25,15 +25,21 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final InventoryRepository inventoryRepository;
+    private final BookRepository bookRepository;
+    private final StationeryRepository stationeryRepository;
 
     public ProductService(
             ProductRepository productRepository,
             CategoryRepository categoryRepository,
-            InventoryRepository inventoryRepository
+            InventoryRepository inventoryRepository,
+            BookRepository bookRepository,
+            StationeryRepository stationeryRepository
     ) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.inventoryRepository = inventoryRepository;
+        this.bookRepository = bookRepository;
+        this.stationeryRepository = stationeryRepository;
     }
 
     @Transactional(readOnly = true)
@@ -84,6 +90,50 @@ public class ProductService {
                 productPage.getSize(),
                 productPage.getTotalElements(),
                 productPage.getTotalPages()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getProductDetail(Long productId) {
+        Product product = productRepository
+                .findByProductIdAndDeletedAtIsNullAndStatusIn(productId, VISIBLE_STATUSES)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND));
+
+        int availableStock = inventoryRepository.findById(productId)
+                .map(Inventory::getAvailableQuantity)
+                .orElse(0);
+
+        String authorName = null;
+        String publisherName = null;
+        String brandName = null;
+
+        if ("BOOK".equalsIgnoreCase(product.getProductType())) {
+            Book book = bookRepository.findById(productId).orElse(null);
+            if (book != null) {
+                authorName = book.getAuthorName();
+                publisherName = book.getPublisherName();
+            }
+        } else if ("STATIONERY".equalsIgnoreCase(product.getProductType())) {
+            Stationery stationery = stationeryRepository.findById(productId).orElse(null);
+            if (stationery != null) {
+                brandName = stationery.getBrandName();
+            }
+        }
+
+        return new ProductDetailResponse(
+                product.getProductId(),
+                product.getName(),
+                product.getProductType(),
+                product.getDescription(),
+                product.getStatus(),
+                product.getSellingPrice(),
+                product.getImageUrl(),
+                product.getCategory().getCategoryId(),
+                product.getCategory().getName(),
+                availableStock,
+                authorName,
+                publisherName,
+                brandName
         );
     }
 

@@ -25,5 +25,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Collection<String> statuses
     );
 
+    @EntityGraph(attributePaths = {"category"})
+    Optional<Product> findByProductIdAndDeletedAtIsNullAndStatusIn(
+            Long productId,
+            Collection<String> statuses
+    );
+
     Optional<Product> findByNameIgnoreCaseAndDeletedAtIsNull(String name);
 }

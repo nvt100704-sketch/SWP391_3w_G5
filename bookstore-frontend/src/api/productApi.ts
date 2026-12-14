@@ -19,6 +19,13 @@ export interface ProductListItem {
   availableStock: number;
 }
 
+export interface ProductDetail extends ProductListItem {
+  description: string | null;
+  authorName: string | null;
+  publisherName: string | null;
+  brandName: string | null;
+}
+
 export interface PagedProductResponse {
   items: ProductListItem[];
   page: number;
@@ -49,6 +56,11 @@ export const productApi = {
         ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
       },
     });
+    return response.data;
+  },
+
+  getProductById: async (id: number | string): Promise<ProductDetail> => {
+    const response = await axiosClient.get<ProductDetail>(`/products/${id}`);
     return response.data;
   },
 };
