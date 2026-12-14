@@ -112,7 +112,9 @@ Stock import records; stock increases when saved.
 - **Columns:**
   - `receipt_id BIGINT` (PK)
   - `product_id BIGINT` (FK -> `inventory.product_id`)
-  - `imported_by BIGINT` (FK -> `staff.staff_id`)
+  - `imported_by BIGINT` (nullable FK -> `staff.staff_id`)
+  - `imported_by_admin BIGINT` (nullable FK -> `admins.admin_id`)
+  - Exactly one of `imported_by` and `imported_by_admin` must be set.
   - `quantity INTEGER`
   - `note TEXT`
   - `received_at TIMESTAMP`

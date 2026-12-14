@@ -17,6 +17,9 @@ export interface InventoryPage {
 }
 
 export const inventoryApi = {
+  importStock: async (productId: number, quantity: number, note: string) => {
+    await axiosClient.post(`/inventory/${productId}/receipts`, { quantity, note });
+  },
   list: async (keyword: string, page: number, signal: AbortSignal) =>
     (await axiosClient.get<InventoryPage>('/inventory', { params: { keyword, page }, signal })).data,
 };
