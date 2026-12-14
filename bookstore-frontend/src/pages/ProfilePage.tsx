@@ -220,7 +220,9 @@ function ProfileContent() {
                 defaultValue={profile.dateOfBirth ?? ''}
                 min={birthDateBounds.earliest}
                 max={birthDateBounds.latest}
-                title="Tuổi khách hàng phải từ 16 đến 130"
+                title="Bạn phải từ đủ 16 tuổi và không quá 130 tuổi"
+                onInvalid={(event) => event.currentTarget.setCustomValidity(event.currentTarget.validity.valueMissing ? 'Vui lòng nhập ngày sinh.' : 'Bạn phải từ đủ 16 tuổi và không quá 130 tuổi.')}
+                onInput={(event) => event.currentTarget.setCustomValidity('')}
                 readOnly={!editing}
                 required={editing}
               />
