@@ -18,7 +18,8 @@
 .cart-quantity { display: inline-flex; justify-self: start; align-items: center; border: 1px solid var(--color-border-subtle); border-radius: 5px; overflow: hidden; }
 .cart-quantity button { width: 29px; height: 30px; background: transparent; border: 0; cursor: pointer; font-size: 17px; color: var(--color-brand-teal); }
 .cart-quantity button:disabled { opacity: .35; cursor: not-allowed; }
-.cart-quantity span { min-width: 28px; text-align: center; font-size: 13px; }
+.cart-quantity input { width: 44px; min-width: 0; height: 30px; padding: 0 2px; border: 0; background: transparent; text-align: center; font-size: 13px; color: var(--color-text-primary); }
+.cart-quantity input:focus { outline: 2px solid var(--color-brand-teal); outline-offset: -2px; }
 .cart-line-total { color: var(--color-action-orange); font-size: 14px; }
 .cart-remove { border: 0; background: transparent; color: var(--color-text-secondary); padding: 8px; cursor: pointer; }
 .cart-remove:hover { color: var(--color-error-text); }
