@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
 import { Header } from '../components/Header';
 import { authStorage } from '../utils/authStorage';
+import administrativeUnits from '../data/administrative-units.json';
 
 type Feedback = { type: 'success' | 'error'; message: string };
 
@@ -73,6 +74,9 @@ function ProfileContent() {
   const [section, setSection] = useState('profile');
   const [loadError, setLoadError] = useState<Feedback>();
   const [editing, setEditing] = useState(false);
+  const [province, setProvince] = useState('');
+  const [ward, setWard] = useState('');
+  const [addressDetail, setAddressDetail] = useState('');
   const [saving, setSaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -106,6 +110,7 @@ function ProfileContent() {
       const updated = await profileApi.updateOwnProfile({
         fullName: String(fields.get('fullName') ?? '').trim(),
         phone: String(fields.get('phone') ?? '').trim() || null,
+        address: province && ward && addressDetail.trim() ? [addressDetail.trim(), ward, province].join(', ') : null,
         dateOfBirth: String(fields.get('dateOfBirth') ?? '') || null,
         gender: String(fields.get('gender') ?? '').trim() || null,
       });
@@ -207,7 +212,7 @@ function ProfileContent() {
                 title="Họ và tên chỉ được chứa chữ và dấu phân cách tên"
                 required
               />
-              <FormInput label="Số điện thoại" name="phone" type="tel" defaultValue={profile.phone ?? ''} readOnly={!editing} maxLength={20} />
+              <FormInput label="Số điện thoại" name="phone" type="tel" defaultValue={profile.phone ?? ''} readOnly={!editing} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại gồm 10 chữ số, bắt đầu bằng 0" />
               <FormInput
                 label="Ngày sinh"
                 name="dateOfBirth"
@@ -217,6 +222,7 @@ function ProfileContent() {
                 max={birthDateBounds.latest}
                 title="Tuổi khách hàng phải từ 16 đến 130"
                 readOnly={!editing}
+                required={editing}
               />
               {editing ? (
                 <div style={{ display: 'grid', gap: '4px' }}>
@@ -234,6 +240,26 @@ function ProfileContent() {
               ) : (
                 <FormInput label="Giới tính" name="gender" value={profile.gender ?? ''} readOnly />
               )}
+              {editing ? (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  <label htmlFor="province">Tỉnh / thành phố</label>
+                  <select id="province" className="bs-input" value={province}
+                    required={Boolean(ward || addressDetail.trim())}
+                    onChange={(event) => { setProvince(event.target.value); setWard(''); }}>
+                    <option value="">Chọn tỉnh / thành phố</option>
+                    {administrativeUnits.map((unit) => <option key={unit.name} value={unit.name}>{unit.name}</option>)}
+                  </select>
+                  <label htmlFor="ward">Xã / phường</label>
+                  <select id="ward" className="bs-input" value={ward} disabled={!province}
+                    required={Boolean(province || addressDetail.trim())} onChange={(event) => setWard(event.target.value)}>
+                    <option value="">Chọn xã / phường</option>
+                    {administrativeUnits.find((unit) => unit.name === province)?.wards.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                  <FormInput label="Địa chỉ chi tiết" name="addressDetail" value={addressDetail}
+                    onChange={(event) => setAddressDetail(event.target.value)} maxLength={400}
+                    required={Boolean(province || ward)} placeholder="Số nhà, tên đường, khu phố..." />
+                </div>
+              ) : <FormInput label="Địa chỉ" name="address" value={profile.address ?? ''} readOnly />}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                 {editing ? (
                   <>
@@ -245,6 +271,19 @@ function ProfileContent() {
                   </>
                 ) : (
                   <Button type="button" style={{ width: 'auto' }} onClick={() => {
+                    const parts = (profile.address ?? '').split(', ');
+                    const savedProvince = parts.length >= 3 ? parts[parts.length - 1] ?? '' : '';
+                    const savedWard = parts.length >= 3 ? parts[parts.length - 2] ?? '' : '';
+                    const knownProvince = administrativeUnits.find((unit) => unit.name === savedProvince);
+                    if (knownProvince?.wards.includes(savedWard)) {
+                      setProvince(savedProvince);
+                      setWard(savedWard);
+                      setAddressDetail(parts.slice(0, -2).join(', '));
+                    } else {
+                      setProvince('');
+                      setWard('');
+                      setAddressDetail(profile.address ?? '');
+                    }
                     setEditing(true);
                     setProfileFeedback(undefined);
                   }}>Chỉnh sửa hồ sơ</Button>
