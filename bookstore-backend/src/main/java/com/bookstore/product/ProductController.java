@@ -22,9 +22,10 @@ public class ProductController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @RequestParam(defaultValue = "newest") String sort,
-            @RequestParam(required = false) Long categoryId
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String keyword
     ) {
-        return ResponseEntity.ok(productService.getProducts(page, size, sort, categoryId));
+        return ResponseEntity.ok(productService.getProducts(page, size, sort, categoryId, keyword));
     }
 
     @GetMapping("/{id}")
