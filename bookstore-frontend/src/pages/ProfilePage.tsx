@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ApiErrorResponse } from '../api/axiosClient';
+import { authApi } from '../api/authApi';
 import { Profile, profileApi } from '../api/profileApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -67,11 +68,13 @@ export const ProfilePage: React.FC = () => {
 
 
 function ProfileContent() {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<Feedback>();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<Feedback>();
   const [passwordFeedback, setPasswordFeedback] = useState<Feedback>();
 
@@ -142,13 +145,35 @@ function ProfileContent() {
     }
   };
 
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authApi.logout();
+      navigate('/login');
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
   const birthDateBounds = getBirthDateBounds();
 
   return (
     <>
       <Header />
       <main style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 16px', display: 'grid', gap: '20px' }}>
-        <h1 style={{ margin: 0 }}>Hồ sơ của tôi</h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <h1 style={{ margin: 0 }}>Hồ sơ của tôi</h1>
+          <Button
+            type="button"
+            variant="secondary"
+            loading={loggingOut}
+            style={{ width: 'auto' }}
+            onClick={handleLogout}
+          >
+            Đăng xuất
+          </Button>
+        </div>
 
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}

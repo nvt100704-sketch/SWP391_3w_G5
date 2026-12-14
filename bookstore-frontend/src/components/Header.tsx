@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
+import { authApi } from '../api/authApi';
 import { CategoryItem, productApi } from '../api/productApi';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
+  const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -37,9 +39,15 @@ export const Header: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [menuOpen]);
 
-  const handleLogout = () => {
-    authStorage.clearSession();
-    navigate('/login');
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authApi.logout();
+      navigate('/login');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -336,6 +344,7 @@ export const Header: React.FC = () => {
                 </span>
                 <button
                   type="button"
+                  disabled={loggingOut}
                   onClick={handleLogout}
                   style={{
                     background: 'none',
@@ -346,10 +355,11 @@ export const Header: React.FC = () => {
                     fontSize: '12px',
                     fontWeight: 600,
                     color: 'var(--color-text-primary)',
-                    cursor: 'pointer',
+                    cursor: loggingOut ? 'not-allowed' : 'pointer',
+                    opacity: loggingOut ? 0.65 : 1,
                   }}
                 >
-                  Đăng xuất
+                  {loggingOut ? 'Đang xử lý...' : 'Đăng xuất'}
                 </button>
               </div>
             ) : (
