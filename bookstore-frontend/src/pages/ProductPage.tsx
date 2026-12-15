@@ -15,6 +15,21 @@ import { Alert } from '../components/Alert';
 
 const PAGE_SIZE = 12;
 
+interface PriceRangeOption {
+  id: string;
+  label: string;
+  minPrice?: number;
+  maxPrice?: number;
+}
+
+const PRICE_RANGES: PriceRangeOption[] = [
+  { id: 'under-100', label: 'Dưới 100.000 ₫', maxPrice: 100000 },
+  { id: '100-200', label: '100.000 ₫ — 200.000 ₫', minPrice: 100000, maxPrice: 200000 },
+  { id: 'over-200', label: 'Trên 200.000 ₫', minPrice: 200000 },
+];
+
+const VALID_SORTS: ProductSortOption[] = ['newest', 'price_asc', 'price_desc', 'name_asc'];
+
 export const ProductPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -22,13 +37,28 @@ export const ProductPage: React.FC = () => {
   const parsedCategoryId =
     rawCategoryId && /^\d+$/.test(rawCategoryId) ? Number(rawCategoryId) : undefined;
   const hasInvalidCategoryParam = Boolean(rawCategoryId && parsedCategoryId === undefined);
+
   const keyword = searchParams.get('keyword')?.trim() || '';
+
+  const rawMinPrice = searchParams.get('minPrice');
+  const parsedMinPrice =
+    rawMinPrice && /^\d+(\.\d+)?$/.test(rawMinPrice) ? Number(rawMinPrice) : undefined;
+
+  const rawMaxPrice = searchParams.get('maxPrice');
+  const parsedMaxPrice =
+    rawMaxPrice && /^\d+(\.\d+)?$/.test(rawMaxPrice) ? Number(rawMaxPrice) : undefined;
+
+  const inStock = searchParams.get('inStock') === 'true';
+
+  const rawSort = searchParams.get('sort') as ProductSortOption | null;
+  const sort: ProductSortOption = rawSort && VALID_SORTS.includes(rawSort) ? rawSort : 'newest';
+
+  const rawPage = searchParams.get('page');
+  const page = rawPage && /^\d+$/.test(rawPage) ? Number(rawPage) : 0;
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
   const [data, setData] = useState<PagedProductResponse | null>(null);
-  const [page, setPage] = useState<number>(0);
-  const [sort, setSort] = useState<ProductSortOption>('newest');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
 
@@ -43,10 +73,20 @@ export const ProductPage: React.FC = () => {
       .finally(() => setCategoriesLoading(false));
   }, []);
 
-  // Reset page to 0 whenever category or keyword changes via URL
-  useEffect(() => {
-    setPage(0);
-  }, [rawCategoryId, keyword]);
+  const updateParams = (updates: Record<string, string | undefined>, resetPage = true) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === undefined || value === '') {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+    });
+    if (resetPage) {
+      next.delete('page');
+    }
+    setSearchParams(next);
+  };
 
   const fetchProducts = useCallback(async () => {
     if (hasInvalidCategoryParam) {
@@ -65,11 +105,14 @@ export const ProductPage: React.FC = () => {
         sort,
         categoryId: parsedCategoryId,
         keyword: keyword || undefined,
+        minPrice: parsedMinPrice,
+        maxPrice: parsedMaxPrice,
+        inStock: inStock || undefined,
       });
       setData(response);
     } catch (err) {
-      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.status === 404) {
-        setError(err.response.data?.message || 'Danh mục không tồn tại.');
+      if (axios.isAxiosError<ApiErrorResponse>(err) && (err.response?.status === 404 || err.response?.status === 400)) {
+        setError(err.response.data?.message || 'Không thể tải danh sách sản phẩm.');
         setData(null);
       } else {
         setError('Không thể tải danh sách sản phẩm. Vui lòng thử lại.');
@@ -77,42 +120,58 @@ export const ProductPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, sort, parsedCategoryId, hasInvalidCategoryParam, keyword]);
+  }, [page, sort, parsedCategoryId, hasInvalidCategoryParam, keyword, parsedMinPrice, parsedMaxPrice, inStock]);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
 
   const handleSelectCategory = (categoryId?: number) => {
-    setPage(0);
-    const next: Record<string, string> = {};
-    if (categoryId !== undefined) {
-      next.categoryId = String(categoryId);
-    }
-    if (keyword) {
-      next.keyword = keyword;
-    }
-    setSearchParams(next);
+    updateParams({ categoryId: categoryId !== undefined ? String(categoryId) : undefined });
   };
 
-  const handleClearKeyword = () => {
-    setPage(0);
-    if (parsedCategoryId !== undefined) {
-      setSearchParams({ categoryId: String(parsedCategoryId) });
+  const handleSelectPriceRange = (range: PriceRangeOption) => {
+    const isAlreadyActive =
+      parsedMinPrice === range.minPrice && parsedMaxPrice === range.maxPrice;
+
+    if (isAlreadyActive) {
+      updateParams({ minPrice: undefined, maxPrice: undefined });
     } else {
-      setSearchParams({});
+      updateParams({
+        minPrice: range.minPrice !== undefined ? String(range.minPrice) : undefined,
+        maxPrice: range.maxPrice !== undefined ? String(range.maxPrice) : undefined,
+      });
     }
   };
 
-  const handleResetAll = () => {
-    setPage(0);
-    setSearchParams({});
+  const handleToggleInStock = () => {
+    updateParams({ inStock: inStock ? undefined : 'true' });
   };
 
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSort(e.target.value as ProductSortOption);
-    setPage(0);
+    const nextSort = e.target.value as ProductSortOption;
+    updateParams({ sort: nextSort === 'newest' ? undefined : nextSort });
   };
+
+  const handlePageChange = (nextPage: number) => {
+    updateParams({ page: nextPage <= 0 ? undefined : String(nextPage) }, false);
+  };
+
+  const handleClearKeyword = () => {
+    updateParams({ keyword: undefined });
+  };
+
+  const handleResetAll = () => {
+    setSearchParams({});
+  };
+
+  const hasActiveFilters = Boolean(
+    parsedCategoryId !== undefined ||
+      keyword ||
+      parsedMinPrice !== undefined ||
+      parsedMaxPrice !== undefined ||
+      inStock
+  );
 
   const activeCategory = categories.find((c) => c.categoryId === parsedCategoryId);
   const breadcrumbLabel = keyword
@@ -148,7 +207,7 @@ export const ProductPage: React.FC = () => {
       >
         <Link
           to="/"
-          onClick={() => setPage(0)}
+          onClick={handleResetAll}
           style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}
         >
           Trang chủ
@@ -281,6 +340,7 @@ export const ProductPage: React.FC = () => {
             )}
           </section>
 
+          {/* Price Range Filter */}
           <section style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: '16px' }}>
             <h2
               style={{
@@ -294,12 +354,95 @@ export const ProductPage: React.FC = () => {
             >
               Khoảng giá
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              <span>Dưới 100.000 ₫</span>
-              <span>100.000 ₫ — 200.000 ₫</span>
-              <span>Trên 200.000 ₫</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {PRICE_RANGES.map((range) => {
+                const isActive =
+                  parsedMinPrice === range.minPrice && parsedMaxPrice === range.maxPrice;
+                return (
+                  <button
+                    key={range.id}
+                    type="button"
+                    onClick={() => handleSelectPriceRange(range)}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      fontSize: '13px',
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      borderLeft: isActive
+                        ? '3px solid var(--color-action-orange)'
+                        : '3px solid transparent',
+                      backgroundColor: isActive ? '#FFF5F0' : 'transparent',
+                      color: isActive
+                        ? 'var(--color-action-orange)'
+                        : 'var(--color-text-primary)',
+                      fontWeight: isActive ? 700 : 400,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {range.label}
+                  </button>
+                );
+              })}
             </div>
           </section>
+
+          {/* Availability Filter */}
+          <section style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: '16px' }}>
+            <h2
+              style={{
+                margin: '0 0 10px',
+                fontFamily: 'var(--font-brand)',
+                fontSize: '14px',
+                fontWeight: 700,
+                color: 'var(--color-brand-teal)',
+                textTransform: 'uppercase',
+              }}
+            >
+              Tình trạng
+            </h2>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '13px',
+                color: inStock ? 'var(--color-action-orange)' : 'var(--color-text-primary)',
+                fontWeight: inStock ? 600 : 400,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={inStock}
+                onChange={handleToggleInStock}
+                style={{ accentColor: 'var(--color-action-orange)', cursor: 'pointer' }}
+              />
+              <span>Chỉ hiện sản phẩm còn hàng</span>
+            </label>
+          </section>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetAll}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: '1px solid var(--color-border-subtle)',
+                backgroundColor: '#FFFFFF',
+                color: 'var(--color-action-orange)',
+                fontFamily: 'var(--font-brand)',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Xóa bộ lọc
+            </button>
+          )}
         </aside>
 
         {/* Right Main Content */}
@@ -379,8 +522,9 @@ export const ProductPage: React.FC = () => {
                 }}
               >
                 <option value="newest">Mới nhất</option>
-                <option value="price_asc">Giá tăng dần</option>
-                <option value="price_desc">Giá giảm dần</option>
+                <option value="price_asc">Giá: Thấp đến Cao</option>
+                <option value="price_desc">Giá: Cao đến Thấp</option>
+                <option value="name_asc">Tên: A đến Z</option>
               </select>
             </div>
           </div>
@@ -390,10 +534,10 @@ export const ProductPage: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
               <Alert type="error" message={error} />
               <div style={{ display: 'flex', gap: '10px' }}>
-                {parsedCategoryId !== undefined || hasInvalidCategoryParam ? (
+                {hasActiveFilters || hasInvalidCategoryParam ? (
                   <button
                     type="button"
-                    onClick={() => handleSelectCategory(undefined)}
+                    onClick={handleResetAll}
                     style={{
                       padding: '8px 16px',
                       borderRadius: '6px',
@@ -405,7 +549,7 @@ export const ProductPage: React.FC = () => {
                       cursor: 'pointer',
                     }}
                   >
-                    Xem tất cả sản phẩm
+                    Xóa bộ lọc
                   </button>
                 ) : (
                   <button
@@ -455,13 +599,11 @@ export const ProductPage: React.FC = () => {
               }}
             >
               <span>
-                {keyword
-                  ? `Không tìm thấy sản phẩm nào phù hợp với từ khóa "${keyword}"`
-                  : parsedCategoryId !== undefined
-                    ? 'Chưa có sản phẩm nào trong danh mục này'
-                    : 'Chưa có sản phẩm nào'}
+                {hasActiveFilters
+                  ? 'Không tìm thấy sản phẩm phù hợp với điều kiện lọc'
+                  : 'Chưa có sản phẩm nào'}
               </span>
-              {(keyword || parsedCategoryId !== undefined) && (
+              {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={handleResetAll}
@@ -476,7 +618,7 @@ export const ProductPage: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Xem tất cả sản phẩm
+                  Xóa bộ lọc
                 </button>
               )}
             </div>
@@ -503,7 +645,7 @@ export const ProductPage: React.FC = () => {
                   <button
                     type="button"
                     disabled={data.page <= 0}
-                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    onClick={() => handlePageChange(data.page - 1)}
                     style={{
                       height: '36px',
                       padding: '0 12px',
@@ -524,7 +666,7 @@ export const ProductPage: React.FC = () => {
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => setPage(idx)}
+                        onClick={() => handlePageChange(idx)}
                         style={{
                           width: '36px',
                           height: '36px',
@@ -545,7 +687,7 @@ export const ProductPage: React.FC = () => {
                   <button
                     type="button"
                     disabled={data.page >= data.totalPages - 1}
-                    onClick={() => setPage((p) => Math.min(data.totalPages - 1, p + 1))}
+                    onClick={() => handlePageChange(data.page + 1)}
                     style={{
                       height: '36px',
                       padding: '0 12px',

@@ -35,20 +35,9 @@ export const Footer: React.FC = () => {
           BookStore
         </Link>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '20px', fontSize: '13px' }}>
-          <Link to="/" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
-            Sản phẩm
-          </Link>
-          <Link to="/login" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
-            Đăng nhập
-          </Link>
-          <Link to="/register" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
-            Đăng ký
-          </Link>
-        </nav>
 
         <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-          © 2026 BookStore
+          © 2026 BookStore All Reversy
         </span>
       </div>
     </footer>

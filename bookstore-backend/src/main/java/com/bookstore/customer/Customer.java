@@ -25,6 +25,9 @@ public class Customer {
     @Column(name = "phone", length = 20)
     private String phone;
 
+    @Column(name = "address", length = 500)
+    private String address;
+
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
@@ -92,6 +95,14 @@ public class Customer {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
     }
 
     public LocalDate getDateOfBirth() {

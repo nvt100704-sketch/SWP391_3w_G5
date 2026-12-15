@@ -73,6 +73,126 @@ body {
   background-color: #F4FFF8 !important;
 }
 
+.bs-management {
+  width: min(100%, 1240px);
+  margin: 0 auto;
+}
+
+.bs-management-content,
+.bs-management-detail-page { display: grid; gap: 16px; }
+
+.bs-management h2 {
+  font-family: var(--font-brand);
+  color: var(--color-brand-teal);
+}
+
+.bs-management h2 { margin: 0; font-size: 20px; }
+.bs-management p { margin: 0; }
+.bs-management-link {
+  color: var(--color-brand-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bs-management-link:hover { color: var(--color-brand-teal-hover); }
+
+.bs-management-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-card-bg);
+}
+
+.bs-management-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bs-management-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.bs-management-wide { grid-column: 1 / -1; }
+.bs-management-form { display: grid; gap: 16px; }
+
+.bs-management-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 600 13px/18px var(--font-brand);
+}
+
+.bs-management-field textarea { min-height: 90px; padding: 10px 12px; resize: vertical; }
+.bs-management-file { height: auto; padding: 6px; }
+.bs-management-file::file-selector-button {
+  margin-right: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  background: var(--color-page-bg);
+  color: var(--color-brand-teal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bs-management-heading,
+.bs-management-toolbar,
+.bs-management-pagination,
+.bs-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.bs-management-heading { justify-content: space-between; }
+.bs-management-toolbar { align-items: end; }
+.bs-management-toolbar label:first-child { flex: 1 1 220px; max-width: 400px; }
+.bs-management-pagination { justify-content: flex-end; }
+
+.bs-management-table { overflow-x: auto; }
+.bs-management-table table { width: 100%; min-width: 680px; border-collapse: collapse; }
+.bs-management-table th,
+.bs-management-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 14px;
+}
+.bs-management-table th { background: var(--color-page-bg); }
+.bs-management-table small { display: block; margin-top: 4px; color: var(--color-text-secondary); }
+
+.bs-management-status {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-page-bg);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bs-management-status[data-status='ACTIVE'] { background: var(--color-success-bg); color: var(--color-success-text); }
+
+.bs-management-detail { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.bs-management-image { width: 112px; height: 150px; object-fit: contain; border-radius: 6px; }
+.bs-management-detail dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 14px;
+}
+.bs-management-detail dt { font-weight: 600; }
+.bs-management-detail dd { margin: 0; overflow-wrap: anywhere; }
+.bs-management-description { white-space: pre-wrap; }
+
+@media (max-width: 700px) {
+  .bs-management-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
 .bs-otp-box {
   width: 100%;
   height: 48px;
@@ -216,4 +336,16 @@ body {
   .bs-kpi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.bs-header-action {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.bs-header-action:hover,
+.bs-header-action:focus-visible {
+  color: var(--color-action-orange) !important;
+  text-decoration: none;
 }
