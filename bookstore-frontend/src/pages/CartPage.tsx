@@ -2,9 +2,11 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { cartApi, CartItem } from '../api/cartApi';
 import { productManagementError } from '../api/productManagementApi';
+import { ApplyVoucherResult } from '../api/voucherApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { Header } from '../components/Header';
+import { VoucherApplyBox } from '../components/VoucherApplyBox';
 import './CartPage.css';
 import { authStorage } from '../utils/authStorage';
 
@@ -25,6 +27,7 @@ function CartContent({ customerId }: { customerId: number }) {
   const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState<number>();
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
+  const [appliedVoucher, setAppliedVoucher] = useState<ApplyVoucherResult | null>(null);
   useEffect(() => {
     let active = true;
     cartApi.view(customerId).then(response => { if (active) { setItems(response.items); setNotices(response.notices); } }, (reason: unknown) => {
@@ -82,6 +85,9 @@ function CartContent({ customerId }: { customerId: number }) {
     finally { setBusy(undefined); }
   };
   const selectedItems = items?.filter(item => item.selected) ?? [];
+  const selectedSubtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
+  const discountAmount = appliedVoucher?.discountAmount ?? 0;
+  const finalTotal = Math.max(0, selectedSubtotal - discountAmount);
   return <><Header /><main className="cart-page">
     <h1>Giỏ hàng {items && <span>({items.length} sản phẩm)</span>}</h1>
     {error && <Alert type="error" message={error} />}
@@ -122,8 +128,25 @@ function CartContent({ customerId }: { customerId: number }) {
         })}
       </section><aside className="cart-summary">
         <h2>Tạm tính</h2>
-        <p><span>{selectedItems.length} sản phẩm đã chọn</span><strong>{money(selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0))}</strong></p>
-        <Button type="button" disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
+        <p><span>{selectedItems.length} sản phẩm đã chọn</span><strong>{money(selectedSubtotal)}</strong></p>
+        <VoucherApplyBox
+          orderSubtotal={selectedSubtotal}
+          applied={appliedVoucher}
+          onAppliedChange={setAppliedVoucher}
+        />
+        {appliedVoucher && (
+          <p style={{ color: '#047857' }}>
+            <span>Giảm giá ({appliedVoucher.code})</span>
+            <strong>−{money(discountAmount)}</strong>
+          </p>
+        )}
+        <p style={{ fontSize: '16px', paddingTop: '4px' }}>
+          <span><strong>Tổng tạm tính</strong></span>
+          <strong style={{ color: 'var(--color-action-orange)', fontSize: '18px' }}>{money(finalTotal)}</strong>
+        </p>
+        {appliedVoucher && <p className="cart-voucher-note">Voucher đang được xem trước trong giỏ hàng. Trang thanh toán chưa áp dụng giảm giá này.</p>}
+        <Button type="button" className="cart-checkout-button"
+          disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
           onClick={() => navigate('/checkout')}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}

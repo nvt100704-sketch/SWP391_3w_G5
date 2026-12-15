@@ -19,6 +19,9 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long> {
     @EntityGraph(attributePaths = "createdBy")
     Optional<Voucher> findByVoucherIdAndDeletedAtIsNull(Long voucherId);
 
+    // UC-18: Apply Vouchers
+    Optional<Voucher> findByCodeIgnoreCaseAndDeletedAtIsNull(String code);
+
     // UC-15: View Available Vouchers
     @Query("""
             SELECT v FROM Voucher v

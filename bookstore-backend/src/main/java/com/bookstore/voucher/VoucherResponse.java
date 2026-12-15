@@ -17,6 +17,8 @@ public record VoucherResponse(
         String status,
         Long createdByAdminId,
         String createdByEmail,
+        boolean saved,
+        LocalDateTime savedAt,
         boolean usable
 ) {
 }

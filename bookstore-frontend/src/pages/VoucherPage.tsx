@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Alert } from '../components/Alert';
+import { SavedVoucherList } from '../components/SavedVoucherList';
 import {
   VoucherItem,
   copyTextToClipboard,
@@ -11,30 +14,47 @@ import {
   formatVnd,
   voucherApi,
 } from '../api/voucherApi';
+import { ApiErrorResponse } from '../api/axiosClient';
+import { authStorage } from '../utils/authStorage';
+
+type TabKey = 'available' | 'saved';
 
 export const VoucherPage: React.FC = () => {
+  const navigate = useNavigate();
+  const user = authStorage.getUser();
+  const isCustomer = user?.role === 'CUSTOMER';
+
+  const [tab, setTab] = useState<TabKey>('available');
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
+  const [savedVouchers, setSavedVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const availList = await voucherApi.getAvailableVouchers();
+      setVouchers(availList);
+      if (isCustomer) {
+        const savedList = await voucherApi.getSavedVouchers();
+        setSavedVouchers(savedList);
+      } else {
+        setSavedVouchers([]);
+      }
+    } catch {
+      setError('Không thể tải danh sách mã giảm giá. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isCustomer]);
+
   useEffect(() => {
-    let active = true;
-    voucherApi
-      .getAvailableVouchers()
-      .then((list) => {
-        if (active) setVouchers(list);
-      })
-      .catch(() => {
-        if (active) setError('Không thể tải danh sách mã giảm giá. Vui lòng thử lại.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const handleCopyCode = async (voucher: VoucherItem) => {
     const ok = await copyTextToClipboard(voucher.code);
@@ -44,6 +64,55 @@ export const VoucherPage: React.FC = () => {
         setCopiedId((current) => (current === voucher.voucherId ? null : current));
       }, 2000);
     }
+  };
+
+  // UC-16: Save Vouchers
+  const handleSaveVoucher = async (voucher: VoucherItem) => {
+    setNotice('');
+    setError('');
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      setError('Chỉ tài khoản khách hàng mới có thể lưu mã giảm giá.');
+      return;
+    }
+    setSavingId(voucher.voucherId);
+    try {
+      const savedItem = await voucherApi.saveVoucher(voucher.voucherId);
+      setVouchers((prev) =>
+        prev.map((item) =>
+          item.voucherId === voucher.voucherId
+            ? { ...item, saved: true, savedAt: savedItem.savedAt }
+            : item
+        )
+      );
+      setSavedVouchers((prev) => [savedItem, ...prev.filter((item) => item.voucherId !== savedItem.voucherId)]);
+      setNotice(`Đã lưu mã giảm giá ${voucher.code} vào ví voucher của bạn.`);
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else {
+        setError('Không thể lưu mã giảm giá. Vui lòng thử lại.');
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleOpenSavedTab = () => {
+    setNotice('');
+    setError('');
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      setError('Chỉ tài khoản khách hàng mới có ví voucher đã lưu.');
+      return;
+    }
+    setTab('saved');
   };
 
   return (
@@ -68,16 +137,61 @@ export const VoucherPage: React.FC = () => {
             color: '#FFFFFF',
             borderRadius: '10px',
             padding: '22px 24px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
           }}
         >
-          <h1 style={{ margin: 0, fontFamily: 'var(--font-brand)', fontSize: '22px', fontWeight: 700 }}>
-            Kho Mã Giảm Giá BookStore
-          </h1>
-          <p style={{ margin: '6px 0 0', fontSize: '13px', opacity: 0.9 }}>
-            Danh sách các mã giảm giá đang có hiệu lực ({vouchers.length} mã). Bấm sao chép để dán mã khi thanh toán.
-          </p>
+          <div>
+            <h1 style={{ margin: 0, fontFamily: 'var(--font-brand)', fontSize: '22px', fontWeight: 700 }}>
+              Kho Mã Giảm Giá BookStore
+            </h1>
+            <p style={{ margin: '6px 0 0', fontSize: '13px', opacity: 0.9 }}>
+              Lưu mã ưu đãi về ví riêng hoặc sao chép để sử dụng khi thanh toán.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setTab('available')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '6px',
+                border: 'none',
+                backgroundColor: tab === 'available' ? 'var(--color-accent-lime)' : 'rgba(255,255,255,0.16)',
+                color: tab === 'available' ? 'var(--color-brand-teal)' : '#FFFFFF',
+                fontFamily: 'var(--font-brand)',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Voucher có sẵn ({vouchers.length})
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenSavedTab}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '6px',
+                border: 'none',
+                backgroundColor: tab === 'saved' ? 'var(--color-accent-lime)' : 'rgba(255,255,255,0.16)',
+                color: tab === 'saved' ? 'var(--color-brand-teal)' : '#FFFFFF',
+                fontFamily: 'var(--font-brand)',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Voucher đã lưu ({savedVouchers.length})
+            </button>
+          </div>
         </section>
 
+        {notice && <Alert type="success" message={notice} />}
         {error && <Alert type="error" message={error} />}
 
         <section
@@ -87,7 +201,9 @@ export const VoucherPage: React.FC = () => {
             padding: '20px',
           }}
         >
-          {loading ? (
+          {tab === 'saved' ? (
+            <SavedVoucherList items={savedVouchers} loading={loading} showExploreLink={false} />
+          ) : loading ? (
             <div style={{ padding: '24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
               Đang tải mã giảm giá...
             </div>
@@ -105,6 +221,7 @@ export const VoucherPage: React.FC = () => {
             >
               {vouchers.map((v) => {
                 const isCopied = copiedId === v.voucherId;
+                const isSaving = savingId === v.voucherId;
                 return (
                   <div
                     key={v.voucherId}
@@ -162,7 +279,7 @@ export const VoucherPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           onClick={() => handleCopyCode(v)}
@@ -172,9 +289,9 @@ export const VoucherPage: React.FC = () => {
                             gap: '5px',
                             padding: '5px 12px',
                             borderRadius: '6px',
-                            border: isCopied ? '1px solid #10B981' : '1px solid var(--color-action-orange)',
-                            backgroundColor: isCopied ? '#ECFDF5' : '#FFF7ED',
-                            color: isCopied ? '#047857' : 'var(--color-action-orange)',
+                            border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
+                            backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
+                            color: isCopied ? '#047857' : 'var(--color-text-primary)',
                             fontFamily: 'var(--font-brand)',
                             fontSize: '12px',
                             fontWeight: 600,
@@ -182,6 +299,26 @@ export const VoucherPage: React.FC = () => {
                           }}
                         >
                           {isCopied ? '✓ Đã sao chép' : 'Sao chép mã'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={v.saved || isSaving}
+                          onClick={() => handleSaveVoucher(v)}
+                          style={{
+                            padding: '5px 14px',
+                            borderRadius: '6px',
+                            border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
+                            backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
+                            color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
+                            fontFamily: 'var(--font-brand)',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: v.saved || isSaving ? 'default' : 'pointer',
+                            opacity: isSaving ? 0.65 : 1,
+                          }}
+                        >
+                          {v.saved ? '✓ Đã lưu' : isSaving ? 'Đang lưu...' : 'Lưu mã'}
                         </button>
                       </div>
                     </div>

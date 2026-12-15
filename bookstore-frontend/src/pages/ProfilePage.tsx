@@ -8,6 +8,7 @@ import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
 import { Header } from '../components/Header';
+import { SavedVoucherList } from '../components/SavedVoucherList';
 import { authStorage } from '../utils/authStorage';
 import administrativeUnits from '../data/administrative-units.json';
 
@@ -193,7 +194,13 @@ function ProfileContent() {
                 color: section === key ? 'white' : 'inherit' }}>{label}</button>
           ))}
         </nav>
-        {section !== 'profile' && section !== 'password' && <div style={panelStyle} />}
+        {section === 'vouchers' && (
+          <div style={panelStyle}>
+            <h2 style={{ margin: 0 }}>Ví voucher của tôi</h2>
+            <SavedVoucherList />
+          </div>
+        )}
+        {section !== 'profile' && section !== 'password' && section !== 'vouchers' && <div style={panelStyle} />}
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}
         {profile && (section === 'profile' || section === 'password') && (
