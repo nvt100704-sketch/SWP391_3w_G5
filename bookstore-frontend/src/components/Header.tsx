@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
-import { authApi } from '../api/authApi';
 import { CategoryItem, productApi } from '../api/productApi';
+
+type InfoPopoverKey = 'notifications' | 'vouchers' | null;
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -10,11 +11,13 @@ export const Header: React.FC = () => {
   const urlKeyword = searchParams.get('keyword') ?? '';
 
   const [user, setUser] = useState<AuthUser | null>(() => authStorage.getUser());
-  const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState(urlKeyword);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [infoPopover, setInfoPopover] = useState<InfoPopoverKey>(null);
+
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const actionsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setSearchQuery(urlKeyword);
@@ -36,26 +39,19 @@ export const Header: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !infoPopover) return;
     const handleOutsideClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (infoPopover && actionsRef.current && !actionsRef.current.contains(target)) {
+        setInfoPopover(null);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [menuOpen]);
-
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await authApi.logout();
-      navigate('/login');
-    } finally {
-      setLoggingOut(false);
-    }
-  };
+  }, [menuOpen, infoPopover]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +76,31 @@ export const Header: React.FC = () => {
     } else {
       navigate('/products');
     }
+  };
+
+  const accountDestination = !user
+    ? '/login'
+    : user.role === 'ADMIN'
+      ? '/admin/dashboard'
+      : user.role === 'STAFF'
+        ? '/admin/orders'
+        : '/profile';
+
+  const actionItemStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '3px',
+    background: 'none',
+    border: 'none',
+    padding: '2px 4px',
+    fontFamily: 'var(--font-body)',
+    fontSize: '12px',
+    lineHeight: '16px',
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    textDecoration: 'none',
   };
 
   return (
@@ -123,12 +144,12 @@ export const Header: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '20px',
-            flexWrap: 'wrap',
+            gap: '16px',
+            flexWrap: 'nowrap',
           }}
         >
           {/* Logo + Category Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
             <Link
               to="/"
               style={{
@@ -150,6 +171,7 @@ export const Header: React.FC = () => {
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 onClick={() => setMenuOpen((prev) => !prev)}
+                className="bs-header-action"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -162,10 +184,11 @@ export const Header: React.FC = () => {
                   fontFamily: 'var(--font-brand)',
                   fontSize: '13px',
                   fontWeight: 500,
+                  whiteSpace: 'nowrap',
                   cursor: 'pointer',
                 }}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="7" height="7" rx="1" />
                   <rect x="14" y="3" width="7" height="7" rx="1" />
                   <rect x="3" y="14" width="7" height="7" rx="1" />
@@ -242,13 +265,13 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {/* Search Bar (UI scaffold ready for UC-05) */}
+          {/* Search Bar */}
           <form
             onSubmit={handleSearchSubmit}
             style={{
               flex: 1,
-              minWidth: '240px',
-              maxWidth: '520px',
+              minWidth: '180px',
+              maxWidth: '480px',
               display: 'flex',
               alignItems: 'center',
               border: '1px solid var(--color-border-subtle)',
@@ -264,6 +287,7 @@ export const Header: React.FC = () => {
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 flex: 1,
+                minWidth: 0,
                 border: 'none',
                 outline: 'none',
                 padding: '6px 12px',
@@ -313,118 +337,125 @@ export const Header: React.FC = () => {
             </button>
           </form>
 
-          {/* Actions: Giỏ hàng & Tài khoản */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <Link
-              to="/cart"
+          {/* Right-Side Action Cluster: Thông báo | Mã giảm giá | Giỏ hàng | Tài khoản */}
+          <nav
+            ref={actionsRef}
+            aria-label="Tiện ích khách hàng"
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '18px',
+              flexShrink: 0,
+            }}
+          >
+            <button
+              type="button"
+              className="bs-header-action"
+              onClick={() =>
+                setInfoPopover((prev) => (prev === 'notifications' ? null : 'notifications'))
+              }
               style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '2px',
-                textDecoration: 'none',
-                color: 'var(--color-text-secondary)',
-                fontSize: '12px',
+                ...actionItemStyle,
+                color:
+                  infoPopover === 'notifications'
+                    ? 'var(--color-action-orange)'
+                    : 'var(--color-text-secondary)',
               }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              <span>Thông báo</span>
+            </button>
+
+            <button
+              type="button"
+              className="bs-header-action"
+              onClick={() => setInfoPopover((prev) => (prev === 'vouchers' ? null : 'vouchers'))}
+              style={{
+                ...actionItemStyle,
+                color:
+                  infoPopover === 'vouchers'
+                    ? 'var(--color-action-orange)'
+                    : 'var(--color-text-secondary)',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M13 5v2" />
+                <path d="M13 17v2" />
+                <path d="M13 11v2" />
+              </svg>
+              <span>Mã giảm giá</span>
+            </button>
+
+            <Link to="/" className="bs-header-action" style={actionItemStyle}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="8" cy="21" r="1" />
+                <circle cx="19" cy="21" r="1" />
+                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
               </svg>
               <span>Giỏ hàng</span>
             </Link>
 
-            {user ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '2px',
-                    color: 'var(--color-brand-teal)',
-                    fontSize: '12px',
-                  }}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                  {user.role === 'CUSTOMER' ? (
-                    <Link
-                      to="/profile"
-                      aria-label="Hồ sơ của tôi"
-                      style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'inherit' }}
-                    >
-                      {user.fullName || user.email}
-                    </Link>
-                  ) : (
-                    <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {user.fullName || user.email}
-                    </span>
-                  )}
-                </div>
-                <span
-                  style={{
-                    padding: '2px 7px',
-                    borderRadius: '4px',
-                    backgroundColor: 'var(--color-accent-lime)',
-                    color: 'var(--color-brand-teal)',
-                    fontFamily: 'var(--font-brand)',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                  }}
-                >
-                  {user.role}
-                </span>
-                {user.role !== 'CUSTOMER' && (
-                  <Link
-                    to={user.role === 'ADMIN' ? '/admin/products' : '/staff/products'}
-                    style={{ color: 'var(--color-brand-teal)', fontSize: '12px', fontWeight: 600 }}
-                  >
-                    Quản lý sản phẩm
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  disabled={loggingOut}
-                  onClick={handleLogout}
-                  style={{
-                    background: 'none',
-                    border: '1px solid var(--color-border-subtle)',
-                    borderRadius: '6px',
-                    padding: '5px 10px',
-                    fontFamily: 'var(--font-brand)',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: 'var(--color-text-primary)',
-                    cursor: loggingOut ? 'not-allowed' : 'pointer',
-                    opacity: loggingOut ? 0.65 : 1,
-                  }}
-                >
-                  {loggingOut ? 'Đang xử lý...' : 'Đăng xuất'}
-                </button>
-              </div>
-            ) : (
-              <Link
-                to="/login"
+            <Link
+              to={accountDestination}
+              className="bs-header-action"
+              style={{
+                ...actionItemStyle,
+                color: user ? 'var(--color-brand-teal)' : 'var(--color-text-secondary)',
+                fontWeight: user ? 600 : 400,
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span
                 style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '2px',
-                  textDecoration: 'none',
-                  color: 'var(--color-text-secondary)',
-                  fontSize: '12px',
+                  maxWidth: '130px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-                <span>Tài khoản</span>
-              </Link>
+                {user ? user.fullName || user.email : 'Tài khoản'}
+              </span>
+            </Link>
+
+            {infoPopover && (
+              <div
+                role="status"
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 10px)',
+                  right: 0,
+                  width: '260px',
+                  backgroundColor: 'var(--color-card-bg)',
+                  border: '1px solid var(--color-border-subtle)',
+                  borderRadius: '8px',
+                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
+                  padding: '12px 14px',
+                  zIndex: 30,
+                  fontSize: '13px',
+                  lineHeight: '18px',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                <strong
+                  style={{
+                    display: 'block',
+                    marginBottom: '4px',
+                    fontFamily: 'var(--font-brand)',
+                    color: 'var(--color-brand-teal)',
+                  }}
+                >
+                  {infoPopover === 'notifications' ? 'Thông báo' : 'Mã giảm giá'}
+                </strong>
+                Tính năng đang được hoàn thiện.
+              </div>
             )}
           </nav>
         </div>
