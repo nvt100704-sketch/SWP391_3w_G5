@@ -1,6 +1,8 @@
 package com.bookstore.voucher;
 
 import com.bookstore.common.exception.BusinessException;
+import com.bookstore.customer.Customer;
+import com.bookstore.customer.CustomerRepository;
 import com.bookstore.staff.Admin;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
@@ -10,9 +12,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class VoucherService {
@@ -23,33 +29,152 @@ public class VoucherService {
     private static final String STATUS_INACTIVE = "INACTIVE";
 
     private final VoucherRepository voucherRepository;
+    private final SavedVoucherRepository savedVoucherRepository;
+    private final CustomerRepository customerRepository;
     private final AdminRepository adminRepository;
     private final StaffRepository staffRepository;
 
     public VoucherService(
             VoucherRepository voucherRepository,
+            SavedVoucherRepository savedVoucherRepository,
+            CustomerRepository customerRepository,
             AdminRepository adminRepository,
             StaffRepository staffRepository) {
         this.voucherRepository = voucherRepository;
+        this.savedVoucherRepository = savedVoucherRepository;
+        this.customerRepository = customerRepository;
         this.adminRepository = adminRepository;
         this.staffRepository = staffRepository;
     }
 
-    // ==================== CUSTOMER (UC-15) ====================
+    // ==================== CUSTOMER (UC-15, UC-16) ====================
 
-    // UC-15: View Available Vouchers (optional filter by orderAmount)
+    // UC-15: View Available Vouchers (optional filter by orderAmount, marks saved for logged-in customer)
     @Transactional(readOnly = true)
-    public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount) {
+    public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount, String customerEmail) {
         if (orderAmount != null && orderAmount.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("Giá trị đơn hàng không hợp lệ", HttpStatus.BAD_REQUEST);
         }
+
         LocalDateTime now = LocalDateTime.now();
+        Set<Long> savedIds = Collections.emptySet();
+        if (customerEmail != null && !customerEmail.isBlank()) {
+            savedIds = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
+                    .map(c -> new HashSet<>(savedVoucherRepository.findSavedVoucherIdsByCustomerId(c.getCustomerId())))
+                    .orElseGet(HashSet::new);
+        }
+
+        Set<Long> finalSavedIds = savedIds;
         return voucherRepository.findAvailableVouchers(now)
                 .stream()
                 .filter(voucher -> orderAmount == null
                         || voucher.getMinOrderValue().compareTo(orderAmount) <= 0)
-                .map(voucher -> toResponse(voucher, now, false))
+                .map(voucher -> toResponse(voucher, finalSavedIds.contains(voucher.getVoucherId()), null, now, false))
                 .toList();
+    }
+
+    // UC-16: Save Vouchers
+    @Transactional
+    public VoucherResponse saveVoucher(String customerEmail, Long voucherId) {
+        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
+
+        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
+                .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!isVoucherCurrentlyUsable(voucher, now)) {
+            throw new BusinessException("Mã giảm giá đã hết hạn hoặc không còn khả dụng", HttpStatus.BAD_REQUEST);
+        }
+
+        if (savedVoucherRepository.existsByIdCustomerIdAndIdVoucherId(customer.getCustomerId(), voucherId)) {
+            throw new BusinessException("Bạn đã lưu mã giảm giá này rồi", HttpStatus.CONFLICT);
+        }
+
+        SavedVoucher savedVoucher = new SavedVoucher();
+        savedVoucher.setId(new SavedVoucherId(customer.getCustomerId(), voucherId));
+        savedVoucher.setCustomer(customer);
+        savedVoucher.setVoucher(voucher);
+        savedVoucher.setSavedAt(now);
+        savedVoucherRepository.save(savedVoucher);
+
+        return toResponse(voucher, true, now, now, false);
+    }
+
+    // UC-17: View Saved Vouchers
+    @Transactional(readOnly = true)
+    public List<VoucherResponse> getSavedVouchers(String customerEmail) {
+        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+        return savedVoucherRepository.findSavedVouchersWithDetails(customer.getCustomerId())
+                .stream()
+                .map(sv -> toResponse(sv.getVoucher(), true, sv.getSavedAt(), now, false))
+                .toList();
+    }
+
+    // UC-18: Apply Vouchers
+    @Transactional(readOnly = true)
+    public ApplyVoucherResponse applyVoucher(String customerEmail, ApplyVoucherRequest request) {
+        customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
+
+        String normalizedCode = request.code().trim().toUpperCase(Locale.ROOT);
+        Voucher voucher = voucherRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(normalizedCode)
+                .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!STATUS_ACTIVE.equals(voucher.getStatus())) {
+            throw new BusinessException("Mã giảm giá hiện đang tạm ngưng áp dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (now.isBefore(voucher.getStartsAt())) {
+            throw new BusinessException("Mã giảm giá chưa đến thời gian áp dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (now.isAfter(voucher.getEndsAt())) {
+            throw new BusinessException("Mã giảm giá đã hết hạn sử dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (request.orderSubtotal().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm để áp dụng mã giảm giá", HttpStatus.BAD_REQUEST);
+        }
+        if (request.orderSubtotal().compareTo(voucher.getMinOrderValue()) < 0) {
+            throw new BusinessException(
+                    "Đơn hàng cần tối thiểu " + formatVndPlain(voucher.getMinOrderValue()) + "₫ để dùng mã này",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        BigDecimal discountAmount = calculateDiscount(voucher, request.orderSubtotal());
+        BigDecimal finalAmount = request.orderSubtotal().subtract(discountAmount).max(BigDecimal.ZERO);
+
+        return new ApplyVoucherResponse(
+                voucher.getVoucherId(),
+                voucher.getCode(),
+                voucher.getName(),
+                voucher.getDiscountType(),
+                voucher.getDiscountValue(),
+                request.orderSubtotal(),
+                discountAmount,
+                finalAmount,
+                "Áp dụng mã " + voucher.getCode() + " thành công!");
+    }
+
+    public BigDecimal calculateDiscount(Voucher voucher, BigDecimal orderSubtotal) {
+        BigDecimal rawDiscount;
+        if (TYPE_PERCENTAGE.equals(voucher.getDiscountType())) {
+            rawDiscount = orderSubtotal
+                    .multiply(voucher.getDiscountValue())
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            if (voucher.getMaxDiscount() != null && rawDiscount.compareTo(voucher.getMaxDiscount()) > 0) {
+                rawDiscount = voucher.getMaxDiscount();
+            }
+        } else {
+            rawDiscount = voucher.getDiscountValue();
+        }
+
+        if (rawDiscount.compareTo(orderSubtotal) > 0) {
+            return orderSubtotal.setScale(2, RoundingMode.HALF_UP);
+        }
+        return rawDiscount.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
     // ==================== ADMIN / STAFF (UC-29) ====================
@@ -78,7 +203,7 @@ public class VoucherService {
                 .filter(v -> lowerKeyword == null
                         || (v.getCode() != null && v.getCode().toLowerCase(Locale.ROOT).contains(lowerKeyword))
                         || (v.getName() != null && v.getName().toLowerCase(Locale.ROOT).contains(lowerKeyword)))
-                .map(voucher -> toResponse(voucher, now, true))
+                .map(voucher -> toResponse(voucher, false, null, now, true))
                 .toList();
     }
 
@@ -87,7 +212,7 @@ public class VoucherService {
     public VoucherResponse getAdminVoucherDetail(Long voucherId) {
         Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá", HttpStatus.NOT_FOUND));
-        return toResponse(voucher, LocalDateTime.now(), true);
+        return toResponse(voucher, false, null, LocalDateTime.now(), true);
     }
 
     // UC-29.3: Create Voucher
@@ -136,7 +261,7 @@ public class VoucherService {
         voucher.setCreatedBy(creatorAdmin);
 
         Voucher saved = voucherRepository.save(voucher);
-        return toResponse(saved, LocalDateTime.now(), true);
+        return toResponse(saved, false, null, LocalDateTime.now(), true);
     }
 
     // UC-29.4: Delete Voucher (Soft Delete)
@@ -162,7 +287,7 @@ public class VoucherService {
 
         voucher.setStatus(normalizedStatus);
         Voucher saved = voucherRepository.save(voucher);
-        return toResponse(saved, LocalDateTime.now(), true);
+        return toResponse(saved, false, null, LocalDateTime.now(), true);
     }
 
     private Admin resolveCreatorAdmin(String actorEmail) {
@@ -190,7 +315,16 @@ public class VoucherService {
         return value.trim();
     }
 
-    private VoucherResponse toResponse(Voucher voucher, LocalDateTime now, boolean includeAdminMeta) {
+    private String formatVndPlain(BigDecimal value) {
+        return String.format(Locale.US, "%,.0f", value).replace(',', '.');
+    }
+
+    private VoucherResponse toResponse(
+            Voucher voucher,
+            boolean saved,
+            LocalDateTime savedAt,
+            LocalDateTime now,
+            boolean includeAdminMeta) {
         return new VoucherResponse(
                 voucher.getVoucherId(),
                 voucher.getCode(),
@@ -205,6 +339,8 @@ public class VoucherService {
                 voucher.getStatus(),
                 includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getAdminId() : null,
                 includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getEmail() : null,
+                saved,
+                savedAt,
                 isVoucherCurrentlyUsable(voucher, now));
     }
 }

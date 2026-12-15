@@ -17,6 +17,8 @@ export interface VoucherItem {
   status: VoucherStatus;
   createdByAdminId: number | null;
   createdByEmail: string | null;
+  saved: boolean;
+  savedAt: string | null;
   usable: boolean;
 }
 
@@ -31,6 +33,23 @@ export interface CreateVoucherPayload {
   startsAt: string;
   endsAt: string;
   status?: VoucherStatus;
+}
+
+export interface ApplyVoucherPayload {
+  code: string;
+  orderSubtotal: number;
+}
+
+export interface ApplyVoucherResult {
+  voucherId: number;
+  code: string;
+  name: string;
+  discountType: DiscountType;
+  discountValue: number;
+  orderSubtotal: number;
+  discountAmount: number;
+  finalAmount: number;
+  message: string;
 }
 
 export const formatVnd = (amount: number): string =>
@@ -103,6 +122,24 @@ export const voucherApi = {
     const res = await axiosClient.get<VoucherItem[]>('/vouchers/available', {
       params: orderAmount !== undefined ? { orderAmount } : undefined,
     });
+    return res.data;
+  },
+
+  // UC-16: Save Vouchers
+  saveVoucher: async (voucherId: number): Promise<VoucherItem> => {
+    const res = await axiosClient.post<VoucherItem>(`/vouchers/${voucherId}/save`);
+    return res.data;
+  },
+
+  // UC-17: View Saved Vouchers
+  getSavedVouchers: async (): Promise<VoucherItem[]> => {
+    const res = await axiosClient.get<VoucherItem[]>('/vouchers/saved');
+    return res.data;
+  },
+
+  // UC-18: Apply Vouchers
+  applyVoucher: async (payload: ApplyVoucherPayload): Promise<ApplyVoucherResult> => {
+    const res = await axiosClient.post<ApplyVoucherResult>('/vouchers/apply', payload);
     return res.data;
   },
 
