@@ -1,0 +1,106 @@
+import axiosClient from './axiosClient';
+
+export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT';
+export type VoucherStatus = 'ACTIVE' | 'INACTIVE';
+
+export interface VoucherItem {
+  voucherId: number;
+  code: string;
+  name: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderValue: number;
+  maxDiscount: number | null;
+  usageLimit: number;
+  startsAt: string;
+  endsAt: string;
+  status: VoucherStatus;
+  createdByAdminId: number | null;
+  createdByEmail: string | null;
+  usable: boolean;
+}
+
+export interface CreateVoucherPayload {
+  code: string;
+  name: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderValue: number;
+  maxDiscount: number | null;
+  usageLimit: number;
+  startsAt: string;
+  endsAt: string;
+  status?: VoucherStatus;
+}
+
+export const formatVnd = (amount: number): string =>
+  `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))} ₫`;
+
+export const formatDiscountLabel = (
+  voucher: Pick<VoucherItem, 'discountType' | 'discountValue' | 'maxDiscount'>
+): string => {
+  if (voucher.discountType === 'PERCENTAGE') {
+    return voucher.maxDiscount
+      ? `Giảm ${voucher.discountValue}% (tối đa ${formatVnd(voucher.maxDiscount)})`
+      : `Giảm ${voucher.discountValue}%`;
+  }
+  return `Giảm ${formatVnd(voucher.discountValue)}`;
+};
+
+export const formatShortDiscount = (
+  voucher: Pick<VoucherItem, 'discountType' | 'discountValue'>
+): string => {
+  if (voucher.discountType === 'PERCENTAGE') {
+    return `Giảm ${voucher.discountValue}%`;
+  }
+  if (voucher.discountValue >= 1000 && voucher.discountValue % 1000 === 0) {
+    return `Giảm ${voucher.discountValue / 1000}K`;
+  }
+  return `Giảm ${formatVnd(voucher.discountValue)}`;
+};
+
+export const formatDateTimeVi = (iso: string | null | undefined): string => {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+};
+
+export const voucherApi = {
+  // UC-15: View Available Vouchers (optional filter by orderAmount)
+  getAvailableVouchers: async (orderAmount?: number): Promise<VoucherItem[]> => {
+    const res = await axiosClient.get<VoucherItem[]>('/vouchers/available', {
+      params: orderAmount !== undefined ? { orderAmount } : undefined,
+    });
+    return res.data;
+  },
+
+  // UC-29.1
+  getAdminVouchers: async (params?: { status?: string; keyword?: string }): Promise<VoucherItem[]> => {
+    const res = await axiosClient.get<VoucherItem[]>('/admin/vouchers', { params });
+    return res.data;
+  },
+
+  // UC-29.2
+  getAdminVoucherDetail: async (voucherId: number): Promise<VoucherItem> => {
+    const res = await axiosClient.get<VoucherItem>(`/admin/vouchers/${voucherId}`);
+    return res.data;
+  },
+
+  // UC-29.3
+  createVoucher: async (payload: CreateVoucherPayload): Promise<VoucherItem> => {
+    const res = await axiosClient.post<VoucherItem>('/admin/vouchers', payload);
+    return res.data;
+  },
+
+  // UC-29.4
+  deleteVoucher: async (voucherId: number): Promise<void> => {
+    await axiosClient.delete(`/admin/vouchers/${voucherId}`);
+  },
+};

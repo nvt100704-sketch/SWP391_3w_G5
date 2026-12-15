@@ -16,6 +16,8 @@ import com.bookstore.staff.Admin;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
 import com.bookstore.staff.StaffRepository;
+import com.bookstore.voucher.Voucher;
+import com.bookstore.voucher.VoucherRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -43,6 +45,7 @@ public class DataSeeder implements CommandLineRunner {
     private final InventoryRepository inventoryRepository;
     private final BookRepository bookRepository;
     private final StationeryRepository stationeryRepository;
+    private final VoucherRepository voucherRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
@@ -54,8 +57,8 @@ public class DataSeeder implements CommandLineRunner {
             InventoryRepository inventoryRepository,
             BookRepository bookRepository,
             StationeryRepository stationeryRepository,
-            PasswordEncoder passwordEncoder
-    ) {
+            VoucherRepository voucherRepository,
+            PasswordEncoder passwordEncoder) {
         this.adminRepository = adminRepository;
         this.staffRepository = staffRepository;
         this.customerRepository = customerRepository;
@@ -64,6 +67,7 @@ public class DataSeeder implements CommandLineRunner {
         this.inventoryRepository = inventoryRepository;
         this.bookRepository = bookRepository;
         this.stationeryRepository = stationeryRepository;
+        this.voucherRepository = voucherRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -80,6 +84,7 @@ public class DataSeeder implements CommandLineRunner {
             seedCatalog(admin);
             log.info("[DEV-SEEDER] Empty catalog initialized with samples.");
         }
+        seedVouchers(admin, now);
 
         log.info("[DEV-SEEDER] Dev sample accounts verified/seeded.");
     }
@@ -128,8 +133,7 @@ public class DataSeeder implements CommandLineRunner {
             String fullName,
             String phone,
             String status,
-            LocalDateTime verifiedAt
-    ) {
+            LocalDateTime verifiedAt) {
         customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
                 .ifPresentOrElse(existing -> {
                     if (!passwordEncoder.matches(DEV_PASSWORD, existing.getPasswordHash())) {
@@ -192,19 +196,21 @@ public class DataSeeder implements CommandLineRunner {
                 new SeedProduct("Số Đỏ — Vũ Trọng Phụng", "BOOK", vanHoc, 68000, 22, "ACTIVE", "#BE123C",
                         "Vũ Trọng Phụng", "NXB Văn Học", null,
                         "Tác phẩm trào phúng xuất sắc của văn học hiện thực phê phán Việt Nam với nhân vật Xuân Tóc Đỏ."),
-                new SeedProduct("Bút Bi Thiên Long TL-027 (Hộp 10 Cây)", "STATIONERY", vanPhongPham, 45000, 80, "ACTIVE", "#0F766E",
+                new SeedProduct("Bút Bi Thiên Long TL-027 (Hộp 10 Cây)", "STATIONERY", vanPhongPham, 45000, 80,
+                        "ACTIVE", "#0F766E",
                         null, null, "Thiên Long",
                         "Bút bi mực xanh nét 0.5mm viết êm, mực ra đều, phù hợp cho học sinh, sinh viên và văn phòng."),
-                new SeedProduct("Sổ Tay Bìa Da A5 Kẻ Ngang 200 Trang", "STATIONERY", vanPhongPham, 65000, 40, "ACTIVE", "#374151",
+                new SeedProduct("Sổ Tay Bìa Da A5 Kẻ Ngang 200 Trang", "STATIONERY", vanPhongPham, 65000, 40, "ACTIVE",
+                        "#374151",
                         null, null, "Hồng Hà",
                         "Sổ tay bìa da PU chống thấm nhẹ, giấy kem chống lóa 100gsm dày dặn không lem mực."),
-                new SeedProduct("Bộ Bút Đánh Dấu Pastel 6 Màu", "STATIONERY", vanPhongPham, 38000, 55, "ACTIVE", "#D97706",
+                new SeedProduct("Bộ Bút Đánh Dấu Pastel 6 Màu", "STATIONERY", vanPhongPham, 38000, 55, "ACTIVE",
+                        "#D97706",
                         null, null, "Deli",
                         "Bộ 6 bút dạ quang màu pastel dịu mắt, đầu vát tiện lợi cho ghi chú và học tập."),
                 new SeedProduct("Doraemon — Truyện Ngắn Tập 1", "BOOK", thieuNhi, 25000, 64, "ACTIVE", "#0284C7",
                         "Fujiko F. Fujio", "NXB Kim Đồng", null,
-                        "Bộ truyện tranh gắn liền với tuổi thơ của nhiều thế hệ bạn đọc Việt Nam.")
-        );
+                        "Bộ truyện tranh gắn liền với tuổi thơ của nhiều thế hệ bạn đọc Việt Nam."));
 
         for (SeedProduct item : items) {
             seedProduct(admin, item);
@@ -272,9 +278,79 @@ public class DataSeeder implements CommandLineRunner {
                 + "<rect width='300' height='400' rx='8' fill='" + bgHex + "'/>"
                 + "<rect x='18' y='18' width='264' height='364' rx='4' fill='none' stroke='#FFFFFF' stroke-opacity='0.35' stroke-width='2'/>"
                 + "<text x='150' y='175' text-anchor='middle' fill='#E0F354' font-family='sans-serif' font-size='14' font-weight='bold'>BOOKSTORE</text>"
-                + "<text x='150' y='215' text-anchor='middle' fill='#FFFFFF' font-family='sans-serif' font-size='15' font-weight='bold'>" + safeTitle + "</text>"
+                + "<text x='150' y='215' text-anchor='middle' fill='#FFFFFF' font-family='sans-serif' font-size='15' font-weight='bold'>"
+                + safeTitle + "</text>"
                 + "</svg>";
         return "data:image/svg+xml;utf8," + svg.replace("#", "%23").replace(" ", "%20");
+    }
+
+    private void seedVouchers(Admin admin, LocalDateTime now) {
+        seedVoucher(
+                admin,
+                "GIAM10K",
+                "Giảm 10.000₫ cho đơn từ 50.000₫",
+                "FIXED_AMOUNT",
+                BigDecimal.valueOf(10000),
+                BigDecimal.valueOf(50000),
+                null,
+                200,
+                now.minusDays(1),
+                now.plusDays(60)
+        );
+        seedVoucher(
+                admin,
+                "BOOK15",
+                "Giảm 15% tối đa 30.000₫ cho đơn từ 100.000₫",
+                "PERCENTAGE",
+                BigDecimal.valueOf(15),
+                BigDecimal.valueOf(100000),
+                BigDecimal.valueOf(30000),
+                100,
+                now.minusDays(1),
+                now.plusDays(45)
+        );
+        seedVoucher(
+                admin,
+                "WELCOME20K",
+                "Ưu đãi thành viên giảm 20.000₫ đơn từ 150.000₫",
+                "FIXED_AMOUNT",
+                BigDecimal.valueOf(20000),
+                BigDecimal.valueOf(150000),
+                null,
+                150,
+                now.minusDays(1),
+                now.plusDays(90)
+        );
+    }
+
+    private void seedVoucher(
+            Admin admin,
+            String code,
+            String name,
+            String discountType,
+            BigDecimal discountValue,
+            BigDecimal minOrderValue,
+            BigDecimal maxDiscount,
+            int usageLimit,
+            LocalDateTime startsAt,
+            LocalDateTime endsAt
+    ) {
+        if (voucherRepository.existsByCodeIgnoreCase(code)) {
+            return;
+        }
+        Voucher voucher = new Voucher();
+        voucher.setCode(code);
+        voucher.setName(name);
+        voucher.setDiscountType(discountType);
+        voucher.setDiscountValue(discountValue);
+        voucher.setMinOrderValue(minOrderValue);
+        voucher.setMaxDiscount(maxDiscount);
+        voucher.setUsageLimit(usageLimit);
+        voucher.setStartsAt(startsAt);
+        voucher.setEndsAt(endsAt);
+        voucher.setStatus("ACTIVE");
+        voucher.setCreatedBy(admin);
+        voucherRepository.save(voucher);
     }
 
     private record SeedProduct(
@@ -288,7 +364,6 @@ public class DataSeeder implements CommandLineRunner {
             String authorName,
             String publisherName,
             String brandName,
-            String description
-    ) {
+            String description) {
     }
 }

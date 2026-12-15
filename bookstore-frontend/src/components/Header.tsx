@@ -370,18 +370,7 @@ export const Header: React.FC = () => {
               <span>Thông báo</span>
             </button>
 
-            <button
-              type="button"
-              className="bs-header-action"
-              onClick={() => setInfoPopover((prev) => (prev === 'vouchers' ? null : 'vouchers'))}
-              style={{
-                ...actionItemStyle,
-                color:
-                  infoPopover === 'vouchers'
-                    ? 'var(--color-action-orange)'
-                    : 'var(--color-text-secondary)',
-              }}
-            >
+            <Link to="/vouchers" className="bs-header-action" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
                 <path d="M13 5v2" />
@@ -389,7 +378,7 @@ export const Header: React.FC = () => {
                 <path d="M13 11v2" />
               </svg>
               <span>Mã giảm giá</span>
-            </button>
+            </Link>
 
             <Link to="/cart" className="bs-header-action" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
