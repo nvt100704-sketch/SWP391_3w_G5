@@ -343,6 +343,35 @@ public class OrderService {
                 canRetryPayment(order), cancellationPending(order), cancelDisabledReason == null, cancelDisabledReason);
     }
 
+    @Transactional
+    public OrderResponse.Detail updateManagedStatus(Long id, Status target, String reason) {
+        ShopOrder order = orders.findForUpdate(id).orElseThrow(this::notFound);
+        if (target == null) throw conflict("Thiếu trạng thái.");
+        if (order.status == Status.PENDING_CONFIRMATION && target == Status.CONFIRMED && order.paymentMethod == ShopOrder.Method.COD) {
+            order.status = target; order.confirmedAt = Instant.now();
+        } else if (order.status == Status.CONFIRMED && target == Status.SHIPPING) {
+            markShipped(id);
+        } else if (order.status == Status.SHIPPING && target == Status.DELIVERED) {
+            if (order.paymentMethod == ShopOrder.Method.COD) {
+                var payment = payments.findFirstByOrderIdOrderByIdDesc(id).orElseThrow(() -> conflict("Thiếu thanh toán COD."));
+                if (payment.status != OrderPayment.Status.PENDING) throw conflict("Thanh toán COD không hợp lệ.");
+                payment.status = OrderPayment.Status.PAID; payment.paidAt = Instant.now();
+            }
+            order.status = target; order.deliveredAt = Instant.now();
+        } else if ((order.status == Status.PENDING_CONFIRMATION || order.status == Status.CONFIRMED) && target == Status.CANCELED && order.paymentMethod == ShopOrder.Method.COD) {
+            if (reason == null || reason.isBlank() || reason.length() > 500) throw conflict("Nhập lý do hủy (tối đa 500 ký tự).");
+            if (payments.existsByOrderIdAndStatus(id, OrderPayment.Status.PAID)) throw conflict("Đơn đã thanh toán.");
+            order.cancelReason = reason.strip(); completeCancellation(order);
+            payments.findFirstByOrderIdOrderByIdDesc(id).ifPresent(p -> { if (p.status == OrderPayment.Status.PENDING) p.status = OrderPayment.Status.FAILED; });
+        } else throw conflict("Không thể chuyển trạng thái đơn hàng.");
+        return toDetail(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse.Detail managedDetail(Long id) {
+        return toDetail(orders.findById(id).orElseThrow(this::notFound));
+    }
+
     private OrderResponse.Detail toDetail(ShopOrder order) {
         return new OrderResponse.Detail(summary(order), order.recipientName, order.recipientPhone, order.shippingAddress,
                 order.subtotal, order.shippingFee, order.confirmedAt, order.deliveredAt, order.canceledAt, order.cancelReason,

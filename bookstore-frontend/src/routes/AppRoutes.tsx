@@ -12,6 +12,8 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
+import { AdminOrderDetailPage } from '../pages/admin/AdminOrderDetailPage';
+import { AdminOrdersPage } from '../pages/admin/AdminOrdersPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
 import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
@@ -67,7 +69,8 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-          <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/admin/orders" element={<AdminOrdersPage />} />
+          <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />

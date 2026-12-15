@@ -15,6 +15,9 @@ public interface OrderRepository extends JpaRepository<ShopOrder, Long> {
     Optional<ShopOrder> findByIdAndCustomerCustomerId(Long id, Long customerId);
     boolean existsByCustomerCustomerIdAndStatusIn(Long customerId, Collection<ShopOrder.Status> statuses);
 
+    @Query("select o from ShopOrder o where (:status is null or o.status = :status) and (lower(o.recipientName) like lower(:pattern) escape '!' or o.recipientPhone like :pattern escape '!' or o.id = :id)")
+    Page<ShopOrder> searchManaged(@Param("status") ShopOrder.Status status, @Param("pattern") String pattern, @Param("id") Long id, Pageable page);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from ShopOrder o where o.id = :id")
     Optional<ShopOrder> findForUpdate(@Param("id") Long id);

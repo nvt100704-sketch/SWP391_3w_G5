@@ -1,0 +1,15 @@
+import React,{useEffect,useState} from 'react';
+import {Link,useParams} from 'react-router-dom';
+import {AdminLayout} from '../../components/AdminLayout';
+import {getManagedOrder,updateManagedOrder} from '../../api/managedOrderApi';
+import {OrderDetail,OrderStatus} from '../../api/orderApi';
+import {orderMoney,orderStatusLabel,paymentName} from '../orderFormatting';
+import './managedOrders.css';
+export function AdminOrderDetailPage(){
+ const {id=''}=useParams();const [data,setData]=useState<OrderDetail>(),[error,setError]=useState('');
+ useEffect(()=>{const c=new AbortController();setData(undefined);setError('');getManagedOrder(id,c.signal).then(setData).catch(()=>{if(!c.signal.aborted)setError('Không thể tải chi tiết đơn hàng.');});return()=>c.abort();},[id]);
+ const [target,setTarget]=useState<OrderStatus|''>(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[updateError,setUpdateError]=useState('');
+ const options:OrderStatus[]=data?.order.status==='PENDING_CONFIRMATION'&&data.order.paymentMethod==='COD'?['CONFIRMED','CANCELED']:data?.order.status==='CONFIRMED'?(data.order.paymentMethod==='COD'?['SHIPPING','CANCELED']:['SHIPPING']):data?.order.status==='SHIPPING'?['DELIVERED']:[];
+ async function update(){if(!target||!options.includes(target))return;setBusy(true);setUpdateError('');try{setData(await updateManagedOrder(id,target,reason));setTarget('');setReason('');}catch{setUpdateError('Không thể cập nhật. Hãy tải lại và kiểm tra trạng thái đơn hàng.');}finally{setBusy(false);}}
+ return <AdminLayout title="Chi tiết đơn hàng"><section className="managed-orders"><Link to="/admin/orders">← Danh sách đơn hàng</Link>{error?<p role="alert">{error}</p>:!data?<p>Đang tải...</p>:<><h2>Đơn hàng #{data.order.orderId}</h2><p>{orderStatusLabel(data.order)}</p><p>Người nhận: {data.recipientName} — {data.recipientPhone}</p><p>Địa chỉ: {data.shippingAddress}</p><p>Thanh toán: {paymentName(data.order.paymentMethod)} — {data.order.paymentStatus}</p><div className="managed-table"><table><thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>{data.items.map(i=><tr key={i.productId}><td>{i.name}</td><td>{i.quantity}</td><td>{orderMoney(i.unitPrice)}</td><td>{orderMoney(i.quantity*i.unitPrice)}</td></tr>)}</tbody></table></div><p>Tạm tính: {orderMoney(data.subtotal)}</p><p>Phí giao hàng: {orderMoney(data.shippingFee)}</p><strong>Tổng tiền: {orderMoney(data.order.totalAmount)}</strong>{options.length>0&&<form onSubmit={e=>{e.preventDefault();void update();}}><h3>Cập nhật trạng thái</h3><select aria-label="Trạng thái mới" value={target} onChange={e=>setTarget(e.target.value as OrderStatus)}><option value="">Chọn trạng thái</option>{options.map(s=><option key={s}>{s}</option>)}</select>{target==='CANCELED'&&<input aria-label="Lý do hủy" required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/>}<button disabled={busy||!target}>Lưu</button>{updateError&&<p role="alert">{updateError}</p>}</form>}{data.cancelReason&&<p>Lý do hủy: {data.cancelReason}</p>}</>}</section></AdminLayout>;
+}
