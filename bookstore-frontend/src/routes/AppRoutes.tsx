@@ -17,6 +17,7 @@ import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
+import { VoucherPage } from '../pages/VoucherPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
 
 const getSessionRole = () => authStorage.getToken() ? authStorage.getUser()?.role : undefined;
@@ -48,6 +49,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/" element={<ProductPage />} />
         <Route path="/products" element={<ProductPage />} />
         <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="/vouchers" element={<VoucherPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/profile" element={<ProfilePage />} />

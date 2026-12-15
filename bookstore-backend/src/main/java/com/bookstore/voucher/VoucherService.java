@@ -29,12 +29,30 @@ public class VoucherService {
     public VoucherService(
             VoucherRepository voucherRepository,
             AdminRepository adminRepository,
-            StaffRepository staffRepository
-    ) {
+            StaffRepository staffRepository) {
         this.voucherRepository = voucherRepository;
         this.adminRepository = adminRepository;
         this.staffRepository = staffRepository;
     }
+
+    // ==================== CUSTOMER (UC-15) ====================
+
+    // UC-15: View Available Vouchers (optional filter by orderAmount)
+    @Transactional(readOnly = true)
+    public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount) {
+        if (orderAmount != null && orderAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("Giá trị đơn hàng không hợp lệ", HttpStatus.BAD_REQUEST);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        return voucherRepository.findAvailableVouchers(now)
+                .stream()
+                .filter(voucher -> orderAmount == null
+                        || voucher.getMinOrderValue().compareTo(orderAmount) <= 0)
+                .map(voucher -> toResponse(voucher, now, false))
+                .toList();
+    }
+
+    // ==================== ADMIN / STAFF (UC-29) ====================
 
     // UC-29.1: View Vouchers
     @Transactional(readOnly = true)
@@ -45,8 +63,7 @@ public class VoucherService {
             if (!STATUS_ACTIVE.equals(normalizedStatus) && !STATUS_INACTIVE.equals(normalizedStatus)) {
                 throw new BusinessException(
                         "Trạng thái lọc không hợp lệ (chỉ nhận ACTIVE hoặc INACTIVE)",
-                        HttpStatus.BAD_REQUEST
-                );
+                        HttpStatus.BAD_REQUEST);
             }
         }
 
@@ -61,7 +78,7 @@ public class VoucherService {
                 .filter(v -> lowerKeyword == null
                         || (v.getCode() != null && v.getCode().toLowerCase(Locale.ROOT).contains(lowerKeyword))
                         || (v.getName() != null && v.getName().toLowerCase(Locale.ROOT).contains(lowerKeyword)))
-                .map(voucher -> toResponse(voucher, now))
+                .map(voucher -> toResponse(voucher, now, true))
                 .toList();
     }
 
@@ -70,7 +87,7 @@ public class VoucherService {
     public VoucherResponse getAdminVoucherDetail(Long voucherId) {
         Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá", HttpStatus.NOT_FOUND));
-        return toResponse(voucher, LocalDateTime.now());
+        return toResponse(voucher, LocalDateTime.now(), true);
     }
 
     // UC-29.3: Create Voucher
@@ -119,7 +136,7 @@ public class VoucherService {
         voucher.setCreatedBy(creatorAdmin);
 
         Voucher saved = voucherRepository.save(voucher);
-        return toResponse(saved, LocalDateTime.now());
+        return toResponse(saved, LocalDateTime.now(), true);
     }
 
     // UC-29.4: Delete Voucher (Soft Delete)
@@ -138,8 +155,7 @@ public class VoucherService {
                     Staff staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
                             .orElseThrow(() -> new BusinessException(
                                     "Không tìm thấy tài khoản quản trị hoặc nhân viên",
-                                    HttpStatus.FORBIDDEN
-                            ));
+                                    HttpStatus.FORBIDDEN));
                     return staff.getManagedByAdmin();
                 });
     }
@@ -158,7 +174,7 @@ public class VoucherService {
         return value.trim();
     }
 
-    private VoucherResponse toResponse(Voucher voucher, LocalDateTime now) {
+    private VoucherResponse toResponse(Voucher voucher, LocalDateTime now, boolean includeAdminMeta) {
         return new VoucherResponse(
                 voucher.getVoucherId(),
                 voucher.getCode(),
@@ -171,9 +187,8 @@ public class VoucherService {
                 voucher.getStartsAt(),
                 voucher.getEndsAt(),
                 voucher.getStatus(),
-                voucher.getCreatedBy() != null ? voucher.getCreatedBy().getAdminId() : null,
-                voucher.getCreatedBy() != null ? voucher.getCreatedBy().getEmail() : null,
-                isVoucherCurrentlyUsable(voucher, now)
-        );
+                includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getAdminId() : null,
+                includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getEmail() : null,
+                isVoucherCurrentlyUsable(voucher, now));
     }
 }

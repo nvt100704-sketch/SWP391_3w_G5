@@ -47,6 +47,18 @@ export const formatDiscountLabel = (
   return `Giảm ${formatVnd(voucher.discountValue)}`;
 };
 
+export const formatShortDiscount = (
+  voucher: Pick<VoucherItem, 'discountType' | 'discountValue'>
+): string => {
+  if (voucher.discountType === 'PERCENTAGE') {
+    return `Giảm ${voucher.discountValue}%`;
+  }
+  if (voucher.discountValue >= 1000 && voucher.discountValue % 1000 === 0) {
+    return `Giảm ${voucher.discountValue / 1000}K`;
+  }
+  return `Giảm ${formatVnd(voucher.discountValue)}`;
+};
+
 export const formatDateTimeVi = (iso: string | null | undefined): string => {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -61,6 +73,14 @@ export const formatDateTimeVi = (iso: string | null | undefined): string => {
 };
 
 export const voucherApi = {
+  // UC-15: View Available Vouchers (optional filter by orderAmount)
+  getAvailableVouchers: async (orderAmount?: number): Promise<VoucherItem[]> => {
+    const res = await axiosClient.get<VoucherItem[]>('/vouchers/available', {
+      params: orderAmount !== undefined ? { orderAmount } : undefined,
+    });
+    return res.data;
+  },
+
   // UC-29.1
   getAdminVouchers: async (params?: { status?: string; keyword?: string }): Promise<VoucherItem[]> => {
     const res = await axiosClient.get<VoucherItem[]>('/admin/vouchers', { params });

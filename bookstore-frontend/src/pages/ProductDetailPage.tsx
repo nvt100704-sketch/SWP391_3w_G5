@@ -8,6 +8,7 @@ import { authStorage } from '../utils/authStorage';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
+import { ProductVoucherSection } from '../components/ProductVoucherSection';
 import { Alert } from '../components/Alert';
 
 const formatVnd = (price: number): string =>
@@ -91,15 +92,15 @@ export const ProductDetailPage: React.FC = () => {
 
   const specs: Array<{ label: string; value: string }> = product
     ? [
-        { label: 'Danh mục', value: product.categoryName },
-        {
-          label: 'Loại sản phẩm',
-          value: product.productType === 'BOOK' ? 'Sách' : 'Văn phòng phẩm',
-        },
-        ...(product.authorName ? [{ label: 'Tác giả', value: product.authorName }] : []),
-        ...(product.publisherName ? [{ label: 'Nhà xuất bản', value: product.publisherName }] : []),
-        ...(product.brandName ? [{ label: 'Thương hiệu', value: product.brandName }] : []),
-      ]
+      { label: 'Danh mục', value: product.categoryName },
+      {
+        label: 'Loại sản phẩm',
+        value: product.productType === 'BOOK' ? 'Sách' : 'Văn phòng phẩm',
+      },
+      ...(product.authorName ? [{ label: 'Tác giả', value: product.authorName }] : []),
+      ...(product.publisherName ? [{ label: 'Nhà xuất bản', value: product.publisherName }] : []),
+      ...(product.brandName ? [{ label: 'Thương hiệu', value: product.brandName }] : []),
+    ]
     : [];
 
   const descriptionText = product?.description?.trim() || '';
@@ -512,6 +513,11 @@ export const ProductDetailPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
+
+                  {/* UC-15: Available Vouchers matching product price below Quantity */}
+                  <ProductVoucherSection
+                    orderAmount={product.sellingPrice * Math.max(1, quantity)}
+                  />
                 </div>
               </section>
 

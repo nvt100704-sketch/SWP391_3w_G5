@@ -20,4 +20,3 @@ public record VoucherResponse(
         boolean usable
 ) {
 }
-
