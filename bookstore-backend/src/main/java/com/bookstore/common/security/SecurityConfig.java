@@ -58,14 +58,16 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
+                        .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
                                 "/api/categories",
                                 "/api/categories/**"
                         ).permitAll()
-                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasRole("STAFF")
+                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .anyRequest().authenticated()
                 )

@@ -1,6 +1,5 @@
 package com.bookstore.auth;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -11,8 +10,11 @@ public class RegisterRequest {
     @Size(max = 150, message = "Họ và tên tối đa 150 ký tự")
     private String fullName;
 
-    @NotBlank(message = "Email không được để trống")
-    @Email(message = "Email không đúng định dạng")
+    @NotBlank(message = "Vui lòng nhập email")
+    @Pattern(
+            regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+            message = "Email không đúng định dạng"
+    )
     @Size(max = 254, message = "Email tối đa 254 ký tự")
     private String email;
 
@@ -23,8 +25,11 @@ public class RegisterRequest {
     @NotBlank(message = "Xác nhận mật khẩu không được để trống")
     private String confirmPassword;
 
-    @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
-    @Pattern(regexp = "^$|^[0-9+\\-\\s]{9,20}$", message = "Số điện thoại không hợp lệ")
+    @NotBlank(message = "Vui lòng nhập số điện thoại")
+    @Pattern(
+            regexp = "^(03|05|07|08|09)[0-9]{8}$",
+            message = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng đầu số 03, 05, 07, 08 hoặc 09"
+    )
     private String phone;
 
     public String getFullName() {
@@ -40,7 +45,7 @@ public class RegisterRequest {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email != null ? email.trim() : null;
     }
 
     public String getPassword() {
@@ -64,6 +69,6 @@ public class RegisterRequest {
     }
 
     public void setPhone(String phone) {
-        this.phone = phone;
+        this.phone = phone != null ? phone.trim() : null;
     }
 }

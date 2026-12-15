@@ -110,12 +110,12 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
                     <tr key={product.productId}>
                       <td>#{product.productId}</td>
                       <td>
-                        {role === 'staff' ? (
+                        {(
                           <Link className="bs-management-link"
                             to={{ pathname: `/staff/products/${product.productId}`, search: params.toString() }}>
                             {product.name}
                           </Link>
-                        ) : product.name}
+                        )}
                         <small>{productTypeLabel(product.productType)}</small>
                       </td>
                       <td>{product.categoryName}</td>

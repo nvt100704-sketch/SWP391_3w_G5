@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { ProductPage } from '../pages/ProductPage';
 import { ProductDetailPage } from '../pages/ProductDetailPage';
 import { LoginPage } from '../pages/LoginPage';
+import { CartPage } from '../pages/CartPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { VerifyEmailPage } from '../pages/VerifyEmailPage';
@@ -10,7 +11,9 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
+import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
+import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
@@ -20,7 +23,7 @@ const getSessionRole = () => authStorage.getToken() ? authStorage.getUser()?.rol
 const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.ReactNode }> = ({ role, children }) => {
   const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
   if (!currentRole) return <Navigate to="/login" replace />;
-  if (currentRole !== role) return <Navigate to="/" replace />;
+  if (currentRole !== role && !(role === 'STAFF' && currentRole === 'ADMIN')) return <Navigate to="/" replace />;
   return <>{children}</>;
 };
 
@@ -45,6 +48,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/products" element={<ProductPage />} />
         <Route path="/products/:id" element={<ProductDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/cart" element={<CartPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -55,14 +59,15 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products/:id" element={<ProductRoleRoute role="STAFF"><StaffProductDetailPage /></ProductRoleRoute>} />
           <Route path="/admin/categories" element={<AdminPlaceholderPage title="Quản lý danh mục" />} />
-          <Route path="/admin/inventory" element={<AdminPlaceholderPage title="Quản lý tồn kho" />} />
+          <Route path="/admin/inventory" element={<InventoryPage />} />
           <Route path="/admin/vouchers" element={<AdminPlaceholderPage title="Mã giảm giá" />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
-          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />  
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

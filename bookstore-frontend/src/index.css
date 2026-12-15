@@ -337,3 +337,15 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.bs-header-action {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.bs-header-action:hover,
+.bs-header-action:focus-visible {
+  color: var(--color-action-orange) !important;
+  text-decoration: none;
+}

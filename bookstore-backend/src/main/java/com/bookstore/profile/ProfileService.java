@@ -37,6 +37,7 @@ public class ProfileService {
         Customer customer = requireActive(customerRepository.findForProfileUpdate(email));
         customer.setFullName(request.fullName().trim());
         customer.setPhone(StringUtils.hasText(request.phone()) ? request.phone().trim() : null);
+        customer.setAddress(StringUtils.hasText(request.address()) ? request.address().trim() : null);
         customer.setDateOfBirth(dateOfBirth);
         customer.setGender(StringUtils.hasText(request.gender()) ? request.gender().trim() : null);
         return toResponse(customer);
@@ -99,6 +100,7 @@ public class ProfileService {
                 customer.getEmail(),
                 customer.getFullName(),
                 customer.getPhone(),
+                customer.getAddress(),
                 customer.getDateOfBirth(),
                 customer.getGender()
         );

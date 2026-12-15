@@ -34,7 +34,7 @@ export interface PagedProductResponse {
   totalPages: number;
 }
 
-export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc';
+export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
 
 export const productApi = {
   getCategories: async (): Promise<CategoryItem[]> => {
@@ -47,13 +47,22 @@ export const productApi = {
     size?: number;
     sort?: ProductSortOption;
     categoryId?: number;
+    keyword?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    inStock?: boolean;
   }): Promise<PagedProductResponse> => {
+    const trimmedKeyword = params?.keyword?.trim();
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
         size: params?.size ?? 12,
         sort: params?.sort ?? 'newest',
         ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
+        ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
+        ...(params?.minPrice !== undefined ? { minPrice: params.minPrice } : {}),
+        ...(params?.maxPrice !== undefined ? { maxPrice: params.maxPrice } : {}),
+        ...(params?.inStock ? { inStock: true } : {}),
       },
     });
     return response.data;
