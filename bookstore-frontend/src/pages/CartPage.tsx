@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { cartApi, CartItem } from '../api/cartApi';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Header } from '../components/Header';
 import './CartPage.css';
 import { authStorage } from '../utils/authStorage';
@@ -17,6 +18,7 @@ export const CartPage: React.FC = () => {
 };
 
 function CartContent({ customerId }: { customerId: number }) {
+  const navigate = useNavigate();
   const [items, setItems] = useState<CartItem[]>();
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<number>();
@@ -118,6 +120,12 @@ function CartContent({ customerId }: { customerId: number }) {
             </button>
           </article>;
         })}
-      </section><aside className="cart-summary"><h2>Tạm tính</h2><p><span>{selectedItems.length} sản phẩm đã chọn</span><strong>{money(selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0))}</strong></p><Link to="/products">Tiếp tục mua sắm</Link></aside></div>)}
+      </section><aside className="cart-summary">
+        <h2>Tạm tính</h2>
+        <p><span>{selectedItems.length} sản phẩm đã chọn</span><strong>{money(selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0))}</strong></p>
+        <Button type="button" disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
+          onClick={() => navigate('/checkout')}>Thanh toán</Button>
+        <Link to="/products">Tiếp tục mua sắm</Link>
+      </aside></div>)}
   </main></>;
 }

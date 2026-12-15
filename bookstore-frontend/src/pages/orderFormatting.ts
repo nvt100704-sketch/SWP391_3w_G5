@@ -1,0 +1,21 @@
+import { OrderStatus, OrderSummary, PaymentMethod } from '../api/orderApi';
+
+const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+
+export const orderMoney = (amount: number) => vnd.format(amount);
+export const orderDate = (value: string) => date.format(new Date(value));
+export const paymentName = (method: PaymentMethod) => method === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'VNPay';
+
+const statusLabels: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PENDING_CONFIRMATION: 'Đang chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận',
+  SHIPPING: 'Đang vận chuyển',
+  DELIVERED: 'Đã giao thành công',
+  CANCELED: 'Đã hủy',
+  PAYMENT_EXPIRED: 'Hết hạn thanh toán',
+};
+
+export const orderStatusLabel = (order: OrderSummary) =>
+  order.cancelPending ? 'Đang xử lý hủy' : statusLabels[order.status];

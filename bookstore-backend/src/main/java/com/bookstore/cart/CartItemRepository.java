@@ -12,4 +12,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
     @EntityGraph(attributePaths = "product")
     List<CartItem> findByCartCartIdOrderByCartItemIdAsc(Long cartId);
+
+    List<CartItem> findByCartCustomerCustomerIdAndSelectedTrueOrderByProductProductIdAsc(Long customerId);
 }
