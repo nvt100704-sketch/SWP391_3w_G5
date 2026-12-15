@@ -59,4 +59,12 @@ public class VoucherController {
         voucherService.deleteVoucher(voucherId);
         return ResponseEntity.noContent().build();
     }
+
+    // Toggle Voucher Status (ACTIVE <-> INACTIVE)
+    @PatchMapping("/api/admin/vouchers/{voucherId}/status")
+    public ResponseEntity<VoucherResponse> updateVoucherStatus(
+            @PathVariable Long voucherId,
+            @Valid @RequestBody UpdateVoucherStatusRequest request) {
+        return ResponseEntity.ok(voucherService.updateVoucherStatus(voucherId, request));
+    }
 }
