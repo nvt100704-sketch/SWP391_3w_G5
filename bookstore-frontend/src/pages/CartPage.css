@@ -27,6 +27,8 @@
 .cart-summary h2 { font-size: 17px; margin: 0 0 20px; }
 .cart-summary > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; }
 .cart-summary > p strong { color: var(--color-action-orange); font-size: 16px; }
+.cart-checkout-button { margin-bottom: 12px; }
+.cart-voucher-note { color: var(--color-text-secondary); }
 .cart-summary a, .cart-empty a { color: var(--color-brand-teal); font-size: 13px; font-weight: 600; }
 .cart-empty { padding: 24px; }
 @media (max-width: 760px) { .cart-layout { grid-template-columns: 1fr; } .cart-columns { display: none; } .cart-item { grid-template-columns: 20px minmax(0,1fr) 36px; gap: 10px; padding: 16px; } .cart-product { grid-column: 2; } .cart-remove { grid-column: 3; grid-row: 1; } .cart-quantity { grid-column: 2; margin-left: 82px; } .cart-line-total { grid-column: 2; margin-left: 82px; } }

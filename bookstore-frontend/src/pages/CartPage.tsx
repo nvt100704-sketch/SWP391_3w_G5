@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { cartApi, CartItem } from '../api/cartApi';
 import { productManagementError } from '../api/productManagementApi';
 import { ApplyVoucherResult } from '../api/voucherApi';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Header } from '../components/Header';
 import { VoucherApplyBox } from '../components/VoucherApplyBox';
 import './CartPage.css';
@@ -19,6 +20,7 @@ export const CartPage: React.FC = () => {
 };
 
 function CartContent({ customerId }: { customerId: number }) {
+  const navigate = useNavigate();
   const [items, setItems] = useState<CartItem[]>();
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<number>();
@@ -139,9 +141,13 @@ function CartContent({ customerId }: { customerId: number }) {
           </p>
         )}
         <p style={{ fontSize: '16px', paddingTop: '4px' }}>
-          <span><strong>Tổng cộng</strong></span>
+          <span><strong>Tổng tạm tính</strong></span>
           <strong style={{ color: 'var(--color-action-orange)', fontSize: '18px' }}>{money(finalTotal)}</strong>
         </p>
+        {appliedVoucher && <p className="cart-voucher-note">Voucher đang được xem trước trong giỏ hàng. Trang thanh toán chưa áp dụng giảm giá này.</p>}
+        <Button type="button" className="cart-checkout-button"
+          disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
+          onClick={() => navigate('/checkout')}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}
   </main></>;
