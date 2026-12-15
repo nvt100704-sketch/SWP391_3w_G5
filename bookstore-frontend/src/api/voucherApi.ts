@@ -72,6 +72,31 @@ export const formatDateTimeVi = (iso: string | null | undefined): string => {
   }).format(date);
 };
 
+export const copyTextToClipboard = async (text: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+};
+
 export const voucherApi = {
   // UC-15: View Available Vouchers (optional filter by orderAmount)
   getAvailableVouchers: async (orderAmount?: number): Promise<VoucherItem[]> => {
@@ -102,5 +127,11 @@ export const voucherApi = {
   // UC-29.4
   deleteVoucher: async (voucherId: number): Promise<void> => {
     await axiosClient.delete(`/admin/vouchers/${voucherId}`);
+  },
+
+  // Toggle status (ACTIVE <-> INACTIVE)
+  updateVoucherStatus: async (voucherId: number, status: VoucherStatus): Promise<VoucherItem> => {
+    const res = await axiosClient.patch<VoucherItem>(`/admin/vouchers/${voucherId}/status`, { status });
+    return res.data;
   },
 };

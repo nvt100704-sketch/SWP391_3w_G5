@@ -36,6 +36,28 @@ const getDefaultForm = () => {
   };
 };
 
+const fieldLabelStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+  fontSize: '12px',
+  fontWeight: 600,
+  color: 'var(--color-text-primary)',
+  minWidth: 0,
+};
+
+const fieldInputStyle: React.CSSProperties = {
+  width: '100%',
+  minWidth: 0,
+  boxSizing: 'border-box',
+  height: '36px',
+  padding: '0 10px',
+  borderRadius: '6px',
+  border: '1px solid var(--color-border-subtle)',
+  fontSize: '13px',
+  backgroundColor: '#FFFFFF',
+};
+
 export const AdminVoucherPage: React.FC = () => {
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +65,7 @@ export const AdminVoucherPage: React.FC = () => {
   const [notice, setNotice] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   // UC-29.2: Detail modal
   const [detailVoucher, setDetailVoucher] = useState<VoucherItem | null>(null);
@@ -81,6 +104,34 @@ export const AdminVoucherPage: React.FC = () => {
   useEffect(() => {
     loadVouchers();
   }, [loadVouchers]);
+
+  const handleToggleStatus = async (voucher: VoucherItem) => {
+    if (togglingId === voucher.voucherId) return;
+    const nextStatus: VoucherStatus = voucher.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    setTogglingId(voucher.voucherId);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await voucherApi.updateVoucherStatus(voucher.voucherId, nextStatus);
+      setNotice(
+        `Đã chuyển mã ${updated.code} sang trạng thái ${
+          updated.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'
+        }.`
+      );
+      if (detailVoucher?.voucherId === updated.voucherId) {
+        setDetailVoucher(updated);
+      }
+      await loadVouchers();
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else {
+        setError('Không thể cập nhật trạng thái mã giảm giá.');
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const handleViewDetail = async (voucherId: number) => {
     setDetailLoading(true);
@@ -266,7 +317,7 @@ export const AdminVoucherPage: React.FC = () => {
         </button>
       </section>
 
-      {/* Voucher Table (UC-29.1, UC-29.2, UC-29.4) */}
+      {/* Voucher Table (UC-29.1, UC-29.2, UC-29.4 + Toggle Status) */}
       <section
         style={{
           backgroundColor: '#FFFFFF',
@@ -300,80 +351,101 @@ export const AdminVoucherPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {vouchers.map((v) => (
-                <tr key={v.voucherId} style={{ borderBottom: '1px solid #F3F4F6' }}>
-                  <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--color-brand-teal)' }}>
-                    {v.code}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)', maxWidth: '240px' }}>
-                    {v.name}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--color-action-orange)', fontWeight: 600 }}>
-                    {formatDiscountLabel(v)}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)' }}>
-                    {formatVnd(v.minOrderValue)}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)' }}>
-                    {v.usageLimit}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontSize: '12px' }}>
-                    <div>{formatDateTimeVi(v.startsAt)}</div>
-                    <div>→ {formatDateTimeVi(v.endsAt)}</div>
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '3px 9px',
-                        borderRadius: '999px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        backgroundColor: v.status === 'ACTIVE' ? '#ECFDF5' : '#F3F4F6',
-                        color: v.status === 'ACTIVE' ? '#047857' : '#6B7280',
-                      }}
-                    >
-                      {v.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    <button
-                      type="button"
-                      disabled={detailLoading}
-                      onClick={() => handleViewDetail(v.voucherId)}
-                      style={{
-                        padding: '5px 10px',
-                        borderRadius: '5px',
-                        border: '1px solid var(--color-border-subtle)',
-                        backgroundColor: '#FFFFFF',
-                        color: 'var(--color-brand-teal)',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        marginRight: '8px',
-                      }}
-                    >
-                      Chi tiết
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(v)}
-                      style={{
-                        padding: '5px 10px',
-                        borderRadius: '5px',
-                        border: '1px solid #FECACA',
-                        backgroundColor: '#FEF2F2',
-                        color: '#DC2626',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Xóa
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {vouchers.map((v) => {
+                const isActive = v.status === 'ACTIVE';
+                const isToggling = togglingId === v.voucherId;
+                return (
+                  <tr key={v.voucherId} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                    <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--color-brand-teal)' }}>
+                      {v.code}
+                    </td>
+                    <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)', maxWidth: '240px' }}>
+                      {v.name}
+                    </td>
+                    <td style={{ padding: '12px 16px', color: 'var(--color-action-orange)', fontWeight: 600 }}>
+                      {formatDiscountLabel(v)}
+                    </td>
+                    <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)' }}>
+                      {formatVnd(v.minOrderValue)}
+                    </td>
+                    <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)' }}>
+                      {v.usageLimit}
+                    </td>
+                    <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontSize: '12px' }}>
+                      <div>{formatDateTimeVi(v.startsAt)}</div>
+                      <div>→ {formatDateTimeVi(v.endsAt)}</div>
+                    </td>
+                    <td style={{ padding: '12px 16px' }}>
+                      <button
+                        type="button"
+                        disabled={isToggling}
+                        onClick={() => handleToggleStatus(v)}
+                        title={isActive ? 'Bấm để chuyển sang Tạm ngưng (INACTIVE)' : 'Bấm để kích hoạt lại (ACTIVE)'}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          border: isActive ? '1px solid #A7F3D0' : '1px solid #D1D5DB',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          backgroundColor: isActive ? '#ECFDF5' : '#F3F4F6',
+                          color: isActive ? '#047857' : '#4B5563',
+                          cursor: isToggling ? 'wait' : 'pointer',
+                          opacity: isToggling ? 0.65 : 1,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '7px',
+                            height: '7px',
+                            borderRadius: '50%',
+                            backgroundColor: isActive ? '#10B981' : '#9CA3AF',
+                          }}
+                        />
+                        {isToggling ? 'Đang đổi...' : isActive ? 'Hoạt động' : 'Tạm ngưng'}
+                      </button>
+                    </td>
+                    <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        disabled={detailLoading}
+                        onClick={() => handleViewDetail(v.voucherId)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '5px',
+                          border: '1px solid var(--color-border-subtle)',
+                          backgroundColor: '#FFFFFF',
+                          color: 'var(--color-brand-teal)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          marginRight: '8px',
+                        }}
+                      >
+                        Chi tiết
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(v)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '5px',
+                          border: '1px solid #FECACA',
+                          backgroundColor: '#FEF2F2',
+                          color: '#DC2626',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Xóa
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -398,10 +470,10 @@ export const AdminVoucherPage: React.FC = () => {
           <div
             style={{
               width: '100%',
-              maxWidth: '520px',
+              maxWidth: '500px',
               backgroundColor: '#FFFFFF',
               borderRadius: '10px',
-              padding: '22px 24px',
+              padding: '20px 22px',
               display: 'flex',
               flexDirection: 'column',
               gap: '14px',
@@ -436,7 +508,7 @@ export const AdminVoucherPage: React.FC = () => {
               <span>{formatDateTimeVi(detailVoucher.endsAt)}</span>
               <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái:</span>
               <span>
-                {detailVoucher.status} {detailVoucher.usable ? '(Đang khả dụng)' : '(Chưa/hết hạn)'}
+                {detailVoucher.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Tạm ngưng (INACTIVE)'}
               </span>
               <span style={{ color: 'var(--color-text-secondary)' }}>Quản trị viên quản lý:</span>
               <span>{detailVoucher.createdByEmail || `#${detailVoucher.createdByAdminId}`}</span>
@@ -462,7 +534,7 @@ export const AdminVoucherPage: React.FC = () => {
         </div>
       )}
 
-      {/* UC-29.3: Create Modal */}
+      {/* UC-29.3: Compact Create Modal (no horizontal/vertical scrollbars) */}
       {createOpen && (
         <div
           role="dialog"
@@ -482,25 +554,24 @@ export const AdminVoucherPage: React.FC = () => {
             onSubmit={handleCreateSubmit}
             style={{
               width: '100%',
-              maxWidth: '560px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
+              maxWidth: '520px',
+              boxSizing: 'border-box',
               backgroundColor: '#FFFFFF',
               borderRadius: '10px',
-              padding: '22px 24px',
+              padding: '20px 22px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '12px',
+              gap: '10px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '17px', color: 'var(--color-brand-teal)' }}>
+              <h2 style={{ margin: 0, fontSize: '16px', color: 'var(--color-brand-teal)' }}>
                 Tạo mã giảm giá mới
               </h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                style={{ border: 'none', background: 'none', fontSize: '20px', cursor: 'pointer', color: '#6B7280' }}
+                style={{ border: 'none', background: 'none', fontSize: '20px', lineHeight: 1, cursor: 'pointer', color: '#6B7280' }}
               >
                 ×
               </button>
@@ -508,8 +579,8 @@ export const AdminVoucherPage: React.FC = () => {
 
             {formError && <Alert type="error" message={formError} />}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Mã voucher *</span>
                 <input
                   type="text"
@@ -517,24 +588,24 @@ export const AdminVoucherPage: React.FC = () => {
                   placeholder="VD: SALE20K"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Trạng thái</span>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value as VoucherStatus })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="ACTIVE">Hoạt động (ACTIVE)</option>
+                  <option value="INACTIVE">Tạm ngưng (INACTIVE)</option>
                 </select>
               </label>
             </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+            <label style={fieldLabelStyle}>
               <span>Tên chương trình *</span>
               <input
                 type="text"
@@ -542,24 +613,24 @@ export const AdminVoucherPage: React.FC = () => {
                 placeholder="VD: Giảm 20.000₫ cho đơn từ 120.000₫"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                style={fieldInputStyle}
               />
             </label>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Loại giảm giá *</span>
                 <select
                   value={form.discountType}
                   onChange={(e) => setForm({ ...form, discountType: e.target.value as DiscountType })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 >
                   <option value="FIXED_AMOUNT">Số tiền cố định (₫)</option>
                   <option value="PERCENTAGE">Phần trăm (%)</option>
                 </select>
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+              <label style={fieldLabelStyle}>
                 <span>{form.discountType === 'PERCENTAGE' ? 'Phần trăm giảm (%) *' : 'Số tiền giảm (₫) *'}</span>
                 <input
                   type="number"
@@ -568,13 +639,13 @@ export const AdminVoucherPage: React.FC = () => {
                   step="any"
                   value={form.discountValue}
                   onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Đơn tối thiểu (₫) *</span>
                 <input
                   type="number"
@@ -583,30 +654,11 @@ export const AdminVoucherPage: React.FC = () => {
                   step="1000"
                   value={form.minOrderValue}
                   onChange={(e) => setForm({ ...form, minOrderValue: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
-                <span>Giảm tối đa (₫)</span>
-                <input
-                  type="number"
-                  min="1000"
-                  step="1000"
-                  disabled={form.discountType !== 'PERCENTAGE'}
-                  placeholder={form.discountType === 'PERCENTAGE' ? 'Không bắt buộc' : 'Chỉ dùng cho %'}
-                  value={form.discountType === 'PERCENTAGE' ? form.maxDiscount : ''}
-                  onChange={(e) => setForm({ ...form, maxDiscount: e.target.value })}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--color-border-subtle)',
-                    backgroundColor: form.discountType !== 'PERCENTAGE' ? '#F3F4F6' : '#FFFFFF',
-                  }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Giới hạn lượt *</span>
                 <input
                   type="number"
@@ -614,36 +666,51 @@ export const AdminVoucherPage: React.FC = () => {
                   min="1"
                   value={form.usageLimit}
                   onChange={(e) => setForm({ ...form, usageLimit: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+            {form.discountType === 'PERCENTAGE' && (
+              <label style={fieldLabelStyle}>
+                <span>Giảm tối đa (₫)</span>
+                <input
+                  type="number"
+                  min="1000"
+                  step="1000"
+                  placeholder="Không bắt buộc (VD: 30000)"
+                  value={form.maxDiscount}
+                  onChange={(e) => setForm({ ...form, maxDiscount: e.target.value })}
+                  style={fieldInputStyle}
+                />
+              </label>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Bắt đầu *</span>
                 <input
                   type="datetime-local"
                   required
                   value={form.startsAt}
                   onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+              <label style={fieldLabelStyle}>
                 <span>Kết thúc *</span>
                 <input
                   type="datetime-local"
                   required
                   value={form.endsAt}
                   onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--color-border-subtle)' }}
+                  style={fieldInputStyle}
                 />
               </label>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}

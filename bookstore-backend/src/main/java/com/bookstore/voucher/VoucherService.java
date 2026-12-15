@@ -149,6 +149,22 @@ public class VoucherService {
         voucherRepository.save(voucher);
     }
 
+    // Toggle voucher status (ACTIVE <-> INACTIVE)
+    @Transactional
+    public VoucherResponse updateVoucherStatus(Long voucherId, UpdateVoucherStatusRequest request) {
+        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá", HttpStatus.NOT_FOUND));
+
+        String normalizedStatus = request.status().trim().toUpperCase(Locale.ROOT);
+        if (!STATUS_ACTIVE.equals(normalizedStatus) && !STATUS_INACTIVE.equals(normalizedStatus)) {
+            throw new BusinessException("Trạng thái voucher phải là ACTIVE hoặc INACTIVE", HttpStatus.BAD_REQUEST);
+        }
+
+        voucher.setStatus(normalizedStatus);
+        Voucher saved = voucherRepository.save(voucher);
+        return toResponse(saved, LocalDateTime.now(), true);
+    }
+
     private Admin resolveCreatorAdmin(String actorEmail) {
         return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
                 .orElseGet(() -> {
