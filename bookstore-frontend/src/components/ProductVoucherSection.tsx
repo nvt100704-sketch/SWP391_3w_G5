@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import {
   VoucherItem,
   copyTextToClipboard,
@@ -8,15 +9,23 @@ import {
   formatVnd,
   voucherApi,
 } from '../api/voucherApi';
+import { ApiErrorResponse } from '../api/axiosClient';
+import { authStorage } from '../utils/authStorage';
 
 interface ProductVoucherSectionProps {
   orderAmount: number;
 }
 
 export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ orderAmount }) => {
+  const navigate = useNavigate();
+  const user = authStorage.getUser();
+  const isCustomer = user?.role === 'CUSTOMER';
+
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +53,39 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
       window.setTimeout(() => {
         setCopiedId((current) => (current === voucher.voucherId ? null : current));
       }, 2000);
+    }
+  };
+
+  // UC-16: Save Vouchers
+  const handleSaveVoucher = async (voucher: VoucherItem) => {
+    setFeedback(null);
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      setFeedback({ type: 'error', text: 'Chỉ tài khoản khách hàng mới có thể lưu mã giảm giá.' });
+      return;
+    }
+    setSavingId(voucher.voucherId);
+    try {
+      const savedItem = await voucherApi.saveVoucher(voucher.voucherId);
+      setVouchers((prev) =>
+        prev.map((item) =>
+          item.voucherId === voucher.voucherId
+            ? { ...item, saved: true, savedAt: savedItem.savedAt }
+            : item
+        )
+      );
+      setFeedback({ type: 'success', text: `Đã lưu mã ${voucher.code}.` });
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+        setFeedback({ type: 'error', text: err.response.data.message });
+      } else {
+        setFeedback({ type: 'error', text: 'Không thể lưu mã giảm giá. Vui lòng thử lại.' });
+      }
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -112,6 +154,7 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {vouchers.slice(0, 3).map((v) => {
             const isCopied = copiedId === v.voucherId;
+            const isSaving = savingId === v.voucherId;
             return (
               <div
                 key={v.voucherId}
@@ -127,7 +170,7 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '190px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '180px' }}>
                   <span
                     style={{
                       padding: '4px 8px',
@@ -151,27 +194,61 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleCopyCode(v)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '5px',
-                    border: isCopied ? '1px solid #10B981' : '1px solid var(--color-action-orange)',
-                    backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
-                    color: isCopied ? '#047857' : 'var(--color-action-orange)',
-                    fontFamily: 'var(--font-brand)',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {isCopied ? '✓ Đã sao chép' : 'Sao chép'}
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCode(v)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '5px',
+                      border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
+                      backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
+                      color: isCopied ? '#047857' : 'var(--color-text-primary)',
+                      fontFamily: 'var(--font-brand)',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {isCopied ? '✓ Đã sao chép' : 'Sao chép'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={v.saved || isSaving}
+                    onClick={() => handleSaveVoucher(v)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '5px',
+                      border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
+                      backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
+                      color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
+                      fontFamily: 'var(--font-brand)',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      cursor: v.saved || isSaving ? 'default' : 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {v.saved ? '✓ Đã lưu' : isSaving ? '...' : 'Lưu'}
+                  </button>
+                </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          style={{
+            fontSize: '12px',
+            fontWeight: 500,
+            color: feedback.type === 'success' ? '#047857' : '#DC2626',
+          }}
+        >
+          {feedback.text}
         </div>
       )}
     </div>
