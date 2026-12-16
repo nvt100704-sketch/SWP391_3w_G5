@@ -531,3 +531,6 @@ body {
 .stock-lines .stock-reason { min-width:190px; }
 .stock-links { display:flex; gap:14px; flex-wrap:wrap; }
 .stock-links a { color:var(--color-brand-teal); font-weight:600; }
+
+.stock-options { display:flex; flex-wrap:wrap; gap:8px; }
+.stock-options .btn { white-space:normal; height:auto; min-height:34px; text-align:left; overflow-wrap:anywhere; }

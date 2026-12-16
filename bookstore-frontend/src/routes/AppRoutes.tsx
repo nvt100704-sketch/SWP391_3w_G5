@@ -1,3 +1,4 @@
+import { CreateReceiptPage } from '../pages/staff/CreateReceiptPage';
 import { ReceiptListPage } from '../pages/staff/ReceiptListPage';
 import { ChangePasswordPage } from '../pages/customer/ChangePasswordPage';
 import { UpdateProfilePage } from '../pages/customer/UpdateProfilePage';
@@ -108,6 +109,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/inventory" element={<InventoryPage />} />
+          <Route path="/admin/inventory/receipts/new" element={<CreateReceiptPage />} />
           <Route path="/admin/inventory/receipts" element={<ReceiptListPage />} />
           <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
@@ -122,6 +124,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/staff/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/staff/categories" element={<AdminCategoryPage />} />
           <Route path="/staff/inventory" element={<InventoryPage />} />
+          <Route path="/staff/inventory/receipts/new" element={<CreateReceiptPage />} />
           <Route path="/staff/inventory/receipts" element={<ReceiptListPage />} />
           <Route path="/staff/reviews" element={<AdminReviewPage />} />
         </Route>
