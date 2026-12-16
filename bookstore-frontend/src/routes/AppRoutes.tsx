@@ -1,3 +1,4 @@
+import { MovementPage } from '../pages/staff/MovementPage';
 import { ReceiptDetailPage } from '../pages/staff/ReceiptDetailPage';
 import { CreateReceiptPage } from '../pages/staff/CreateReceiptPage';
 import { ReceiptListPage } from '../pages/staff/ReceiptListPage';
@@ -110,6 +111,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/inventory" element={<InventoryPage />} />
+          <Route path="/admin/inventory/history" element={<MovementPage />} />
           <Route path="/admin/inventory/receipts/:id/review" element={<ReceiptDetailPage review />} />
           <Route path="/admin/inventory/receipts/:id" element={<ReceiptDetailPage />} />
           <Route path="/admin/inventory/receipts/new" element={<CreateReceiptPage />} />

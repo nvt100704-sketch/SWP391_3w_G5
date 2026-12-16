@@ -77,6 +77,12 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     icon: <span aria-hidden="true">▤</span>,
   },
   {
+    to: '/admin/inventory/history',
+    label: 'Biến động kho',
+    adminOnly: true,
+    icon: <span aria-hidden="true">↕</span>,
+  },
+  {
     to: `${basePath}/vouchers`,
     label: 'Mã giảm giá',
     adminOnly: true,

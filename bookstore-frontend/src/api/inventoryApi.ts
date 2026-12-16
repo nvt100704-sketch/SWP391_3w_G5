@@ -48,7 +48,23 @@ export const receiptLabels: Record<string, string> = {
 export const money = (value: number | null) => value == null ? '—' : value.toLocaleString('vi-VN') + ' ₫';
 export const dateTime = (value: string) => new Date(value).toLocaleString('vi-VN');
 
+export interface Movement {
+  id: number;
+  productId: number;
+  name: string;
+  movementType: string;
+  createdAt: string;
+  onHandChange: number;
+  reservedChange: number;
+  onHandAfter: number;
+  reservedAfter: number;
+  receiptId: number | null;
+  orderId: number | null;
+}
+
 export const inventoryApi = {
+  movements: async (params: URLSearchParams, signal: AbortSignal) =>
+    (await axiosClient.get<Page<Movement>>('/inventory/movements', { params, signal })).data,
   list: async (keyword: string, page: number, signal: AbortSignal, filter = 'ALL') =>
     (await axiosClient.get<Page<InventoryItem>>('/inventory', { params: { keyword, page, filter }, signal })).data,
   receipts: async (keyword: string, status: string, page: number, signal: AbortSignal) =>
