@@ -13,13 +13,16 @@ public interface InventoryReceiptRepository extends JpaRepository<InventoryRecei
     @Query("select r from InventoryReceipt r where r.id=:id")
     Optional<InventoryReceipt> findForUpdate(Long id);
 
+    Optional<InventoryReceipt> findByIdAndStaffStaffId(Long id, Long staffId);
+
     @Query("""
         select r from InventoryReceipt r
-        where (:status is null or r.status=:status)
+        where (:staffId is null or r.staff.staffId = :staffId)
+          and (:status is null or r.status=:status)
           and (:keyword='' or cast(r.id as string)=:keyword
                or locate(lower(:keyword),lower(r.supplierName))>0
                or locate(lower(:keyword),lower(r.invoiceNumber))>0)
         order by r.id desc
         """)
-    Page<InventoryReceipt> search(String keyword, InventoryReceipt.Status status, Pageable pageable);
+    Page<InventoryReceipt> search(Long staffId, String keyword, InventoryReceipt.Status status, Pageable pageable);
 }

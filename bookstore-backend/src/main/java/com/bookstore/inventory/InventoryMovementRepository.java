@@ -23,7 +23,9 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
 
     @Query("""
         select m.id as id, m.productId as productId, p.name as name,
-               ri.receipt.id as receiptId, oi.order.id as orderId, m.movementType as movementType,
+               case when :admin = true then ri.receipt.id else null end as receiptId,
+               case when :admin = true then oi.order.id else null end as orderId,
+               m.movementType as movementType,
                m.onHandChange as onHandChange, m.reservedChange as reservedChange,
                m.onHandAfter as onHandAfter, m.reservedAfter as reservedAfter, m.createdAt as createdAt
         from InventoryMovement m join Product p on p.productId=m.productId
@@ -35,6 +37,6 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
           and m.createdAt >= :start and m.createdAt < :end
         order by m.id desc
         """)
-    Page<Entry> history(String keyword, InventoryMovement.Type type, Long receiptId, Long orderId,
+    Page<Entry> history(boolean admin, String keyword, InventoryMovement.Type type, Long receiptId, Long orderId,
                         LocalDateTime start, LocalDateTime end, Pageable pageable);
 }

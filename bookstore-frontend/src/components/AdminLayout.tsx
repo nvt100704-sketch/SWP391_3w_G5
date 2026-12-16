@@ -73,13 +73,12 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
   },
   {
     to: `${basePath}/inventory/receipts`,
-    label: 'Phiếu nhập kho',
+    label: basePath === '/staff' ? 'Phiếu nhập của tôi' : 'Phiếu nhập kho',
     icon: <span aria-hidden="true">▤</span>,
   },
   {
-    to: '/admin/inventory/history',
-    label: 'Biến động kho',
-    adminOnly: true,
+    to: `${basePath}/inventory/history`,
+    label: 'Lịch sử kho',
     icon: <span aria-hidden="true">↕</span>,
   },
   {

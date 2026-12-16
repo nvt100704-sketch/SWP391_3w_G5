@@ -62,6 +62,6 @@ public class InventoryController {
             @RequestParam(required = false) Long receiptId, @RequestParam(required = false) Long orderId,
             @RequestParam(defaultValue = "1900-01-01") LocalDate start, @RequestParam(defaultValue = "9999-12-30") LocalDate end,
             @RequestParam(defaultValue = "0") int page, Authentication auth) {
-        return service.history(keyword, type, receiptId, orderId, start, end, page, auth.getName());
+        return service.history(keyword, type, receiptId, orderId, start, end, page, auth.getName(), admin(auth));
     }
 }

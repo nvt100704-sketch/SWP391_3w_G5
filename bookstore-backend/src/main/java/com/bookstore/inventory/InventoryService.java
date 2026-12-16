@@ -60,10 +60,8 @@ public class InventoryService {
         return new BusinessException("Không tìm thấy phiếu nhập.", HttpStatus.NOT_FOUND);
     }
 
-    private InventoryReceipt pending(Long id) {
-        var receipt = receipts.findForUpdate(id).orElseThrow(this::missing);
+    private void requirePending(InventoryReceipt receipt) {
         if (receipt.status != PENDING) throw new BusinessException("Phiếu đã được xử lý.", HttpStatus.CONFLICT);
-        return receipt;
     }
 
     @Transactional
@@ -90,27 +88,31 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public Page<ReceiptResponse> receipts(String keyword, InventoryReceipt.Status status, int page, String email, boolean admin) {
-        return receipts.search(keyword.strip(), status, PageRequest.of(Math.max(0, page), 12))
+        Long staffId = admin ? null : activeStaff(email).getStaffId();
+        return receipts.search(staffId, keyword.strip(), status, PageRequest.of(Math.max(0, page), 12))
                 .map(r -> ReceiptResponse.from(r, email, admin, false));
     }
 
     @Transactional(readOnly = true)
     public ReceiptResponse detail(Long id, String email, boolean admin) {
-        return ReceiptResponse.from(receipts.findById(id).orElseThrow(this::missing), email, admin, true);
+        var receipt = admin ? receipts.findById(id) : receipts.findByIdAndStaffStaffId(id, activeStaff(email).getStaffId());
+        return ReceiptResponse.from(receipt.orElseThrow(this::missing), email, admin, true);
     }
 
     @Transactional
     public void cancel(Long id, String email, boolean admin) {
-        var r = pending(id);
+        var r = receipts.findForUpdate(id).orElseThrow(this::missing);
         boolean owner = admin ? r.admin != null && r.admin.getAdminId().equals(activeAdmin(email).getAdminId())
                 : r.staff != null && r.staff.getStaffId().equals(activeStaff(email).getStaffId());
         if (!owner) throw forbidden();
+        requirePending(r);
         r.status = CANCELLED;
     }
 
     @Transactional
     public void review(Long id, ReviewReceiptRequest request, String email) {
-        var r = pending(id);
+        var r = receipts.findForUpdate(id).orElseThrow(this::missing);
+        requirePending(r);
         r.reviewer = activeAdmin(email);
         Map<Long, ReviewReceiptRequest.Line> decisions = new HashMap<>();
         for (var decision : request.items()) {
@@ -154,10 +156,14 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public Page<InventoryMovementRepository.Entry> history(String keyword, InventoryMovement.Type type, Long receiptId,
-            Long orderId, java.time.LocalDate start, java.time.LocalDate end, int page, String email) {
-        activeAdmin(email);
+            Long orderId, java.time.LocalDate start, java.time.LocalDate end, int page, String email, boolean admin) {
+        if (admin) activeAdmin(email);
+        else {
+            activeStaff(email);
+            if (receiptId != null || orderId != null) throw forbidden();
+        }
         if (end.isBefore(start)) throw new BusinessException("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
-        return movements.history(keyword.strip(), type, receiptId, orderId, start.atStartOfDay(),
+        return movements.history(admin, keyword.strip(), type, receiptId, orderId, start.atStartOfDay(),
                 end.plusDays(1).atStartOfDay(), PageRequest.of(Math.max(0, page), 12));
     }
 
