@@ -398,6 +398,17 @@ export const Header: React.FC = () => {
               </Link>
             )}
 
+            {user?.role === 'CUSTOMER' && (
+              <Link to="/customer/orders" className="bs-header-action" style={actionItemStyle}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="5" y="3" width="14" height="18" rx="2" />
+                  <path d="M9 8h6M9 12h6M9 16h4" />
+                </svg>
+                <span>Đơn hàng</span>
+              </Link>
+            )}
+
 
             {user?.role === 'ADMIN' && (
               <Link to="/admin/dashboard" className="btn btn-sm btn-secondary">
