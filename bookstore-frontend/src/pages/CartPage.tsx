@@ -7,7 +7,7 @@ import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { Header } from '../components/Header';
 import { VoucherApplyBox } from '../components/VoucherApplyBox';
-import './CartPage.css';
+import { Footer } from '../components/Footer';
 import { authStorage } from '../utils/authStorage';
 
 const getCustomerId = () => authStorage.getToken() && authStorage.getUser()?.role === 'CUSTOMER' ? authStorage.getUser()?.userId : null;
@@ -135,14 +135,14 @@ function CartContent({ customerId }: { customerId: number }) {
           onAppliedChange={setAppliedVoucher}
         />
         {appliedVoucher && (
-          <p style={{ color: '#047857' }}>
+          <p className="cart-discount">
             <span>Giảm giá ({appliedVoucher.code})</span>
             <strong>−{money(discountAmount)}</strong>
           </p>
         )}
-        <p style={{ fontSize: '16px', paddingTop: '4px' }}>
+        <p className="cart-final">
           <span><strong>Tổng tạm tính</strong></span>
-          <strong style={{ color: 'var(--color-action-orange)', fontSize: '18px' }}>{money(finalTotal)}</strong>
+          <strong>{money(finalTotal)}</strong>
         </p>
         {appliedVoucher && <p className="cart-voucher-note">Voucher đang được xem trước trong giỏ hàng. Trang thanh toán chưa áp dụng giảm giá này.</p>}
         <Button type="button" fullWidth className="cart-checkout-button"
@@ -150,5 +150,5 @@ function CartContent({ customerId }: { customerId: number }) {
           onClick={() => navigate('/checkout')}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}
-  </main></>;
+  </main><Footer /></>;
 }
