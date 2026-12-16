@@ -18,6 +18,10 @@ public interface CustomerRepository extends JpaRepository<Customer, Long>, JpaSp
 
     Optional<Customer> findByCustomerIdAndDeletedAtIsNull(Long customerId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Customer c where c.customerId = :id and c.deletedAt is null")
+    Optional<Customer> findManagementForUpdate(@Param("id") Long id);
+
     interface OrderView {
         Long getOrderId();
         ShopOrder.Status getStatus();

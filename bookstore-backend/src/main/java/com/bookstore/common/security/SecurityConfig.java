@@ -60,6 +60,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/staff/customers", "/api/staff/customers/*").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/admin/customers", "/api/admin/customers/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/customers/*/status").hasRole("ADMIN")
                         .requestMatchers("/api/staff/customers", "/api/staff/customers/**",
                                 "/api/admin/customers", "/api/admin/customers/**").denyAll()
                         .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")

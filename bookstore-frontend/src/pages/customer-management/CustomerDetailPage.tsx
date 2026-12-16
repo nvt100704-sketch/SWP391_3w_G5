@@ -5,6 +5,7 @@ import { Alert } from '../../components/Alert';
 import { customerApi, customerError, CustomerDetail, CustomerRole } from '../../api/customerApi';
 import { orderDate, orderMoney, orderStatusLabels } from '../orderFormatting';
 import { Avatar, Badge, PageNav, pageNumber, dateLabel } from './customerCommon';
+import { StatusControl } from './CustomerStatusControl';
 export const CustomerDetailPage = ({role}:{role:CustomerRole}) => {
   const { id='' }=useParams();
   return <AdminLayout title="Chi tiết khách hàng"><DetailPanel key={role+':'+id} id={id} role={role}/></AdminLayout>;
@@ -13,6 +14,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
   const [params,setParams]=useSearchParams();
   const orderPage=pageNumber(params.get('orderPage'));
   const [result,setResult]=useState<{key:string;data?:CustomerDetail;error?:string}>();
+  const [success,setSuccess]=useState('');
   const key=JSON.stringify([role,id,orderPage]);
   const current=result?.key===key?result:undefined;
   useEffect(()=>{
@@ -31,12 +33,13 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
   return <div className="cm-page cm-detail">
     <div className="cm-back"><Link className="cm-link" to={{pathname:`/${role}/customers`,search:back.toString()}}>← Danh sách khách hàng</Link>
     </div>
+    {success&&<Alert type="success" message={success}/>}
     {current?.error&&<Alert type="error" message={current.error}/>}
     {!current&&<p role="status">Đang tải chi tiết khách hàng...</p>}
     {c&&<>
       <section className="cm-card cm-profile"><div className="cm-profile-name"><Avatar name={c.fullName} id={c.customerId} large/>
         <div><h1>{c.fullName}</h1><p>Mã khách hàng #{c.customerId}</p></div></div>
-        <Badge status={c.status}/>
+        {role==='admin'?<StatusControl customer={c} orderPage={orderPage} onSaved={data=>{setResult({key,data});setSuccess('Đã cập nhật trạng thái tài khoản thành công.')}}/>:<Badge status={c.status}/>}
       </section>
       <div className="cm-info-grid">
         <section className="cm-card"><h2>Thông tin cá nhân</h2><dl className="cm-personal">
@@ -49,6 +52,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
           <div><dt>Ngày tạo tài khoản</dt><dd>{dateLabel(c.createdAt)}</dd></div>
         </dl></section>
       </div>
+      {role==='admin'&&c.statusHistory.length>0&&<section className="cm-card"><h2>Lịch sử thay đổi trạng thái</h2><p className="cm-muted">10 thay đổi gần nhất</p><div className="cm-audit">{c.statusHistory.map(h=><article key={h.changeId}><div><Badge status={h.previousStatus}/> → <Badge status={h.status}/></div><p>{h.reason}</p><small>Admin #{h.adminId} · {dateLabel(h.changedAt)}</small></article>)}</div></section>}
       <section className="cm-card"><div className="cm-history-heading"><h2>Lịch sử đơn hàng</h2><span>{c.orders.totalElements} đơn hàng</span></div>
         <div className="cm-table-wrap"><table className="cm-table cm-orders-table"><thead><tr>
           <th scope="col">Mã đơn</th><th scope="col">Ngày đặt</th><th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th>

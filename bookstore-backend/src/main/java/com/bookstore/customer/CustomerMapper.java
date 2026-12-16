@@ -1,6 +1,7 @@
 package com.bookstore.customer;
 
 import org.springframework.data.domain.Page;
+import java.util.List;
 
 public final class CustomerMapper {
     private CustomerMapper() {}
@@ -27,10 +28,15 @@ public final class CustomerMapper {
         return new CustomerDTO.PageResponse<>(result.getContent(), result.getNumber(),
                 result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
-    public static CustomerDTO.Detail detail(Customer customer, Page<CustomerDTO.OrderSummary> orders) {
+    public static CustomerDTO.StatusChange change(CustomerStatusHistory h) {
+        return new CustomerDTO.StatusChange(h.getId(), h.getPreviousStatus(), h.getStatus(), h.getReason(),
+                h.getAdmin().getAdminId(), h.getChangedAt());
+    }
+    public static CustomerDTO.Detail detail(Customer customer, Page<CustomerDTO.OrderSummary> orders,
+                                            List<CustomerDTO.StatusChange> history) {
         var s = summary(customer);
         return new CustomerDTO.Detail(s.customerId(), s.fullName(), s.email(), s.phone(),
                 customer.getAddress() != null && !customer.getAddress().isBlank(), s.status(),
-                customer.getCreatedAt(), page(orders));
+                customer.getCreatedAt(), page(orders), history);
     }
 }

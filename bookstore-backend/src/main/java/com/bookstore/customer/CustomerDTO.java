@@ -12,7 +12,9 @@ public final class CustomerDTO {
     public record OrderSummary(Long orderId, String status, String paymentMethod,
                                BigDecimal totalAmount, Instant createdAt) {}
     public record PageResponse<T>(List<T> items, int page, int size, long totalElements, int totalPages) {}
+    public record StatusChange(Long changeId, String previousStatus, String status, String reason,
+                               Long adminId, Instant changedAt) {}
     public record Detail(Long customerId, String fullName, String email, String phone,
                          boolean hasAddress, String status, LocalDateTime createdAt,
-                         PageResponse<OrderSummary> orders) {}
+                         PageResponse<OrderSummary> orders, List<StatusChange> statusHistory) {}
 }

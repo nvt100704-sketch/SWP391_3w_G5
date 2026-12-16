@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -36,6 +37,10 @@ public class JwtService {
     }
 
     public String generateToken(Long userId, String email, String role) {
+        return generateToken(userId, email, role, 0L);
+    }
+
+    public String generateToken(Long userId, String email, String role, long authVersion) {
         try {
             long nowSeconds = Instant.now().getEpochSecond();
             long expSeconds = nowSeconds + (expirationMs / 1000);
@@ -45,6 +50,8 @@ public class JwtService {
             payload.put("sub", email);
             payload.put("userId", userId);
             payload.put("role", role);
+            payload.put("jti", UUID.randomUUID().toString());
+            if ("CUSTOMER".equals(role)) payload.put("authVersion", authVersion);
             payload.put("iat", nowSeconds);
             payload.put("exp", expSeconds);
 
@@ -95,7 +102,11 @@ public class JwtService {
                 return null;
             }
 
-            return new JwtClaims(userIdNum.longValue(), email, role, Instant.ofEpochSecond(expNum.longValue()));
+            Object version = claims.get("authVersion");
+            if (version != null && !(version instanceof Number)) return null;
+            long authVersion = version == null ? 0L : ((Number) version).longValue();
+            if (authVersion < 0L) return null;
+            return new JwtClaims(userIdNum.longValue(), email, role, Instant.ofEpochSecond(expNum.longValue()), authVersion);
         } catch (Exception ex) {
             return null;
         }
@@ -112,6 +123,6 @@ public class JwtService {
         return URL_ENCODER.encodeToString(rawSig);
     }
 
-    public record JwtClaims(Long userId, String email, String role, Instant expiresAt) {
+    public record JwtClaims(Long userId, String email, String role, Instant expiresAt, long authVersion) {
     }
 }

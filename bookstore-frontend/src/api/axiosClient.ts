@@ -17,6 +17,17 @@ axiosClient.interceptors.request.use((config) => {
   return config;
 });
 
+// Revoked or expired customer sessions are cleared on the next authenticated API call.
+// Do not clear a newer login because of a delayed response from an older token.
+axiosClient.interceptors.response.use(response => response, error => {
+  const current = authStorage.getToken();
+  const sent = error.config?.headers?.Authorization;
+  if (authStorage.getUser()?.role === 'CUSTOMER' && error.response?.status === 401 && current && sent === `Bearer ${current}`) {
+    authStorage.clearSession();
+  }
+  return Promise.reject(error);
+});
+
 export interface ApiErrorResponse {
   status: number;
   message: string;
