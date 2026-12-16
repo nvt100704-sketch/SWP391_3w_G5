@@ -8,6 +8,7 @@ import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
 import { Header } from '../components/Header';
+import { MyFeedbackList } from '../components/MyFeedbackList';
 import { SavedVoucherList } from '../components/SavedVoucherList';
 import { authStorage } from '../utils/authStorage';
 import administrativeUnits from '../data/administrative-units.json';
@@ -173,9 +174,8 @@ function ProfileContent() {
           <h1 style={{ margin: 0 }}>Hồ sơ của tôi</h1>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-brand"
             loading={loggingOut}
-            style={{ width: 'auto' }}
             onClick={handleLogout}
           >
             Đăng xuất
@@ -200,7 +200,13 @@ function ProfileContent() {
             <SavedVoucherList />
           </div>
         )}
-        {section !== 'profile' && section !== 'password' && section !== 'vouchers' && <div style={panelStyle} />}
+        {section === 'reviews' && (
+          <div style={panelStyle}>
+            <h2 style={{ margin: 0 }}>Nhận xét của tôi</h2>
+            <MyFeedbackList />
+          </div>
+        )}
+        {section !== 'profile' && section !== 'password' && section !== 'vouchers' && section !== 'reviews' && <div style={panelStyle} />}
         {loadError && <Alert {...loadError} />}
         {!profile && !loadError && <p role="status">Đang tải hồ sơ...</p>}
         {profile && (section === 'profile' || section === 'password') && (
@@ -272,14 +278,14 @@ function ProfileContent() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                 {editing ? (
                   <>
-                    <Button type="submit" loading={saving} style={{ width: 'auto' }}>Lưu thay đổi</Button>
-                    <Button type="button" variant="secondary" disabled={saving} style={{ width: 'auto' }} onClick={() => {
+                    <Button type="submit" loading={saving}>Lưu thay đổi</Button>
+                    <Button type="button" variant="outline-neutral" disabled={saving} onClick={() => {
                       setEditing(false);
                       setProfileFeedback(undefined);
                     }}>Hủy</Button>
                   </>
                 ) : (
-                  <Button type="button" style={{ width: 'auto' }} onClick={() => {
+                  <Button type="button" onClick={() => {
                     const parts = (profile.address ?? '').split(', ');
                     const savedProvince = parts.length >= 3 ? parts[parts.length - 1] ?? '' : '';
                     const savedWard = parts.length >= 3 ? parts[parts.length - 2] ?? '' : '';
@@ -306,7 +312,7 @@ function ProfileContent() {
               <FormInput label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required />
               <FormInput label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" minLength={6} maxLength={100} required />
               <FormInput label="Xác nhận mật khẩu mới" name="confirmPassword" type="password" autoComplete="new-password" required />
-              <Button type="submit" loading={changingPassword} style={{ width: 'auto', justifySelf: 'start' }}>Đổi mật khẩu</Button>
+              <Button type="submit" loading={changingPassword} style={{ justifySelf: 'start' }}>Đổi mật khẩu</Button>
             </form>}
           </>
         )}

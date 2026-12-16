@@ -275,21 +275,25 @@ export const AdminVoucherPage: React.FC = () => {
             placeholder="Tìm theo mã hoặc tên voucher..."
             style={{
               minWidth: '240px',
-              padding: '8px 12px',
-              borderRadius: '6px',
+              height: '40px',
+              padding: '0 12px',
+              borderRadius: '8px',
               border: '1px solid var(--color-border-subtle)',
               fontSize: '13px',
+              boxSizing: 'border-box',
             }}
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             style={{
-              padding: '8px 12px',
-              borderRadius: '6px',
+              height: '40px',
+              padding: '0 12px',
+              borderRadius: '8px',
               border: '1px solid var(--color-border-subtle)',
               fontSize: '13px',
               backgroundColor: '#FFFFFF',
+              boxSizing: 'border-box',
             }}
           >
             <option value="">Tất cả trạng thái</option>
@@ -301,17 +305,7 @@ export const AdminVoucherPage: React.FC = () => {
         <button
           type="button"
           onClick={handleOpenCreate}
-          style={{
-            padding: '9px 16px',
-            borderRadius: '6px',
-            border: 'none',
-            backgroundColor: 'var(--color-action-orange)',
-            color: '#FFFFFF',
-            fontFamily: 'var(--font-brand)',
-            fontSize: '13px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className="btn btn-md btn-primary"
         >
           + Tạo mã giảm giá
         </button>
@@ -408,40 +402,23 @@ export const AdminVoucherPage: React.FC = () => {
                       </button>
                     </td>
                     <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button
-                        type="button"
-                        disabled={detailLoading}
-                        onClick={() => handleViewDetail(v.voucherId)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: '5px',
-                          border: '1px solid var(--color-border-subtle)',
-                          backgroundColor: '#FFFFFF',
-                          color: 'var(--color-brand-teal)',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          marginRight: '8px',
-                        }}
-                      >
-                        Chi tiết
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(v)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: '5px',
-                          border: '1px solid #FECACA',
-                          backgroundColor: '#FEF2F2',
-                          color: '#DC2626',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Xóa
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                          type="button"
+                          disabled={detailLoading}
+                          onClick={() => handleViewDetail(v.voucherId)}
+                          className="btn btn-sm btn-outline-brand"
+                        >
+                          Chi tiết
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(v)}
+                          className="btn btn-sm btn-outline-danger"
+                        >
+                          Xóa
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -517,15 +494,7 @@ export const AdminVoucherPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDetailVoucher(null)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border-subtle)',
-                  backgroundColor: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="btn btn-md btn-outline-neutral"
               >
                 Đóng
               </button>
@@ -714,32 +683,14 @@ export const AdminVoucherPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border-subtle)',
-                  backgroundColor: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="btn btn-md btn-outline-neutral"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: 'var(--color-action-orange)',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: submitting ? 'not-allowed' : 'pointer',
-                  opacity: submitting ? 0.65 : 1,
-                }}
+                className="btn btn-md btn-primary"
               >
                 {submitting ? 'Đang lưu...' : 'Tạo voucher'}
               </button>
@@ -786,15 +737,7 @@ export const AdminVoucherPage: React.FC = () => {
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--color-border-subtle)',
-                  backgroundColor: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="btn btn-md btn-outline-neutral"
               >
                 Hủy
               </button>
@@ -802,17 +745,7 @@ export const AdminVoucherPage: React.FC = () => {
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: '#DC2626',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: deleting ? 'not-allowed' : 'pointer',
-                  opacity: deleting ? 0.65 : 1,
-                }}
+                className="btn btn-md btn-danger"
               >
                 {deleting ? 'Đang xóa...' : 'Xác nhận xóa'}
               </button>

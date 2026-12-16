@@ -83,6 +83,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/apply").hasRole("CUSTOMER")
                         .requestMatchers("/api/admin/vouchers", "/api/admin/vouchers/**")
                         .hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers("/api/admin/reviews", "/api/admin/reviews/**")
+                        .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

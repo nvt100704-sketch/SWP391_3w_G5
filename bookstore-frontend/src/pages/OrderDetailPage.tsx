@@ -99,16 +99,16 @@ function OrderDetailContent({ id }: { id: string }) {
         {pending && !order.canRetryPayment && !order.cancelPending &&
           <p role="status">Đã qua hạn thanh toán. Hệ thống đang đối soát với VNPay.</p>}
         <div className="order-row">
-          {order.canRetryPayment && <Button type="button" style={{ width: 'auto' }} loading={busy}
+          {order.canRetryPayment && <Button type="button" loading={busy}
             onClick={() => void runAction(async () => {
               const result = await orderApi.retry(id);
               if (result.paymentUrl) window.location.assign(result.paymentUrl);
               else setBusy(false);
             })}>Tiếp tục thanh toán VNPay</Button>}
-          {order.canCancel ? <Button type="button" variant="secondary" style={{ width: 'auto' }} disabled={busy || cancelOpen}
+          {order.canCancel ? <Button type="button" variant="outline-danger" disabled={busy || cancelOpen}
             onClick={() => setCancelOpen(true)}>Hủy đơn hàng</Button> :
             <span className="order-disabled-action" tabIndex={0} aria-describedby="cancel-reason">
-              <Button type="button" variant="secondary" disabled>Hủy đơn hàng</Button>
+              <Button type="button" variant="outline-neutral" disabled>Hủy đơn hàng</Button>
               <span id="cancel-reason" role="tooltip">{order.cancelDisabledReason}</span>
             </span>}
         </div>
@@ -118,8 +118,8 @@ function OrderDetailContent({ id }: { id: string }) {
               onChange={e => setReason(e.target.value)} />
           </label>
           <div className="order-row">
-            <Button type="submit" loading={busy} style={{ width: 'auto' }}>Xác nhận hủy</Button>
-            <Button type="button" variant="secondary" style={{ width: 'auto' }} disabled={busy}
+            <Button type="submit" variant="danger" loading={busy}>Xác nhận hủy</Button>
+            <Button type="button" variant="outline-neutral" disabled={busy}
               onClick={() => setCancelOpen(false)}>Quay lại</Button>
           </div>
         </form>}

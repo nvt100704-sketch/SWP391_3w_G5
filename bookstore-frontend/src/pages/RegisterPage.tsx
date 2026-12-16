@@ -272,7 +272,7 @@ export const RegisterPage: React.FC = () => {
             />
 
             <div style={{ marginTop: '4px' }}>
-              <Button type="submit" loading={loading}>
+              <Button type="submit" fullWidth loading={loading}>
                 Đăng ký
               </Button>
             </div>

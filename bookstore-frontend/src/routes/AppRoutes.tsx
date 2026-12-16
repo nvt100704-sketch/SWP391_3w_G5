@@ -16,6 +16,7 @@ import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
 import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
+import { AdminReviewPage } from '../pages/admin/AdminReviewPage';
 import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
@@ -92,7 +93,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/inventory" element={<InventoryPage />} />
           <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
-          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+          <Route path="/admin/reviews" element={<AdminReviewPage />} />
         </Route>
 
         {/* STAFF-only Subsystem */}
@@ -103,7 +104,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/staff/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/staff/categories" element={<AdminCategoryPage />} />
           <Route path="/staff/inventory" element={<InventoryPage />} />
-          <Route path="/staff/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+          <Route path="/staff/reviews" element={<AdminReviewPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -3,13 +3,11 @@ package com.bookstore.category;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/categories")
 public class CategoryController {
 
     private final CategoryService categoryService;
@@ -18,35 +16,37 @@ public class CategoryController {
         this.categoryService = categoryService;
     }
 
-    @GetMapping
+    @GetMapping("/api/categories")
     public ResponseEntity<List<CategoryResponse>> getActiveCategories() {
         return ResponseEntity.ok(categoryService.getActiveCategories());
     }
 
-    @GetMapping("/paged")
+    @GetMapping({"/api/categories/paged", "/api/admin/categories"})
     public ResponseEntity<PagedCategoryResponse> getCategories(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(categoryService.getCategories(page, size));
     }
 
-    @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping({"/api/categories", "/api/admin/categories"})
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest req) {
         CategoryResponse created = categoryService.create(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")   
+    @PutMapping({"/api/categories/{id}", "/api/admin/categories/{id}"})
     public ResponseEntity<CategoryResponse> updateCategory(
             @PathVariable Long id,
             @Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.ok(categoryService.updateCategory(id, request));
     }
 
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping({"/api/categories/{id}/status", "/api/admin/categories/{id}/status"})
+    public ResponseEntity<CategoryResponse> toggleStatus(@PathVariable Long id) {
+        return ResponseEntity.ok(categoryService.toggleStatus(id));
+    }
+
+    @DeleteMapping({"/api/categories/{id}", "/api/admin/categories/{id}"})
     public ResponseEntity<Void> deleteCategory(@PathVariable("id") Long id) {
         categoryService.deleteCategory(id);
         return ResponseEntity.noContent().build();
