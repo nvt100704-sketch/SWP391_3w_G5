@@ -4,7 +4,6 @@ import { orderApi, OrderDetail } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
-import { Header } from '../components/Header';
 import { orderDate, orderMoney, orderStatusLabel, paymentName } from './orderFormatting';
 import './OrderPages.css';
 
@@ -73,8 +72,8 @@ function OrderDetailContent({ id }: { id: string }) {
     });
   };
 
-  return <><Header /><main className="order-page">
-    <Link className="order-link" to="/orders">← Đơn hàng của tôi</Link>
+  return <div className="order-page">
+    <Link className="order-link" to="/customer/orders">← Đơn hàng của tôi</Link>
     <h1>{order ? `Chi tiết đơn #${order.orderId}` : 'Chi tiết đơn hàng'}</h1>
     {error && <Alert type="error" message={error} />}
     {success && <Alert type="success" message={success} />}
@@ -147,5 +146,5 @@ function OrderDetailContent({ id }: { id: string }) {
         </section>
       </div>
     </>}
-  </main></>;
+  </div>;
 }
