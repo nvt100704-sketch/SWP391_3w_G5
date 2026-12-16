@@ -1,39 +1,39 @@
-# HungPT — UC-22 Manage Orders (revision 2)
-Source: SWP391_3w_G5-main(4).zip, GitHub archive revision e273d888c97beff1424cf78b4ccc1b98a528ea1b.
-The archive did not contain the previous Order Management implementation, so these files restore it while preserving the current group's route guards, Category, Review, Inventory and shared Button/CSS changes.
+# HungPT — UC-22 Manage Orders (revision 3)
 
-## UC and changes
-- UC-22.1 View Orders: real database, latest first, 10 per page, whole row clickable, Admin and Staff.
-- UC-22.2 View Order Record: one shared React detail component for Customer, Staff and Admin; thumbnail from current product image_url (fallback when absent/broken), historical product name and price snapshot, quantity, line totals, discount, shipping, total, recipient, payment and progress. Account and assigned staff shown only to management. No shipping timestamp invented.
-- UC-22.3 Search Orders: exact order ID (including #), partial name/phone, case insensitive, literal wildcard escaping, status filter and pagination; query preserved on return.
-- UC-22.4 Update Order Status: valid next statuses returned by server for list and detail. Staff and Admin use their own PATCH endpoints. Edit button beside status opens modal without opening detail. Require reason for management cancellation. Optimistic expectedStatus checked under pessimistic lock.
-- Customer checkout: remove the blanket one-open-order check. A customer can create another COD or VNPay order with a new selected cart, even with an existing pending order. Keep customer lock, stock reservation, selected-item validation, expected total and separate payment records.
-- Admin dashboard: actual order count and recent rows; unrelated KPIs remain original mock.
-- Base main(4) already defines btn CSS and category permissions; do not overwrite group fixes.
+Base: SWP391_3w_G5-main (1).zip, GitHub archive revision 3c657c76364a040be01a504f474a75bd45fbc9b2.
+This revision builds on the group's combined main. No database migration, environment/port changes, replacement inventory logic, dependencies or deleted files.
 
-## API
+## UC-22 updates
+- UC-22.1 View Orders: Admin and Staff share the real list; remove Refresh/Reset from list, preserve search and pagination. The entire row navigates to the detail; keyboard-accessible code link remains. Customer history uses the entire card as link.
+- UC-22.2 View Order Record: shared detail sections with thumbnails (current product image, fallback if unavailable), name/price snapshot, line totals, shipping, discount, payment, recipient and progress. Management-only account/staff info remains separate.
+- UC-22.3 Search Orders: exact public numeric order code, legacy short IDs, partial recipient/customer name/phone, five visible status filters. Public code is stable, unique, normally 12 numeric digits, derived from internal ID by a reversible permutation. Existing DB ID/FKs/URLs are unchanged; not an authorization token.
+- UC-22.4 Update Order Status: direct action buttons next to the badge in both management list and detail. No generic Edit dropdown. Each action confirms the selected transition; cancellation requires reason and delivery of COD confirms collection. Server checks role, current and target statuses under order lock. Existing Staff assignment is retained for Admin actions.
+- Customer checkout: consecutive orders with new selected cart items remain permitted; stock reservation, selected-item and expected-total checks remain in place.
+
+## Five visible order statuses and server transitions
+
+| Current (visible) | Actions | Inventory/payment |
+|---|---|---|
+| Chờ xác nhận (PENDING_CONFIRMATION, unpaid COD) | Xác nhận; Hủy đơn | Retain reservation or release |
+| Đã xác nhận (CONFIRMED) | Đang giao; Đã giao | Existing markShipped(orderId) settles stock; direct delivery also records delivery/COD paid |
+| Đang giao (SHIPPING) | Đã giao | No additional stock settlement; COD paid |
+| Đã giao (DELIVERED) | None | Terminal |
+| Đã hủy (CANCELED) | None | Terminal |
+
+VNPay's existing internal PENDING_PAYMENT and PAYMENT_EXPIRED remain untouched for gateway safety. They display/filter as Chờ xác nhận and Đã hủy respectively, with actual payment status shown separately. No management action before successful online payment, no manual VNPay confirmation/refund. Admin cannot cancel confirmed or shipped orders. Direct CONFIRMED -> DELIVERED calls markShipped once before delivery in the same transaction. Existing InventoryService writes EXPORT/RELEASE history; no additional stock deduction code.
+
+## Group integration
+- Group customer routes and CustomerLayout remain: /customer/profile, /customer/profile/edit, /customer/change-password, /customer/orders, /customer/orders/:id, /customer/vouchers, /customer/reviews, /customer/notifications. Checkout and VNPay return target the canonical customer orders route; legacy /orders URLs remain supported.
+- Cart passes the applied voucher code to checkout. GET /api/orders/checkout accepts optional voucherCode; POST /api/orders accepts optional voucherCode. The backend recomputes the subtotal, uses VoucherService validation/calculation, includes voucher discount in totals and persists existing orders.voucher_id and voucher_discount. Shipping is computed on pre-discount subtotal, consistent with cart's merchandise-only preview.
+- Usage limit is counted globally across orders, including active reservations, excluding canceled/expired orders. Voucher lock serializes limit check and order placement; expectedTotal protects against changed totals. No changes to other voucher administration logic. A successful COD order for total 0 is allowed, but online gateway cannot charge 0 (select COD instead).
+- Saved vouchers are displayed by the existing /customer/vouchers route; the public voucher page links there instead of rendering a duplicate saved tab.
+- Product management already creates INACTIVE products with zero inventory. Product/cart use Inventory.getAvailableQuantity(); keep group's implementation.
+- Existing admin order permissions, customer ownership and Staff association rules are preserved. Persistent admin audit would require separate schema design; Admin updates are logged.
+
+## APIs/verification
 GET /api/{staff|admin}/orders?page=0&keyword=...&status=...
 GET /api/{staff|admin}/orders/{id}
 PATCH /api/{staff|admin}/orders/{id}/status
 Payload: {"expectedStatus":"PENDING_CONFIRMATION","status":"CONFIRMED","cancelReason":null}
-
-Only the corresponding active management role can access each API; customers retain own-order-only API.
-No DB migration, column, dependency or .env changes. New response properties imageUrl, voucherDiscount and row.allowedStatuses are additive.
-Existing orders.staff_id and payments.confirmed_by refer to Staff, not Admin. Admin updates leave any existing staff association intact; COD payment confirmed directly by Admin leaves confirmed_by null and the admin action is logged. Persistent admin audit would require a group-approved schema change.
-
-## State transitions
-| Current | Allowed management transitions | Effect |
-|---|---|---|
-| PENDING_CONFIRMATION (unpaid COD) | CONFIRMED, CANCELED | Reserve retained or released |
-| CONFIRMED (unpaid COD) | SHIPPING, CANCELED | Consume reserve/on-hand or release reserve |
-| CONFIRMED (paid VNPay) | SHIPPING | Consume reserve/on-hand |
-| SHIPPING | DELIVERED | COD becomes PAID after money collected |
-| PENDING_PAYMENT, CANCELED, PAYMENT_EXPIRED, DELIVERED | none | Gateway or terminal |
-
-No manual VNPay payment confirmation or paid VNPay cancellation/refund. Cancellation only permitted before shipping. The gateway still owns pending VNPay expiry/retry/notification.
-
-## Local verification
-JDK 21, Node, PostgreSQL. Keep existing private .env in bookstore-backend. From backend run mvnw.cmd spring-boot:run; from frontend npm ci then npm run dev. Defaults are 8080/5173. For Apache on 8080, run backend on 8081 and change local Vite proxy to 8081; do not commit machine-specific overrides.
-Verify two successive COD orders after adding/selecting cart products again; then Customer history, full-card click, thumbnails, detail and cancellation. As Staff/Admin, test full-row click, filters, beside-status edit, invalid/stale transition rejection and payment/inventory changes. Test with group PostgreSQL and VNPay sandbox separately.
-
-Testing done on Java 21 and frontend tsc/Vite build; executable demo H2 mode ran HTTP regression tests.
+Response adds orderCode; original orderId remains.
+Build with Java 21 and frontend npm ci / npm run build. The demo uses isolated H2 (not the group's PostgreSQL). Real PostgreSQL, real VNPay sandbox callbacks and visual/manual browser/Windows launcher verification remain for the group; do not infer those passed from the demo.

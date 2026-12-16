@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ManagedOrderPage, ManagedOrderRow, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
+import { ManagedOrderPage, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
 import { productManagementError } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
@@ -8,12 +8,11 @@ import { Button } from '../../components/Button';
 import { OrderStatusBadge } from '../../components/OrderDetailSections';
 import { OrderStatusEditor } from '../../components/OrderStatusEditor';
 import '../OrderPages.css';
-import { orderDate, orderMoney, orderStatusLabels, paymentLabels, paymentName } from '../orderFormatting';
+import { orderDate, orderMoney, orderStatusLabels, orderStatusFilters, paymentLabels, paymentName } from '../orderFormatting';
 
 export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role }) => {
   const { search } = useLocation();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState<ManagedOrderRow>();
   const [success, setSuccess] = useState('');
   const [params, setParams] = useSearchParams();
   const number = Number(params.get('page') ?? 0);
@@ -82,8 +81,7 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
               <h2>Danh sách đơn hàng</h2>
               {!loading && data && <p>{data.totalElements} đơn hàng</p>}
             </div>
-            <Button variant="secondary" style={{ width: 'auto' }} disabled={loading}
-              onClick={() => setRevision(value => value + 1)}>Làm mới</Button>
+
           </div>
           <form className="order-filter-toolbar" onSubmit={event => {
             event.preventDefault();
@@ -96,12 +94,11 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
             <label className="order-field">Trạng thái
               <select className="bs-input" value={draftStatus} onChange={event => setDraftStatus(event.target.value)}>
                 <option value="">Tất cả trạng thái</option>
-                {Object.entries(orderStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {orderStatusFilters.map(value => <option key={value} value={value}>{orderStatusLabels[value]}</option>)}
               </select>
             </label>
             <Button type="submit" style={{ width: 'auto' }}>Tìm kiếm</Button>
-            <Button type="button" variant="secondary" style={{ width: 'auto' }}
-              onClick={() => { setDraftKeyword(''); setDraftStatus(''); applyFilters('', ''); }}>Đặt lại</Button>
+
           </form>
           {error && <Alert type="error" message={error} />}
           {success && <Alert type="success" message={success} />}
@@ -117,14 +114,15 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
                       const destination = { pathname: `/${role}/orders/${order.orderId}`, search };
                       return <tr key={order.orderId} className="order-click-row"
                         onClick={() => navigate(destination)}>
-                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderId}`}>#{order.orderId}</Link></td>
+                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderCode}`}>{order.orderCode}</Link></td>
                         <td><strong>{customerName}</strong><small>{recipientName} · {recipientPhone}</small></td>
                         <td>{orderDate(order.createdAt)}</td>
                         <td>{paymentName(order.paymentMethod)}<small>{paymentLabels[order.paymentStatus]}</small></td>
                         <td><strong>{orderMoney(order.totalAmount)}</strong></td>
                         <td><div className="order-status-actions"><OrderStatusBadge order={order} />
-                          {!!row.allowedStatuses.length && <Button type="button" size="sm" variant="outline-brand"
-                            aria-label={`Sửa trạng thái đơn ${order.orderId}`} onClick={event => { event.stopPropagation(); setEditing(row); setSuccess(''); }}>Sửa</Button>}
+                          <OrderStatusEditor role={role} order={order} allowed={row.allowedStatuses} onSaved={() => {
+                            setSuccess('Đã cập nhật trạng thái đơn hàng.'); setRevision(value => value + 1);
+                          }}/>
                         </div></td>
                       </tr>;
                     })}
@@ -142,10 +140,7 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
             </>
           )}
         </section>
-        {editing && <OrderStatusEditor role={role} order={editing.order} allowed={editing.allowedStatuses}
-          onClose={() => setEditing(undefined)} onSaved={() => {
-            setEditing(undefined); setSuccess('Đã cập nhật trạng thái đơn hàng.'); setRevision(value => value + 1);
-          }} />}
+
       </div>
     </AdminLayout>
   );

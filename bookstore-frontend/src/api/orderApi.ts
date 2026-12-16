@@ -9,11 +9,14 @@ export interface CheckoutSummary {
   items: OrderLine[];
   subtotal: number;
   shippingFee: number;
+  voucherDiscount: number;
+  voucherCode: string | null;
   totalAmount: number;
 }
 
 export interface OrderSummary {
   orderId: number;
+  orderCode: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED';
@@ -47,15 +50,16 @@ export interface CheckoutRequest {
   shippingAddress: string;
   paymentMethod: PaymentMethod;
   expectedTotal: number;
+  voucherCode?: string;
   selectedItems: Array<Pick<OrderLine, 'productId' | 'quantity'>>;
 }
 
-interface PlacedOrder { orderId: number; paymentUrl: string | null }
+interface PlacedOrder { orderId: number; orderCode: string; paymentUrl: string | null }
 interface OrderHistory { items: OrderSummary[]; page: number; totalPages: number }
 
 export const orderApi = {
-  checkout: async (signal: AbortSignal) =>
-    (await axiosClient.get<CheckoutSummary>('/orders/checkout', { signal })).data,
+  checkout: async (signal: AbortSignal, voucherCode?: string) =>
+    (await axiosClient.get<CheckoutSummary>('/orders/checkout', { signal, params: { voucherCode } })).data,
   place: async (request: CheckoutRequest) =>
     (await axiosClient.post<PlacedOrder>('/orders', request)).data,
   history: async (page: number, signal: AbortSignal) =>

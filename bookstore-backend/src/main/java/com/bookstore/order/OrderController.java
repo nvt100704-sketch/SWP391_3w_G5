@@ -24,8 +24,8 @@ public class OrderController {
     }
 
     @GetMapping("/orders/checkout")
-    public ResponseEntity<OrderResponse.Checkout> checkout(Principal customer) {
-        return ResponseEntity.ok(orders.checkout(customer.getName()));
+    public ResponseEntity<OrderResponse.Checkout> checkout(Principal customer, @RequestParam(required = false) String voucherCode) {
+        return ResponseEntity.ok(orders.checkout(customer.getName(), voucherCode));
     }
 
     @PostMapping("/orders")

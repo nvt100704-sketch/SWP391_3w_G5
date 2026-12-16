@@ -13,6 +13,7 @@ import java.util.Optional;
 public interface OrderRepository extends JpaRepository<ShopOrder, Long>, JpaSpecificationExecutor<ShopOrder> {
     Page<ShopOrder> findByCustomerCustomerId(Long customerId, Pageable page);
     Optional<ShopOrder> findByIdAndCustomerCustomerId(Long id, Long customerId);
+    long countByVoucherVoucherIdAndStatusNotIn(Long voucherId, Collection<ShopOrder.Status> statuses);
     boolean existsByCustomerCustomerIdAndStatusIn(Long customerId, Collection<ShopOrder.Status> statuses);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

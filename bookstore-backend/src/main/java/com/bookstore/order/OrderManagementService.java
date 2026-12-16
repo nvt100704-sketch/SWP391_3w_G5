@@ -51,10 +51,12 @@ public class OrderManagementService {
         // Escape LIKE wildcards so user input is treated literally.
         String pattern = "%" + term.toLowerCase(Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        Long orderId = parseOrderId(term);
+        Long orderId = OrderCode.findId(term);
         return (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
-            if (filter != null) predicates.add(cb.equal(root.get("status"), filter));
+            if (filter == Status.PENDING_CONFIRMATION) predicates.add(root.get("status").in(Status.PENDING_CONFIRMATION, Status.PENDING_PAYMENT));
+            else if (filter == Status.CANCELED) predicates.add(root.get("status").in(Status.CANCELED, Status.PAYMENT_EXPIRED));
+            else if (filter != null) predicates.add(cb.equal(root.get("status"), filter));
             if (!term.isEmpty()) {
                 var matches = new ArrayList<Predicate>();
                 matches.add(cb.like(cb.lower(root.get("recipientName")), pattern, '!'));
@@ -73,15 +75,6 @@ public class OrderManagementService {
             return ShopOrder.Status.valueOf(status);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái đơn hàng không hợp lệ.");
-        }
-    }
-
-    private Long parseOrderId(String term) {
-        try {
-            long id = Long.parseLong(term.startsWith("#") ? term.substring(1) : term);
-            return id > 0 ? id : null;
-        } catch (NumberFormatException ex) {
-            return null;
         }
     }
 
@@ -122,8 +115,10 @@ public class OrderManagementService {
                 orderService.completeCancellation(order); // releases reserved inventory
                 payment.status = OrderPayment.Status.FAILED;
             }
-            case SHIPPING -> orderService.markShipped(order); // consumes reserved + on-hand once
+            case SHIPPING -> orderService.markShipped(order.id); // consumes reserved + on-hand once
             case DELIVERED -> {
+                // A direct confirmed -> delivered transition must still export stock exactly once.
+                if (order.status == Status.CONFIRMED) orderService.markShipped(order.id);
                 order.status = Status.DELIVERED;
                 order.deliveredAt = now;
                 if (order.paymentMethod == ShopOrder.Method.COD && payment.status == OrderPayment.Status.PENDING) {
@@ -142,7 +137,7 @@ public class OrderManagementService {
     }
 
     // VNPay confirmation/expiry belong to the existing gateway; no manual payment or refund.
-    // Staff can cancel unpaid COD orders only before stock is shipped.
+    // Admin/Staff can cancel unpaid COD orders only while awaiting confirmation.
     private List<Status> allowedStatuses(ShopOrder order, OrderPayment payment) {
         if (payment == null || payment.method != order.paymentMethod) return List.of();
         boolean cod = order.paymentMethod == ShopOrder.Method.COD;
@@ -150,8 +145,7 @@ public class OrderManagementService {
         boolean paid = payment.status == OrderPayment.Status.PAID;
         return switch (order.status) {
             case PENDING_CONFIRMATION -> unpaidCod ? List.of(Status.CONFIRMED, Status.CANCELED) : List.of();
-            case CONFIRMED -> unpaidCod ? List.of(Status.SHIPPING, Status.CANCELED)
-                    : !cod && paid ? List.of(Status.SHIPPING) : List.of();
+            case CONFIRMED -> unpaidCod || paid ? List.of(Status.SHIPPING, Status.DELIVERED) : List.of();
             case SHIPPING -> unpaidCod || paid ? List.of(Status.DELIVERED) : List.of();
             default -> List.of();
         };

@@ -91,7 +91,7 @@ public class VnpayGateway {
     }
 
     URI resultLocation(Long orderId) {
-        return URI.create(frontendUrl + (orderId == null ? "/orders" : "/orders/" + orderId + "?payment=return"));
+        return URI.create(frontendUrl + (orderId == null ? "/customer/orders" : "/customer/orders/" + orderId + "?payment=return"));
     }
 
     enum Outcome { PAID, UNPAID, UNKNOWN }
