@@ -20,15 +20,16 @@ Dừng backend, sao lưu nếu có dữ liệu quan trọng, pull code rồi ch�
 | /customer/notifications | Chỉ có tiêu đề chờ tích hợp |
 | /cart | Số đỏ trên Header đếm dòng sản phẩm, không cộng số lượng. GET /api/cart/count không điều chỉnh giỏ |
 | /staff/inventory và /admin/inventory | Tra cứu theo tên hoặc mã. Hàng đang bán có 1–9 đơn vị khả dụng được đánh dấu sắp hết, 0 là hết hàng |
-| /staff/inventory/receipts và /admin/inventory/receipts | Danh sách phiếu. Thêm /new để lập, /:id để xem |
+| /staff/inventory/receipts và /admin/inventory/receipts | Staff chỉ tìm và xem phiếu do mình lập. Admin xem tất cả phiếu. Thêm /new để lập, /:id để xem |
 | /admin/inventory/receipts/:id/review | Chỉ Admin duyệt, kể cả phiếu mình tạo |
-| /admin/inventory/history | Admin tra theo sản phẩm, loại biến động, ngày, phiếu hoặc đơn |
+| /staff/inventory/history | Staff xem hoạt động và số lượng của cả kho. API ẩn mã phiếu, mã đơn và chặn lọc theo hai mã này |
+| /admin/inventory/history | Admin tra theo sản phẩm, hoạt động, ngày, phiếu hoặc đơn |
 
 ## Quy tắc và điểm tích hợp
 
 Một cửa hàng dùng một số dư inventory cho mỗi sản phẩm. Sản phẩm mới INACTIVE. Nhập kho không thay đổi quyền mở bán. Sản phẩm ACTIVE hết hàng vẫn hiển thị mờ. Ngừng bán bảo toàn lịch sử.
 
-inventory_receipts lưu người lập, thông tin chứng từ, trạng thái và người duyệt. inventory_receipt_items lưu từng sản phẩm, số giao, đơn giá, số nhận và lý do trả. Chỉ người lập được hủy PENDING. Khi duyệt phải xử lý đủ từng dòng, số nhận từ 0 đến số giao. Nhận thiếu cần lý do. Tổng dự kiến tính theo số giao, tổng thực nhận tính theo số nhận. APPROVED nhận đủ, PARTIALLY_APPROVED nhận một phần, REJECTED không nhận gì. Phiếu đã xử lý không duyệt lại.
+inventory_receipts lưu người lập, thông tin chứng từ, trạng thái và người duyệt. inventory_receipt_items lưu từng sản phẩm, số giao, đơn giá, số nhận và lý do trả. Chỉ người lập được hủy PENDING. Khi duyệt phải xử lý đủ từng dòng, số nhận từ 0 đến số giao. Nhận thiếu cần lý do. Đơn giá nhập là số nguyên dương tính bằng đồng. Tổng tiền ban đầu tính theo số lượng được giao. Tổng tiền sau duyệt tính theo số lượng đạt chuẩn nhập kho. APPROVED nhận đủ, PARTIALLY_APPROVED nhận một phần, REJECTED không nhận gì. Phiếu đã xử lý không duyệt lại.
 
 inventory_movements ghi chênh lệch và số dư sau giao dịch. Tồn khả dụng bằng tồn thực tế trừ phần đang giữ. Giỏ hàng không giữ chỗ.
 
@@ -45,7 +46,7 @@ Nhóm Order gọi markShipped trong luồng bàn giao, tránh trừ kho thêm �
 ## Kiểm tra khi tích hợp
 
 1. Lập phiếu hai sản phẩm. Kiểm tra chưa tăng tồn. Staff không thể duyệt. Người khác không thể hủy.
-2. Nhận 7/10 với đơn giá 10.000 đồng, ghi lý do trả 3. Dòng này có giá trị thực nhận 70.000 đồng. Duyệt đồng thời hai lần chỉ ghi một lần.
+2. Nhận 7/10 với đơn giá 10.000 đồng, ghi lý do trả 3. Dòng này có giá trị hàng nhập 70.000 đồng. Duyệt đồng thời hai lần chỉ ghi một lần.
 3. Kiểm tra hàng ngừng bán vẫn ẩn sau khi nhập. Mở bán thủ công, kiểm tra lọc sắp hết và hiển thị hết hàng khi khả dụng bằng 0.
 4. Đặt COD rồi hủy, số dư phải trở về ban đầu. Với đơn khác đã xác nhận, bàn giao làm giảm tồn thực tế và giữ chỗ cùng lượng, khả dụng không giảm lần nữa.
 5. Khi có môi trường VNPay, kiểm tra thanh toán thành công, hết hạn, callback lặp và yêu cầu hủy đang chờ đối soát.

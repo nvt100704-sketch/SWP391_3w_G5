@@ -41,7 +41,7 @@ export interface Receipt {
 }
 
 export const receiptLabels: Record<string, string> = {
-  PENDING: 'Chờ kiểm nhận', APPROVED: 'Đã nhận đủ', PARTIALLY_APPROVED: 'Nhận một phần',
+  PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt toàn bộ', PARTIALLY_APPROVED: 'Đã duyệt một phần',
   REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy',
 };
 

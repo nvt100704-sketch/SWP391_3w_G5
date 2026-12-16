@@ -54,7 +54,7 @@ export function InventoryPage() {
       {result && <>
         <p>{result.totalElements} sản phẩm</p>
         <div className="bs-management-table"><table>
-          <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Thực tế</th><th>Đã giữ</th><th>Khả dụng</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn kho</th><th>Đang giữ cho đơn hàng</th><th>Có thể bán</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
           <tbody>{result.content.map(item => {
             const level = item.status !== 'ACTIVE' ? 'off' : !item.availableQuantity ? 'empty' : item.availableQuantity < 10 ? 'low' : 'ok';
             return <tr key={item.productId}><td>#{item.productId}</td><td>{item.name}</td>

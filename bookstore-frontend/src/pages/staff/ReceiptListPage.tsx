@@ -4,10 +4,12 @@ import { dateTime, inventoryApi, money, Page, Receipt, receiptLabels } from '../
 import { AdminLayout } from '../../components/AdminLayout';
 import { Button } from '../../components/Button';
 import { Alert } from '../../components/Alert';
+import { authStorage } from '../../utils/authStorage';
 import { StockPager } from './InventoryPage';
 import { productManagementError } from '../../api/productManagementApi';
 
 export function ReceiptListPage() {
+  const admin = authStorage.getUser()?.role === 'ADMIN';
   const [params, setParams] = useSearchParams();
   const keyword = params.get('keyword') || '';
   const status = params.get('status') || '';
@@ -23,7 +25,7 @@ export function ReceiptListPage() {
     });
     return () => controller.abort();
   }, [keyword, status, page]);
-  return <AdminLayout title="Phiếu nhập kho">
+  return <AdminLayout title={admin ? 'Phiếu nhập kho' : 'Phiếu nhập của tôi'}>
     <div className="bs-management"><section className="bs-management-card">
       <div className="bs-management-heading"><h2>Danh sách phiếu</h2>
         <Link className="btn btn-primary btn-md" to="new">Tạo phiếu nhập</Link></div>
@@ -42,10 +44,11 @@ export function ReceiptListPage() {
       {result && !result.totalElements && <p>Không tìm thấy phiếu nhập.</p>}
       {result && result.totalElements > 0 && <>
         <div className="bs-management-table"><table>
-          <thead><tr><th>Phiếu</th><th>Ngày lập</th><th>Người tạo</th><th>Dự kiến</th><th>Thực nhận</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+          <thead><tr><th>Phiếu</th><th>Ngày lập</th>{admin && <th>Người tạo</th>}<th>Tổng tiền ban đầu</th><th>Tổng tiền sau duyệt</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
           <tbody>{result.content.map(row => <tr key={row.id}>
-            <td>PN{row.id}</td><td>{dateTime(row.createdAt)}</td><td>{row.creator}</td>
-            <td>{money(row.expectedTotal)}</td><td>{money(row.acceptedTotal)}</td><td>{receiptLabels[row.status]}</td>
+            <td>PN{row.id}</td><td>{dateTime(row.createdAt)}</td>{admin && <td>{row.creator}</td>}
+            <td>{money(row.expectedTotal)}</td><td>{money(row.acceptedTotal)}</td>
+            <td><span className="bs-management-status" data-status={row.status}>{receiptLabels[row.status]}</span></td>
             <td><Link className="btn btn-outline-brand btn-sm" to={String(row.id)}>Xem</Link></td>
           </tr>)}</tbody>
         </table></div>

@@ -56,19 +56,19 @@ export function ReceiptDetailPage({ review = false }: { review?: boolean }) {
     try {
       if (cancel) await inventoryApi.cancel(receipt.id);
       else await inventoryApi.review(receipt.id, items);
-      navigate(base + '/' + id, { replace: true, state: { message: cancel ? 'Đã hủy phiếu.' : 'Đã hoàn tất kiểm nhận.' } });
+      navigate(base + '/' + id, { replace: true, state: { message: cancel ? 'Đã hủy phiếu.' : 'Đã xử lý phiếu nhập.' } });
     } catch (e) {
       setError(productManagementError(e, 'Không cập nhật được phiếu.'));
     } finally { setBusy(false); }
   }
 
-  return <AdminLayout title={(editing ? 'Kiểm nhận PN' : 'Chi tiết phiếu PN') + id}>
+  return <AdminLayout title={(editing ? 'Duyệt phiếu PN' : 'Chi tiết phiếu PN') + id}>
     <div className="bs-management">
       {!receipt && (error ? <Alert type="error" message={error} /> : <p>Đang tải phiếu...</p>)}
       {receipt && <form className="bs-management-card" onSubmit={e => { e.preventDefault(); if (editing) void submit(false); }}>
         {state?.message && <Alert type="success" message={state.message} />}
-        <div className="bs-management-heading"><h2>{receiptLabels[receipt.status]}</h2>
-          {admin && pending && !review && <Link className="btn btn-md btn-primary" to="review">Kiểm nhận</Link>}</div>
+        <div className="bs-management-heading"><span className="bs-management-status" data-status={receipt.status}>{receiptLabels[receipt.status]}</span>
+          {admin && pending && !review && <Link className="btn btn-md btn-primary" to="review">Duyệt phiếu</Link>}</div>
         <div className="bs-management-fields">
           <p>Người tạo: {receipt.creator}</p><p>Ngày lập: {dateTime(receipt.createdAt)}</p>
           <p>Nhà cung cấp: {receipt.supplierName || '—'}</p><p>Hóa đơn: {receipt.invoiceNumber || '—'}</p>
@@ -77,7 +77,8 @@ export function ReceiptDetailPage({ review = false }: { review?: boolean }) {
         </div>
         {receipt.note && <p>Ghi chú: {receipt.note}</p>}
         <div className="bs-management-table stock-lines"><table>
-          <thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>Giao</th><th>Nhận</th><th>Trả</th><th>Lý do trả</th><th>Thực nhận</th></tr></thead>
+          <thead><tr><th>Sản phẩm</th><th>Đơn giá nhập</th><th>Số lượng được giao</th>
+            <th>Số lượng đạt chuẩn nhập kho</th><th>Số lượng trả lại</th><th>Lý do trả lại</th><th>Giá trị hàng nhập</th></tr></thead>
           <tbody>{receipt.items.map(item => {
             const draft = decisions[item.productId];
             const count = editing ? Number(draft.quantity) : item.acceptedQuantity;
@@ -86,7 +87,7 @@ export function ReceiptDetailPage({ review = false }: { review?: boolean }) {
               ({ ...current, [item.productId]: { ...draft, ...patch } }));
             return <tr key={item.productId}>
               <td>{item.name}</td><td>{money(item.unitCost)}</td><td>{item.deliveredQuantity}</td>
-              <td>{editing ? <input className="bs-input" aria-label={'Nhận ' + item.name} required disabled={busy}
+              <td>{editing ? <input className="bs-input" aria-label={'Số lượng đạt chuẩn nhập kho của ' + item.name} required disabled={busy}
                 type="number" min={0} max={item.deliveredQuantity} step={1} value={draft.quantity}
                 onChange={e => change({ quantity: e.target.value })} /> : count ?? '—'}</td>
               <td>{returned ?? '—'}</td>
@@ -98,10 +99,10 @@ export function ReceiptDetailPage({ review = false }: { review?: boolean }) {
           })}</tbody>
         </table></div>
         <div className="stock-totals">
-          <span>Tổng dự kiến {money(receipt.expectedTotal)}</span>
+          <span>Tổng tiền ban đầu {money(receipt.expectedTotal)}</span>
           {accepted != null && receipt.expectedTotal != null && <>
-            <span>Giá trị trả {money(receipt.expectedTotal - accepted)}</span>
-            <span>Tổng thực nhận {money(accepted)}</span>
+            <span>Giá trị hàng trả lại {money(receipt.expectedTotal - accepted)}</span>
+            <span>Tổng giá trị hàng nhập {money(accepted)}</span>
           </>}
         </div>
         {error && <Alert type="error" message={error} />}
