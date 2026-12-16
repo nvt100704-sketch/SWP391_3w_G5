@@ -11,15 +11,13 @@ interface AdminLayoutProps {
 interface NavItem {
   to: string;
   label: string;
-  adminOnly?: boolean;
   icon: React.ReactNode;
 }
 
-const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
+const NAV_ITEMS: NavItem[] = [
   {
-    to: `${basePath}/dashboard`,
+    to: '/admin/dashboard',
     label: 'Tổng quan',
-    adminOnly: true,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="3" width="7" height="9" rx="1" />
@@ -30,7 +28,7 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/orders`,
+    to: '/admin/orders',
     label: 'Đơn hàng',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -41,7 +39,7 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/products`,
+    to: '/admin/products',
     label: 'Sản phẩm',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -50,7 +48,7 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/categories`,
+    to: '/admin/categories',
     label: 'Danh mục',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -60,7 +58,7 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/inventory`,
+    to: '/admin/inventory',
     label: 'Tồn kho',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -72,9 +70,8 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/vouchers`,
+    to: '/admin/vouchers',
     label: 'Mã giảm giá',
-    adminOnly: true,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
@@ -85,9 +82,8 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/users`,
+    to: '/admin/users',
     label: 'Tài khoản',
-    adminOnly: true,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -98,7 +94,7 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
-    to: `${basePath}/reviews`,
+    to: '/admin/reviews',
     label: 'Đánh giá',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -113,11 +109,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
   const navigate = useNavigate();
   const user = authStorage.getUser();
   const [loggingOut, setLoggingOut] = useState(false);
-
-  const isStaff = user?.role === 'STAFF';
-  const basePath: '/admin' | '/staff' = isStaff ? '/staff' : '/admin';
-  const homePath = isStaff ? '/staff/orders' : '/admin/dashboard';
-  const navItems = buildNavItems(basePath).filter((item) => !(isStaff && item.adminOnly));
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -145,7 +136,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
           }}
         >
           <Link
-            to={homePath}
+            to="/admin/dashboard"
             style={{
               fontFamily: 'var(--font-brand)',
               fontSize: '20px',
@@ -168,12 +159,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
               fontWeight: 700,
             }}
           >
-            {isStaff ? 'Nhân viên' : 'Quản trị'}
+            {user?.role === 'STAFF' ? 'Nhân viên' : 'Quản trị'}
           </span>
         </div>
 
         <nav
-          aria-label={isStaff ? 'Điều hướng nhân viên' : 'Điều hướng quản trị'}
+          aria-label="Điều hướng quản trị"
           style={{
             flex: 1,
             padding: '12px 10px',
@@ -183,13 +174,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
             overflowY: 'auto',
           }}
         >
-          {navItems.map((item) => {
-            const isActive =
-              location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+          {NAV_ITEMS.map((item) => {
+            const to = user?.role === 'STAFF' && ['/admin/products', '/admin/orders'].includes(item.to)
+              ? item.to.replace('/admin/', '/staff/') : item.to;
+            const isActive = location.pathname === to || location.pathname.startsWith(`${to}/`);
             return (
               <Link
                 key={item.to}
-                to={item.to}
+                to={to}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -223,16 +215,21 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
             type="button"
             disabled={loggingOut}
             onClick={handleLogout}
-            className="btn btn-md"
             style={{
               width: '100%',
-              justifyContent: 'flex-start',
+              display: 'flex',
+              alignItems: 'center',
               gap: '10px',
-              padding: '0 12px',
+              padding: '10px 12px',
+              borderRadius: '6px',
+              border: 'none',
               backgroundColor: 'rgba(255, 255, 255, 0.08)',
               color: '#FFFFFF',
-              borderColor: 'transparent',
+              fontFamily: 'var(--font-brand)',
               fontSize: '13px',
+              fontWeight: 600,
+              cursor: loggingOut ? 'not-allowed' : 'pointer',
+              opacity: loggingOut ? 0.65 : 1,
             }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -287,7 +284,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
                 fontWeight: 700,
               }}
             >
-              {isStaff ? 'Nhân viên' : 'Quản trị viên'}
+              {user?.role === 'STAFF' ? 'Nhân viên' : 'Quản trị viên'}
             </span>
           </div>
         </header>
