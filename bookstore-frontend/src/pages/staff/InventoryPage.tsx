@@ -64,7 +64,7 @@ export const InventoryPage: React.FC = () => {
         <label className="bs-management-field">Tìm sản phẩm
           <input className="bs-input" name="keyword" type="search" maxLength={255} placeholder="Tên hoặc mã sản phẩm" />
         </label>
-        <Button type="submit" style={{ width: 'auto' }}>Tìm kiếm</Button>
+        <Button type="submit">Tìm kiếm</Button>
       </form>
       {notice && <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 30 }}><Alert type="success" message={notice} /></div>}
       <dialog ref={dialogRef} aria-labelledby="import-title" onCancel={(event) => { event.preventDefault(); if (!saving) setSelected(undefined); }} style={{ width: 'min(460px, calc(100% - 32px))', padding: '24px', border: '1px solid var(--color-border-subtle)', borderRadius: '10px', boxShadow: '0 12px 48px #0003' }}>
@@ -74,8 +74,8 @@ export const InventoryPage: React.FC = () => {
         <label>Số lượng nhập <input className="bs-input" type="number" name="quantity" min="1" max="2147483647" step="1" required /></label>
         <label>Ghi chú <input className="bs-input" name="note" /></label>
         <div style={{ display: 'flex', gap: '10px' }}>
-          <Button type="submit" loading={saving} style={{ width: 'auto' }}>Lưu phiếu nhập</Button>
-          <Button type="button" variant="secondary" disabled={saving} style={{ width: 'auto' }} onClick={() => setSelected(undefined)}>Hủy</Button>
+          <Button type="submit" loading={saving}>Lưu phiếu nhập</Button>
+          <Button type="button" variant="outline-neutral" disabled={saving} onClick={() => setSelected(undefined)}>Hủy</Button>
         </div>
       </form>}
       </dialog>
@@ -87,13 +87,13 @@ export const InventoryPage: React.FC = () => {
           <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Khả dụng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{result.content.map(item => <tr key={item.productId}>
             <td>#{item.productId}</td><td>{item.name}</td><td>{item.onHandQuantity}</td><td>{item.reservedQuantity}</td>
-            <td>{item.availableQuantity}</td><td>{productStatusLabel(item.status)}</td><td><Button type="button" variant="secondary" style={{ width: 'auto' }} onClick={() => { setSelected(item); setNotice(''); setError(''); }}>Nhập kho</Button></td>
+            <td>{item.availableQuantity}</td><td>{productStatusLabel(item.status)}</td><td><Button type="button" variant="outline-brand" size="sm" onClick={() => { setSelected(item); setNotice(''); setError(''); }}>Nhập kho</Button></td>
           </tr>)}</tbody>
         </table></div>}
         {result.totalPages > 1 && <nav className="bs-management-pagination" aria-label="Phân trang tồn kho">
-          <Button variant="secondary" style={{ width: 'auto' }} disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
+          <Button variant="outline-neutral" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
           <span>Trang {page + 1} / {result.totalPages}</span>
-          <Button variant="secondary" style={{ width: 'auto' }} disabled={page + 1 >= result.totalPages} onClick={() => setPage(page + 1)}>Sau</Button>
+          <Button variant="outline-neutral" size="sm" disabled={page + 1 >= result.totalPages} onClick={() => setPage(page + 1)}>Sau</Button>
         </nav>}
       </>}
     </section></div>

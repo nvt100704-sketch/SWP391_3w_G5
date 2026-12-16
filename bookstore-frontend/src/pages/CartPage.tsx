@@ -145,7 +145,7 @@ function CartContent({ customerId }: { customerId: number }) {
           <strong style={{ color: 'var(--color-action-orange)', fontSize: '18px' }}>{money(finalTotal)}</strong>
         </p>
         {appliedVoucher && <p className="cart-voucher-note">Voucher đang được xem trước trong giỏ hàng. Trang thanh toán chưa áp dụng giảm giá này.</p>}
-        <Button type="button" className="cart-checkout-button"
+        <Button type="button" fullWidth className="cart-checkout-button"
           disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
           onClick={() => navigate('/checkout')}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>

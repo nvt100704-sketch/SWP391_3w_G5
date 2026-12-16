@@ -88,7 +88,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
             {productStatuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        <Button type="submit" style={{ width: 'auto' }}>Tìm kiếm</Button>
+        <Button type="submit">Tìm kiếm</Button>
       </form>
       {error && <Alert type="error" message={error} />}
       {!data && !error && <p role="status">Đang tải danh sách sản phẩm...</p>}
@@ -112,7 +112,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
                       <td>
                         {(
                           <Link className="bs-management-link"
-                            to={{ pathname: `/staff/products/${product.productId}`, search: params.toString() }}>
+                            to={{ pathname: `/${role}/products/${product.productId}`, search: params.toString() }}>
                             {product.name}
                           </Link>
                         )}
@@ -131,10 +131,10 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
           )}
           {(data.totalPages > 1 || page > 0) && (
             <nav className="bs-management-pagination" aria-label="Phân trang sản phẩm">
-              <Button variant="secondary" style={{ width: 'auto' }} disabled={page === 0}
+              <Button variant="outline-neutral" size="sm" disabled={page === 0}
                 onClick={() => changePage(page - 1)}>Trước</Button>
               <span>Trang {page + 1} / {Math.max(1, data.totalPages)}</span>
-              <Button variant="secondary" style={{ width: 'auto' }} disabled={page + 1 >= data.totalPages}
+              <Button variant="outline-neutral" size="sm" disabled={page + 1 >= data.totalPages}
                 onClick={() => changePage(page + 1)}>Sau</Button>
             </nav>
           )}

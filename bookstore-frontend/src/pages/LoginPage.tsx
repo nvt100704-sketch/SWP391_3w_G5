@@ -142,7 +142,8 @@ export const LoginPage: React.FC = () => {
             {unverifiedEmail && (
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline-brand"
+                fullWidth
                 onClick={() =>
                   navigate('/verify-email', { state: { email: unverifiedEmail } })
                 }
@@ -201,7 +202,7 @@ export const LoginPage: React.FC = () => {
               </Link>
             </div>
 
-            <Button type="submit" loading={loading}>
+            <Button type="submit" fullWidth loading={loading}>
               Đăng nhập
             </Button>
           </form>
