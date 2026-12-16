@@ -73,7 +73,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [fetchDetail]);
 
   const isOutOfStock =
-    !product || product.status === 'OUT_OF_STOCK' || product.availableStock <= 0;
+    !product || product.status !== 'ACTIVE' || product.availableStock <= 0;
 
   const addToCart = async (buyNow = false) => {
     if (!authStorage.getToken()) { navigate('/login'); return; }

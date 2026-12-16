@@ -13,7 +13,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
 
-  const isOutOfStock = product.status === 'OUT_OF_STOCK' || product.availableStock <= 0;
+  const isOutOfStock = product.status !== 'ACTIVE' || product.availableStock <= 0;
 
   return (
     <article

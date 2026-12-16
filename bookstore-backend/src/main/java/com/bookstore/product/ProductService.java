@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @Service
 public class ProductService {
 
-    private static final List<String> VISIBLE_STATUSES = List.of("ACTIVE", "OUT_OF_STOCK");
+    private static final List<String> VISIBLE_STATUSES = List.of("ACTIVE");
     private static final int MAX_PAGE_SIZE = 48;
 
     private final ProductRepository productRepository;

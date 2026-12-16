@@ -178,7 +178,7 @@ public class DataSeeder implements CommandLineRunner {
                 new SeedProduct("Dế Mèn Phiêu Lưu Ký", "BOOK", thieuNhi, 55000, 50, "ACTIVE", "#15803D",
                         "Tô Hoài", "NXB Kim Đồng", null,
                         "Tác phẩm văn học thiếu nhi kinh điển của Việt Nam về chuyến phiêu lưu trưởng thành của chú Dế Mèn."),
-                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "OUT_OF_STOCK", "#0369A1",
+                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "ACTIVE", "#0369A1",
                         "Antoine de Saint-Exupéry", "NXB Kim Đồng", null,
                         "Kiệt tác văn học thế giới dành cho thiếu nhi và người lớn về tình bạn, tình yêu và ý nghĩa cuộc sống."),
                 new SeedProduct("Cha Giàu Cha Nghèo (Tập 1)", "BOOK", kinhTe, 125000, 24, "ACTIVE", "#991B1B",
