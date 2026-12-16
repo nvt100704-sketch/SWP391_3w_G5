@@ -1,5 +1,5 @@
 import { useEffect,useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link,useNavigate,useSearchParams } from 'react-router-dom';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
 import { customerApi, customerError, CustomerPage, CustomerRole, CustomerSummary } from '../../api/customerApi';
@@ -8,6 +8,7 @@ export const CustomerListPage = ({ role }: { role: CustomerRole }) => {
   const [params, setParams] = useSearchParams();
   const page = pageNumber(params.get('page'));
   const [result,setResult] = useState<{ key: string; data?: CustomerPage<CustomerSummary>; error?: string }>();
+  const navigate=useNavigate();
   const key = JSON.stringify([role,page]);
   const current = result?.key === key ? result : undefined;
   useEffect(()=>{
@@ -33,9 +34,9 @@ export const CustomerListPage = ({ role }: { role: CustomerRole }) => {
         <div className="cm-table-wrap"><table className="cm-table"><thead><tr>
           <th scope="col">Mã KH</th><th scope="col">Họ và tên</th><th scope="col">Email</th>
           <th scope="col">Số điện thoại</th><th scope="col">Trạng thái</th>
-        </tr></thead><tbody>{data.items.map(c=><tr key={c.customerId}>
+        </tr></thead><tbody>{data.items.map(c=><tr key={c.customerId} className="cm-customer-row" onClick={()=>navigate({pathname:`/${role}/customers/${c.customerId}`,search:params.toString()})}>
           <td className="cm-customer-id">#{c.customerId}</td>
-          <td><div className="cm-name-cell"><Avatar name={c.fullName} id={c.customerId}/><strong>{c.fullName}</strong></div></td>
+          <td><div className="cm-name-cell"><Avatar name={c.fullName} id={c.customerId}/><Link className="cm-name-link" to={{pathname:`/${role}/customers/${c.customerId}`,search:params.toString()}} onClick={e=>e.stopPropagation()}>{c.fullName}</Link></div></td>
           <td>{c.email||'—'}</td><td>{c.phone||'—'}</td><td><Badge status={c.status}/></td>
         </tr>)}</tbody></table></div>
         {!data.items.length && <div className="cm-empty">Chưa có tài khoản khách hàng.</div>}

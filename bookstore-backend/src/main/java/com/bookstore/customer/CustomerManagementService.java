@@ -42,6 +42,17 @@ public class CustomerManagementService {
                 .map(CustomerMapper::summary));
     }
 
+    @Transactional(readOnly = true)
+    public CustomerDTO.Detail detail(Authentication actor, long id, int orderPage) {
+        requireReader(actor); validateId(id); validatePage(orderPage);
+        return detailOf(customers.findByCustomerIdAndDeletedAtIsNull(id)
+                .filter(c -> FILTER_STATUSES.contains(c.getStatus())).orElseThrow(this::notFound), orderPage);
+    }
+
+    private CustomerDTO.Detail detailOf(Customer c, int orderPage) {
+        return CustomerMapper.detail(c, customers.findOrderHistory(c.getCustomerId(), PageRequest.of(orderPage, SIZE))
+                .map(CustomerMapper::order));
+    }
     private void requireReader(Authentication actor) {
         if (hasRole(actor, "ADMIN")) { requireAdmin(actor); return; }
         if (hasRole(actor, "STAFF") && staff.findByEmailIgnoreCaseAndDeletedAtIsNull(actor.getName())
@@ -58,5 +69,7 @@ public class CustomerManagementService {
     }
     private static BusinessException forbidden() { return new BusinessException("Bạn không có quyền thực hiện thao tác này.", HttpStatus.FORBIDDEN); }
     private static BusinessException bad(String text) { return new BusinessException(text, HttpStatus.BAD_REQUEST); }
+    private BusinessException notFound() { return new BusinessException("Không tìm thấy khách hàng.", HttpStatus.NOT_FOUND); }
+    private static void validateId(long id) { if (id <= 0) throw bad("Mã khách hàng không hợp lệ."); }
     private static void validatePage(int page) { if (page < 0 || page > Integer.MAX_VALUE / SIZE) throw bad("Số trang không hợp lệ."); }
 }

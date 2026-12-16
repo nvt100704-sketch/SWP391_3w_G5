@@ -5,9 +5,10 @@ export const pageNumber = (value: string | null) => {
   const number = Number(value ?? '0');
   return Number.isSafeInteger(number) && number >= 0 && number <= 214748364 ? number : 0;
 };
+export const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString('vi-VN') : '—';
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(n => n.charAt(0).toUpperCase()).join('') || '?';
-export const Avatar = ({ name, id }: { name: string; id: number }) =>
-  <span aria-hidden="true" className={`cm-avatar cm-avatar-${id % 4}`}>{initials(name)}</span>;
+export const Avatar = ({ name, large = false, id }: { name: string; large?: boolean; id: number }) =>
+  <span aria-hidden="true" className={`cm-avatar cm-avatar-${id % 4}${large ? ' cm-avatar-large' : ''}`}>{initials(name)}</span>;
 export const Badge = ({ status, label }: { status: string; label?: string }) =>
   <span className="cm-badge" data-status={status}>{label ?? accountStatusLabel(status)}</span>;
 export const PageNav = ({ page, totalPages, total, size, noun, onChange }: {

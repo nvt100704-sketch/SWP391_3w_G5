@@ -1,6 +1,9 @@
 package com.bookstore.customer;
 
 import jakarta.persistence.LockModeType;
+import com.bookstore.order.ShopOrder;
+import java.math.BigDecimal;
+import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +15,24 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface CustomerRepository extends JpaRepository<Customer, Long>, JpaSpecificationExecutor<Customer> {
+
+    Optional<Customer> findByCustomerIdAndDeletedAtIsNull(Long customerId);
+
+    interface OrderView {
+        Long getOrderId();
+        ShopOrder.Status getStatus();
+        ShopOrder.Method getPaymentMethod();
+        BigDecimal getTotalAmount();
+        Instant getCreatedAt();
+    }
+
+    @Query(value = """
+            select o.id as orderId, o.status as status, o.paymentMethod as paymentMethod,
+                   o.totalAmount as totalAmount, o.createdAt as createdAt
+            from ShopOrder o where o.customer.customerId = :customerId
+            order by o.createdAt desc, o.id desc
+            """, countQuery = "select count(o) from ShopOrder o where o.customer.customerId = :customerId")
+    Page<OrderView> findOrderHistory(@Param("customerId") Long customerId, Pageable pageable);
 
     boolean existsByEmailIgnoreCaseAndDeletedAtIsNull(String email);
 

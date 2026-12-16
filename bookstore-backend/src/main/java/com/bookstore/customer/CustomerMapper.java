@@ -19,8 +19,18 @@ public final class CustomerMapper {
         return new CustomerDTO.Summary(customer.getCustomerId(), customer.getFullName(),
                 maskEmail(customer.getEmail()), maskPhone(customer.getPhone()), customer.getStatus());
     }
+    public static CustomerDTO.OrderSummary order(CustomerRepository.OrderView order) {
+        return new CustomerDTO.OrderSummary(order.getOrderId(), order.getStatus().name(),
+                order.getPaymentMethod().name(), order.getTotalAmount(), order.getCreatedAt());
+    }
     public static <T> CustomerDTO.PageResponse<T> page(Page<T> result) {
         return new CustomerDTO.PageResponse<>(result.getContent(), result.getNumber(),
                 result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+    public static CustomerDTO.Detail detail(Customer customer, Page<CustomerDTO.OrderSummary> orders) {
+        var s = summary(customer);
+        return new CustomerDTO.Detail(s.customerId(), s.fullName(), s.email(), s.phone(),
+                customer.getAddress() != null && !customer.getAddress().isBlank(), s.status(),
+                customer.getCreatedAt(), page(orders));
     }
 }
