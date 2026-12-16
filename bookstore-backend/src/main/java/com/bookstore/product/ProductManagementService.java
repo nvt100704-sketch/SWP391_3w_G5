@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 
 @Service
 public class ProductManagementService {
@@ -47,6 +48,11 @@ public class ProductManagementService {
                 Sort.by(Sort.Direction.DESC, "createdAt", "productId"));
         return productService.toPagedResponse(
                 productRepository.searchManagedProducts(keyword.strip(), status.strip(), categoryId, pageable));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductCategoryOption> getProductCategories() {
+        return productRepository.findManagedProductCategories();
     }
 
     @Transactional(readOnly = true)

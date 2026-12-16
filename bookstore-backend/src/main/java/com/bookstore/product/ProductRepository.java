@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
@@ -50,4 +51,17 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
                         @Param("status") String status,
                         @Param("categoryId") Long categoryId,
                         Pageable pageable);
+    default Page<Product> searchManagedProducts(String keyword, String status, Pageable pageable) {
+        return searchManagedProducts(keyword, status, null, pageable);
+    }
+
+    @EntityGraph(attributePaths = {"category"})
+    @Query("""
+            select new com.bookstore.product.ProductCategoryOption(c.categoryId, c.name)
+            from Category c
+            where c.deletedAt is null
+                or exists (select 1 from Product p where p.category = c and p.deletedAt is null)
+            order by c.name, c.categoryId
+            """)
+    List<ProductCategoryOption> findManagedProductCategories();
 }

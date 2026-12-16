@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -25,6 +26,11 @@ public class ProductManagementController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
         return ResponseEntity.ok(productManagementService.getProducts(keyword, status, categoryId, page, size));
+    }
+
+    @GetMapping({"/staff/products/categories", "/admin/products/categories"})
+    public ResponseEntity<List<ProductCategoryOption>> getProductCategories() {
+        return ResponseEntity.ok(productManagementService.getProductCategories());
     }
 
     @GetMapping("/staff/products/{id}")
