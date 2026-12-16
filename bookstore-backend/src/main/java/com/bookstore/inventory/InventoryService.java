@@ -160,4 +160,23 @@ public class InventoryService {
         return movements.history(keyword.strip(), type, receiptId, orderId, start.atStartOfDay(),
                 end.plusDays(1).atStartOfDay(), PageRequest.of(Math.max(0, page), 12));
     }
+
+    @Transactional
+    public void reserve(Long productId, int quantity, OrderItem line) {
+        Inventory stock = lockStock(productId);
+        if (quantity <= 0 || quantity > stock.getAvailableQuantity())
+            throw new BusinessException("Sản phẩm không đủ tồn kho.", HttpStatus.CONFLICT);
+        stock.setReservedQuantity(stock.getReservedQuantity() + quantity);
+        movements.save(new InventoryMovement(stock, RESERVE, 0, quantity, null, line));
+    }
+
+    @Transactional
+    public void settleReservation(Long productId, int quantity, OrderItem line, boolean ship) {
+        Inventory stock = lockStock(productId);
+        if (quantity <= 0 || stock.getReservedQuantity() < quantity || stock.getOnHandQuantity() < quantity)
+            throw new BusinessException("Dữ liệu tồn kho của đơn hàng không nhất quán.", HttpStatus.CONFLICT);
+        stock.setReservedQuantity(stock.getReservedQuantity() - quantity);
+        if (ship) stock.setOnHandQuantity(stock.getOnHandQuantity() - quantity);
+        movements.save(new InventoryMovement(stock, ship ? EXPORT : RELEASE, ship ? -quantity : 0, -quantity, null, line));
+    }
 }
