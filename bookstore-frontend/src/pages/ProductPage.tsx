@@ -427,18 +427,8 @@ export const ProductPage: React.FC = () => {
             <button
               type="button"
               onClick={handleResetAll}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--color-border-subtle)',
-                backgroundColor: '#FFFFFF',
-                color: 'var(--color-action-orange)',
-                fontFamily: 'var(--font-brand)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="btn btn-sm btn-outline-danger"
+              style={{ width: '100%' }}
             >
               Xóa bộ lọc
             </button>
@@ -538,16 +528,7 @@ export const ProductPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleResetAll}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: 'var(--color-action-orange)',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
+                    className="btn btn-md btn-primary"
                   >
                     Xóa bộ lọc
                   </button>
@@ -555,16 +536,7 @@ export const ProductPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={fetchProducts}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: 'var(--color-action-orange)',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
+                    className="btn btn-md btn-primary"
                   >
                     Thử lại
                   </button>
@@ -607,16 +579,7 @@ export const ProductPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    backgroundColor: 'var(--color-action-orange)',
-                    color: '#FFFFFF',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className="btn btn-md btn-primary"
                 >
                   Xóa bộ lọc
                 </button>
@@ -646,16 +609,7 @@ export const ProductPage: React.FC = () => {
                     type="button"
                     disabled={data.page <= 0}
                     onClick={() => handlePageChange(data.page - 1)}
-                    style={{
-                      height: '36px',
-                      padding: '0 12px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--color-border-subtle)',
-                      backgroundColor: 'var(--color-card-bg)',
-                      color: data.page <= 0 ? 'var(--color-text-muted)' : 'var(--color-text-primary)',
-                      cursor: data.page <= 0 ? 'not-allowed' : 'pointer',
-                      fontSize: '13px',
-                    }}
+                    className="btn btn-sm btn-outline-neutral"
                   >
                     Trước
                   </button>
@@ -667,17 +621,8 @@ export const ProductPage: React.FC = () => {
                         key={idx}
                         type="button"
                         onClick={() => handlePageChange(idx)}
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '6px',
-                          border: isActive ? 'none' : '1px solid var(--color-border-subtle)',
-                          backgroundColor: isActive ? 'var(--color-action-orange)' : 'var(--color-card-bg)',
-                          color: isActive ? '#FFFFFF' : 'var(--color-text-primary)',
-                          fontWeight: isActive ? 700 : 500,
-                          fontSize: '13px',
-                          cursor: 'pointer',
-                        }}
+                        className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-neutral'}`}
+                        style={{ minWidth: '30px', padding: '0 8px' }}
                       >
                         {idx + 1}
                       </button>
@@ -688,19 +633,7 @@ export const ProductPage: React.FC = () => {
                     type="button"
                     disabled={data.page >= data.totalPages - 1}
                     onClick={() => handlePageChange(data.page + 1)}
-                    style={{
-                      height: '36px',
-                      padding: '0 12px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--color-border-subtle)',
-                      backgroundColor: 'var(--color-card-bg)',
-                      color:
-                        data.page >= data.totalPages - 1
-                          ? 'var(--color-text-muted)'
-                          : 'var(--color-text-primary)',
-                      cursor: data.page >= data.totalPages - 1 ? 'not-allowed' : 'pointer',
-                      fontSize: '13px',
-                    }}
+                    className="btn btn-sm btn-outline-neutral"
                   >
                     Sau
                   </button>

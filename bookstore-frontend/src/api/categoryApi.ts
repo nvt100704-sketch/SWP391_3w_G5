@@ -35,7 +35,7 @@ export const categoryApi = {
 
     getActiveCategories: async (): Promise<CategoryResponse[]> => {
         const response = await axiosClient.get<CategoryResponse[]>('/categories');
-        return response.data;
+        return response.data.filter((c) => c.status === 'ACTIVE');
     },
 
     createCategory: async (payload: CategoryRequest): Promise<CategoryResponse> => {
@@ -45,9 +45,14 @@ export const categoryApi = {
 
     updateCategory: async (
         id: number,
-        payload: { name: string; description?: string }
+        payload: { name: string; description?: string; status?: string }
     ) => {
         const response = await axiosClient.put(`/categories/${id}`, payload);
+        return response.data;
+    },
+
+    toggleCategoryStatus: async (id: number): Promise<CategoryResponse> => {
+        const response = await axiosClient.patch<CategoryResponse>(`/categories/${id}/status`);
         return response.data;
     },
 

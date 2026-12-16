@@ -5,8 +5,7 @@ import com.bookstore.cart.CartItemRepository;
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
-import com.bookstore.inventory.Inventory;
-import com.bookstore.inventory.InventoryRepository;
+import com.bookstore.inventory.InventoryService;
 import com.bookstore.product.ProductRepository;
 import com.bookstore.order.ShopOrder.Status;
 import org.slf4j.Logger;
@@ -31,20 +30,19 @@ public class OrderService {
     private static final BigDecimal SHIPPING_FEE = BigDecimal.valueOf(30_000);
     private static final BigDecimal MAX_ORDER_TOTAL = new BigDecimal("9999999999999.99");
     static final Duration PAYMENT_WINDOW = Duration.ofMinutes(10);
-    private static final Set<Status> OPEN_STATUSES = Set.of(Status.PENDING_PAYMENT, Status.PENDING_CONFIRMATION);
     private static final Set<String> FAILED_GATEWAY_CODES = Set.of("09", "10", "11", "12", "13", "24", "51", "65", "75", "79");
 
     private final CustomerRepository customers;
     private final CartItemRepository cartItems;
     private final ProductRepository products;
-    private final InventoryRepository inventory;
+    private final InventoryService inventory;
     private final OrderRepository orders;
     private final OrderItemRepository lines;
     private final OrderPaymentRepository payments;
     private final VnpayGateway gateway;
 
     public OrderService(CustomerRepository customers, CartItemRepository cartItems, ProductRepository products,
-                        InventoryRepository inventory, OrderRepository orders, OrderItemRepository lines,
+                        InventoryService inventory, OrderRepository orders, OrderItemRepository lines,
                         OrderPaymentRepository payments, VnpayGateway gateway) {
         this.customers = customers;
         this.cartItems = cartItems;
@@ -61,16 +59,13 @@ public class OrderService {
         var selected = selection(customer(email, false).getCustomerId());
         return quote(selected.stream().map(item -> new OrderResponse.Line(
                 item.getProduct().getProductId(), item.getProduct().getName(),
-                item.getQuantity(), item.getProduct().getSellingPrice())).toList());
+                item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList());
     }
 
     @Transactional
     public OrderResponse.Placed place(String email, CheckoutRequest request, String ip) {
         Customer customer = customer(email, true);
         Long customerId = customer.getCustomerId();
-        if (orders.existsByCustomerCustomerIdAndStatusIn(customerId, OPEN_STATUSES)) {
-            throw conflict("Bạn đang có đơn chờ thanh toán hoặc chờ xác nhận. Vui lòng xử lý đơn đó trước.");
-        }
 
         ShopOrder order = new ShopOrder();
         order.customer = customer;
@@ -92,11 +87,6 @@ public class OrderService {
             var product = products.findForUpdate(productId)
                     .orElseThrow(() -> conflict("Giỏ hàng chứa sản phẩm đã ngừng bán."));
             if (!"ACTIVE".equals(product.getStatus())) throw conflict(product.getName() + " hiện không được bán.");
-            Inventory stock = lockStock(productId);
-            if (stock.getAvailableQuantity() < item.getQuantity()) {
-                throw conflict("Sản phẩm " + product.getName() + " không đủ tồn kho.");
-            }
-            stock.setReservedQuantity(stock.getReservedQuantity() + item.getQuantity());
             orderLines.add(new OrderItem(order, product, item.getQuantity()));
         }
 
@@ -113,7 +103,9 @@ public class OrderService {
         }
 
         orders.save(order);
-        lines.saveAll(orderLines);
+        for (OrderItem line : lines.saveAll(orderLines)) {
+            inventory.reserve(line.product.getProductId(), line.quantity, line);
+        }
         var payment = new OrderPayment(order, online ? newReference() : null, order.createdAt);
         payments.save(payment);
         cartItems.deleteAll(selected);
@@ -250,29 +242,23 @@ public class OrderService {
     // Call from the staff order transaction when a confirmed order is handed to the carrier.
     @Transactional
     public void markShipped(Long orderId) {
-        ShopOrder order = orders.findForUpdate(orderId).orElseThrow(this::notFound);
+        markShipped(orders.findForUpdate(orderId).orElseThrow(this::notFound));
+    }
+
+    // Caller must already hold the order lock in its transaction.
+    void markShipped(ShopOrder order) {
         if (order.status != Status.CONFIRMED) throw conflict("Chỉ đơn đã xác nhận mới được chuyển sang vận chuyển.");
-        changeReservedStock(orderId, true);
+        changeReservedStock(order.id, true);
         order.status = Status.SHIPPING;
     }
 
     private void changeReservedStock(Long orderId, boolean ship) {
         for (OrderItem line : lines.findByOrderIdOrderByProductProductIdAsc(orderId)) {
-            Inventory stock = lockStock(line.product.getProductId());
-            if (stock.getReservedQuantity() < line.quantity || (ship && stock.getOnHandQuantity() < line.quantity)) {
-                throw conflict("Dữ liệu tồn kho của đơn hàng không nhất quán.");
-            }
-            stock.setReservedQuantity(stock.getReservedQuantity() - line.quantity);
-            if (ship) stock.setOnHandQuantity(stock.getOnHandQuantity() - line.quantity);
+            inventory.settleReservation(line.product.getProductId(), line.quantity, line, ship);
         }
     }
 
-    private Inventory lockStock(Long productId) {
-        return inventory.findForUpdate(productId)
-                .orElseThrow(() -> conflict("Sản phẩm chưa có dữ liệu tồn kho."));
-    }
-
-    private void completeCancellation(ShopOrder order) {
+    void completeCancellation(ShopOrder order) {
         changeReservedStock(order.id, false);
         order.status = Status.CANCELED;
         order.canceledAt = Instant.now();
@@ -329,10 +315,10 @@ public class OrderService {
     }
 
     private OrderResponse.Line toLine(OrderItem line) {
-        return new OrderResponse.Line(line.product.getProductId(), line.productName, line.quantity, line.unitPrice);
+        return new OrderResponse.Line(line.product.getProductId(), line.productName, line.quantity, line.unitPrice, line.product.getImageUrl());
     }
 
-    private OrderResponse summary(ShopOrder order) {
+    OrderResponse summary(ShopOrder order) {
         String paymentStatus = order.status == Status.CANCELED
                 && payments.existsByOrderIdAndStatus(order.id, OrderPayment.Status.PAID)
                 ? OrderPayment.Status.PAID.name()
@@ -343,9 +329,9 @@ public class OrderService {
                 canRetryPayment(order), cancellationPending(order), cancelDisabledReason == null, cancelDisabledReason);
     }
 
-    private OrderResponse.Detail toDetail(ShopOrder order) {
+    OrderResponse.Detail toDetail(ShopOrder order) {
         return new OrderResponse.Detail(summary(order), order.recipientName, order.recipientPhone, order.shippingAddress,
-                order.subtotal, order.shippingFee, order.confirmedAt, order.deliveredAt, order.canceledAt, order.cancelReason,
+                order.subtotal, order.shippingFee, order.voucherDiscount, order.confirmedAt, order.deliveredAt, order.canceledAt, order.cancelReason,
                 lines.findByOrderIdOrderByProductProductIdAsc(order.id).stream().map(this::toLine).toList());
     }
 

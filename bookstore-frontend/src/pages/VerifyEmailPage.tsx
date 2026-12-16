@@ -231,7 +231,7 @@ export const VerifyEmailPage: React.FC = () => {
           {successMessage ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <Alert type="success" message={successMessage} />
-              <Button type="button" onClick={() => navigate('/login')}>
+              <Button type="button" fullWidth onClick={() => navigate('/login')}>
                 Đi tới đăng nhập
               </Button>
             </div>
@@ -306,7 +306,7 @@ export const VerifyEmailPage: React.FC = () => {
                 )}
               </div>
 
-              <Button type="submit" loading={loading}>
+              <Button type="submit" fullWidth loading={loading}>
                 Xác nhận
               </Button>
             </form>

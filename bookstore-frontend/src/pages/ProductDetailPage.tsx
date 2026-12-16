@@ -8,6 +8,7 @@ import { authStorage } from '../utils/authStorage';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
+import { ProductReviewSection } from '../components/ProductReviewSection';
 import { ProductVoucherSection } from '../components/ProductVoucherSection';
 import { Alert } from '../components/Alert';
 
@@ -72,7 +73,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [fetchDetail]);
 
   const isOutOfStock =
-    !product || product.status === 'OUT_OF_STOCK' || product.availableStock <= 0;
+    !product || product.status !== 'ACTIVE' || product.availableStock <= 0;
 
   const addToCart = async (buyNow = false) => {
     if (!authStorage.getToken()) { navigate('/login'); return; }
@@ -621,6 +622,9 @@ export const ProductDetailPage: React.FC = () => {
                   )}
                 </section>
               )}
+
+              {/* UC-14: Product Reviews & Customer Feedback */}
+              <ProductReviewSection productId={product.productId} />
 
               {/* Related Products Section */}
               {related.length > 0 && (

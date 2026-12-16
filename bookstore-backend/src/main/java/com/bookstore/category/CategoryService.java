@@ -83,9 +83,29 @@ public class CategoryService {
 
         category.setName(trimmedName);
         category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
+        if (request.getStatus() != null && !request.getStatus().isBlank()) {
+            String normalizedStatus = request.getStatus().trim().toUpperCase();
+            if (!"ACTIVE".equals(normalizedStatus) && !"INACTIVE".equals(normalizedStatus)) {
+                throw new BusinessException("Trạng thái danh mục không hợp lệ.", HttpStatus.BAD_REQUEST);
+            }
+            category.setStatus(normalizedStatus);
+        }
 
         Category updated = categoryRepository.save(category);
         return toResponse(updated);
+    }
+
+    @Transactional
+    public CategoryResponse toggleStatus(Long id) {
+        Category category = categoryRepository.findById(id)
+                .filter(c -> c.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+
+        String nextStatus = "ACTIVE".equalsIgnoreCase(category.getStatus()) ? "INACTIVE" : "ACTIVE";
+        category.setStatus(nextStatus);
+
+        Category saved = categoryRepository.save(category);
+        return toResponse(saved);
     }
 
     @Transactional

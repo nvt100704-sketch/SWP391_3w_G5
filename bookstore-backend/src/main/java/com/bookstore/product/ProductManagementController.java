@@ -57,10 +57,4 @@ public class ProductManagementController {
     public ResponseEntity<ProductDetailResponse> create(@Valid @RequestBody SaveProductRequest request, Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(productManagementService.create(request, principal.getName()));
     }
-
-    @DeleteMapping("/admin/products/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        productManagementService.delete(id);
-        return ResponseEntity.noContent().build();
-    }
 }

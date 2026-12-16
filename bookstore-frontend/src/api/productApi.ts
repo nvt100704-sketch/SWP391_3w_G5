@@ -4,6 +4,7 @@ export interface CategoryItem {
   categoryId: number;
   name: string;
   description: string | null;
+  status?: string;
   productCount: number;
 }
 
@@ -39,7 +40,7 @@ export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc' | 'name_as
 export const productApi = {
   getCategories: async (): Promise<CategoryItem[]> => {
     const response = await axiosClient.get<CategoryItem[]>('/categories');
-    return response.data;
+    return response.data.filter((c) => !c.status || c.status === 'ACTIVE');
   },
 
   getProducts: async (params?: {
