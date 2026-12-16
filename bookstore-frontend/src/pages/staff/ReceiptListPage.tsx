@@ -25,16 +25,17 @@ export function ReceiptListPage() {
     });
     return () => controller.abort();
   }, [keyword, status, page]);
-  return <AdminLayout title={admin ? 'Phiếu nhập kho' : 'Phiếu nhập của tôi'}>
+  const title = admin ? 'Danh sách tất cả phiếu nhập' : 'Danh sách phiếu nhập';
+  return <AdminLayout title={title}>
     <div className="bs-management"><section className="bs-management-card">
-      <div className="bs-management-heading"><h2>Danh sách phiếu</h2>
+      <div className="bs-management-heading"><h2>{title}</h2>
         <Link className="btn btn-primary btn-md" to="new">Tạo phiếu nhập</Link></div>
       <form className="bs-management-toolbar" key={keyword + status} onSubmit={e => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         setParams({ keyword: String(data.get('keyword')).trim(), status: String(data.get('status')) });
       }}>
-        <label className="bs-management-field">Tìm phiếu<input className="bs-input" name="keyword" defaultValue={keyword} placeholder="Số phiếu, hóa đơn, nhà cung cấp" /></label>
+        <label className="bs-management-field">Tìm phiếu<input className="bs-input" name="keyword" defaultValue={keyword} placeholder="Mã phiếu hoặc ghi chú" /></label>
         <label className="bs-management-field">Trạng thái<select className="bs-input" name="status" defaultValue={status}>
           <option value="">Tất cả</option>{Object.entries(receiptLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
         </select></label>
