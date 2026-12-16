@@ -1,38 +1,67 @@
 package com.bookstore.inventory;
 
-import org.springframework.data.domain.Page;
 import jakarta.validation.Valid;
-import org.springframework.security.core.Authentication;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/inventory")
 public class InventoryController {
-    private final InventoryService inventoryService;
+    private final InventoryService service;
 
-    public InventoryController(InventoryService inventoryService) {
-        this.inventoryService = inventoryService;
+    public InventoryController(InventoryService service) {
+        this.service = service;
+    }
+
+    private boolean admin(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_ADMIN"));
     }
 
     @GetMapping
     public Page<InventoryResponse> list(@RequestParam(defaultValue = "") String keyword,
-                                        @RequestParam(defaultValue = "0") int page) {
-        return inventoryService.list(keyword, page);
-    }
-    @PostMapping("/{productId}/receipts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public void importStock(@PathVariable Long productId, @Valid @RequestBody ImportStockRequest request,
-                            Authentication authentication) {
-        boolean admin = authentication.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_ADMIN"));
-        inventoryService.importStock(productId, request, authentication.getName(), admin);
+            @RequestParam(defaultValue = "ALL") String filter, @RequestParam(defaultValue = "0") int page) {
+        return service.list(keyword, filter, page);
     }
 
+    @PostMapping("/receipts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Long create(@Valid @RequestBody CreateReceiptRequest request, Authentication auth) {
+        return service.create(request, auth.getName(), admin(auth));
+    }
+
+    @GetMapping("/receipts")
+    public Page<ReceiptResponse> receipts(@RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) InventoryReceipt.Status status,
+            @RequestParam(defaultValue = "0") int page, Authentication auth) {
+        return service.receipts(keyword, status, page, auth.getName(), admin(auth));
+    }
+
+    @GetMapping("/receipts/{id}")
+    public ReceiptResponse detail(@PathVariable Long id, Authentication auth) {
+        return service.detail(id, auth.getName(), admin(auth));
+    }
+
+    @PatchMapping("/receipts/{id}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancel(@PathVariable Long id, Authentication auth) {
+        service.cancel(id, auth.getName(), admin(auth));
+    }
+
+    @PatchMapping("/receipts/{id}/review")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void review(@PathVariable Long id, @Valid @RequestBody ReviewReceiptRequest request, Authentication auth) {
+        service.review(id, request, auth.getName());
+    }
+
+    @GetMapping("/movements")
+    public Page<InventoryMovementRepository.Entry> history(@RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) InventoryMovement.Type type,
+            @RequestParam(required = false) Long receiptId, @RequestParam(required = false) Long orderId,
+            @RequestParam(defaultValue = "1900-01-01") LocalDate start, @RequestParam(defaultValue = "9999-12-30") LocalDate end,
+            @RequestParam(defaultValue = "0") int page, Authentication auth) {
+        return service.history(keyword, type, receiptId, orderId, start, end, page, auth.getName());
+    }
 }

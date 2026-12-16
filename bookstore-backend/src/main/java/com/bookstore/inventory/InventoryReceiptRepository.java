@@ -1,6 +1,25 @@
 package com.bookstore.inventory;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import java.util.Optional;
 
 public interface InventoryReceiptRepository extends JpaRepository<InventoryReceipt, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from InventoryReceipt r where r.id=:id")
+    Optional<InventoryReceipt> findForUpdate(Long id);
+
+    @Query("""
+        select r from InventoryReceipt r
+        where (:status is null or r.status=:status)
+          and (:keyword='' or cast(r.id as string)=:keyword
+               or locate(lower(:keyword),lower(r.supplierName))>0
+               or locate(lower(:keyword),lower(r.invoiceNumber))>0)
+        order by r.id desc
+        """)
+    Page<InventoryReceipt> search(String keyword, InventoryReceipt.Status status, Pageable pageable);
 }
