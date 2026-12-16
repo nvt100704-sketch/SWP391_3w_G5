@@ -1,6 +1,7 @@
 package com.bookstore.category;
 
 import com.bookstore.common.exception.BusinessException;
+import com.bookstore.product.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -8,9 +9,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CategoryService {
@@ -18,9 +20,11 @@ public class CategoryService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final CategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository) {
         this.categoryRepository = categoryRepository;
+        this.productRepository = productRepository;
     }
 
     @Transactional(readOnly = true)
@@ -81,15 +85,19 @@ public class CategoryService {
             throw new BusinessException("Danh mục '" + trimmedName + "' đã tồn tại.", HttpStatus.CONFLICT);
         }
 
-        category.setName(trimmedName);
-        category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
         if (request.getStatus() != null && !request.getStatus().isBlank()) {
             String normalizedStatus = request.getStatus().trim().toUpperCase();
             if (!"ACTIVE".equals(normalizedStatus) && !"INACTIVE".equals(normalizedStatus)) {
                 throw new BusinessException("Trạng thái danh mục không hợp lệ.", HttpStatus.BAD_REQUEST);
             }
+            if ("INACTIVE".equals(normalizedStatus) && "ACTIVE".equalsIgnoreCase(category.getStatus())) {
+                ensureNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+            }
             category.setStatus(normalizedStatus);
         }
+
+        category.setName(trimmedName);
+        category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
 
         Category updated = categoryRepository.save(category);
         return toResponse(updated);
@@ -102,8 +110,11 @@ public class CategoryService {
                 .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
 
         String nextStatus = "ACTIVE".equalsIgnoreCase(category.getStatus()) ? "INACTIVE" : "ACTIVE";
-        category.setStatus(nextStatus);
+        if ("INACTIVE".equals(nextStatus)) {
+            ensureNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+        }
 
+        category.setStatus(nextStatus);
         Category saved = categoryRepository.save(category);
         return toResponse(saved);
     }
@@ -114,9 +125,18 @@ public class CategoryService {
                 .filter(c -> c.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
 
-        category.setDeletedAt(java.time.LocalDateTime.now());
-        category.setStatus("INACTIVE");
-        categoryRepository.save(category);
+        ensureNoProductsInCategory(id, "Không thể xóa danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+
+        categoryRepository.delete(category);
+    }
+    
+    private void ensureNoProductsInCategory(Long categoryId, String errorMessage) {
+        long productCount = productRepository.countByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
+                categoryId,
+                List.of("ACTIVE", "INACTIVE"));
+        if (productCount > 0) {
+            throw new BusinessException(errorMessage, HttpStatus.CONFLICT);
+        }
     }
 
     private CategoryResponse toResponse(Category c) {

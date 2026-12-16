@@ -30,8 +30,7 @@ public class ProductManagementService {
             ProductRepository productRepository, ProductService productService,
             CategoryRepository categoryRepository, AdminRepository adminRepository,
             InventoryRepository inventoryRepository, BookRepository bookRepository,
-            StationeryRepository stationeryRepository
-    ) {
+            StationeryRepository stationeryRepository) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.categoryRepository = categoryRepository;
@@ -46,8 +45,7 @@ public class ProductManagementService {
         PageRequest pageable = PageRequest.of(
                 Math.max(0, page),
                 Math.min(48, Math.max(1, size)),
-                Sort.by(Sort.Direction.DESC, "createdAt", "productId")
-        );
+                Sort.by(Sort.Direction.DESC, "createdAt", "productId"));
         return productService.toPagedResponse(
                 productRepository.searchManagedProducts(keyword.strip(), status.strip(), categoryId, pageable));
     }
@@ -61,8 +59,7 @@ public class ProductManagementService {
     public ProductDetailResponse getProduct(Long id) {
         return productService.toDetailResponse(
                 productRepository.findByProductIdAndDeletedAtIsNull(id)
-                        .orElseThrow(this::productNotFound)
-        );
+                        .orElseThrow(this::productNotFound));
     }
 
     @Transactional
