@@ -83,7 +83,7 @@ export const Header: React.FC = () => {
     : user.role === 'ADMIN'
       ? '/admin/dashboard'
       : user.role === 'STAFF'
-        ? '/admin/orders'
+        ? '/staff/orders'
         : '/profile';
 
   const actionItemStyle: React.CSSProperties = {
@@ -380,14 +380,16 @@ export const Header: React.FC = () => {
               <span>Mã giảm giá</span>
             </Link>
 
-            <Link to="/cart" className="bs-header-action" style={actionItemStyle}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-              <span>Giỏ hàng</span>
-            </Link>
+            {user?.role !== 'ADMIN' && user?.role !== 'STAFF' && (
+              <Link to="/cart" className="bs-header-action" style={actionItemStyle}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="8" cy="21" r="1" />
+                  <circle cx="19" cy="21" r="1" />
+                  <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                </svg>
+                <span>Giỏ hàng</span>
+              </Link>
+            )}
 
             {user?.role === 'CUSTOMER' && (
               <Link to="/orders" className="bs-header-action"
@@ -398,6 +400,30 @@ export const Header: React.FC = () => {
                   <path d="M9 8h6M9 12h6M9 16h4" />
                 </svg>
                 <span>Đơn hàng</span>
+              </Link>
+            )}
+
+            {user?.role === 'ADMIN' && (
+              <Link to="/admin/dashboard" className="btn btn-sm btn-secondary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect width="7" height="9" x="3" y="3" rx="1" />
+                  <rect width="7" height="5" x="14" y="3" rx="1" />
+                  <rect width="7" height="9" x="14" y="12" rx="1" />
+                  <rect width="7" height="5" x="3" y="16" rx="1" />
+                </svg>
+                <span>Trang quản trị</span>
+              </Link>
+            )}
+
+            {user?.role === 'STAFF' && (
+              <Link to="/staff/orders" className="btn btn-sm btn-secondary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect width="7" height="9" x="3" y="3" rx="1" />
+                  <rect width="7" height="5" x="14" y="3" rx="1" />
+                  <rect width="7" height="9" x="14" y="12" rx="1" />
+                  <rect width="7" height="5" x="3" y="16" rx="1" />
+                </svg>
+                <span>Trang nhân viên</span>
               </Link>
             )}
 

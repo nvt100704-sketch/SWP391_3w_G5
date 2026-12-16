@@ -88,12 +88,13 @@ public class OrderManagementService {
     @Transactional(readOnly = true)
     public OrderManagementResponse.Detail detail(Authentication actor, Long id) {
         requireReader(actor);
-        return toDetail(orders.findById(id).orElseThrow(this::notFound), hasRole(actor, "STAFF"));
+        return toDetail(orders.findById(id).orElseThrow(this::notFound), true);
     }
 
     @Transactional
     public OrderManagementResponse.Detail update(Authentication actor, Long id, OrderStatusRequest request) {
-        Staff handler = requireStaff(actor);
+        requireReader(actor);
+        Staff handler = hasRole(actor, "STAFF") ? requireStaff(actor) : null;
         Status expected = parseStatus(request.expectedStatus());
         Status target = parseStatus(request.status());
         ShopOrder order = orders.findForUpdate(id).orElseThrow(this::notFound);
@@ -133,7 +134,10 @@ public class OrderManagementService {
             }
             default -> throw conflict("Trạng thái không được phép cập nhật thủ công.");
         }
-        order.staff = handler;
+        // staff_id references Staff, not Admin. Admin must never overwrite it with an Admin ID.
+        if (handler != null) order.staff = handler;
+        else org.slf4j.LoggerFactory.getLogger(OrderManagementService.class).info(
+                "Order {} status changed by ADMIN {}: {} -> {}", id, actor.getName(), expected, target);
         return toDetail(order, true);
     }
 
@@ -171,7 +175,8 @@ public class OrderManagementService {
 
     private OrderManagementResponse.Row row(ShopOrder order) {
         return new OrderManagementResponse.Row(orderService.summary(order), order.customer.getCustomerId(),
-                order.customer.getFullName(), order.recipientName, order.recipientPhone);
+                order.customer.getFullName(), order.recipientName, order.recipientPhone,
+                allowedStatuses(order, payments.findFirstByOrderIdOrderByIdDesc(order.id).orElse(null)));
     }
 
     private void requireReader(Authentication actor) {

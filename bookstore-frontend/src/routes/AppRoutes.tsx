@@ -21,6 +21,8 @@ import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
+import { StaffOrdersPage } from '../pages/staff/StaffOrdersPage';
+import { StaffOrderDetailPage } from '../pages/staff/StaffOrderDetailPage';
 import { VoucherPage } from '../pages/VoucherPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
 
@@ -86,7 +88,8 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-          <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/admin/orders" element={<StaffOrdersPage role="admin" />} />
+          <Route path="/admin/orders/:id" element={<StaffOrderDetailPage role="admin" />} />
           <Route path="/admin/products" element={<AdminProductsPage />} />
           <Route path="/admin/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
@@ -99,7 +102,8 @@ export const AppRoutes: React.FC = () => {
         {/* STAFF-only Subsystem */}
         <Route element={<StaffRoute />}>
           <Route path="/staff" element={<Navigate to="/staff/orders" replace />} />
-          <Route path="/staff/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/staff/orders" element={<StaffOrdersPage role="staff" />} />
+          <Route path="/staff/orders/:id" element={<StaffOrderDetailPage role="staff" />} />
           <Route path="/staff/products" element={<StaffProductsPage />} />
           <Route path="/staff/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/staff/categories" element={<AdminCategoryPage />} />

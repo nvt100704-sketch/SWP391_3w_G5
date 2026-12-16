@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ManagedOrderPage, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ManagedOrderPage, ManagedOrderRow, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
 import { productManagementError } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
-import { orderDate, orderMoney, orderStatusLabel, orderStatusLabels, paymentName } from '../orderFormatting';
+import { OrderStatusBadge } from '../../components/OrderDetailSections';
+import { OrderStatusEditor } from '../../components/OrderStatusEditor';
+import '../OrderPages.css';
+import { orderDate, orderMoney, orderStatusLabels, paymentLabels, paymentName } from '../orderFormatting';
 
 export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role }) => {
   const { search } = useLocation();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<ManagedOrderRow>();
+  const [success, setSuccess] = useState('');
   const [params, setParams] = useSearchParams();
   const number = Number(params.get('page') ?? 0);
   const page = Number.isSafeInteger(number) ? Math.max(0, Math.min(number, 100000)) : 0;
@@ -69,9 +75,9 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
 
   return (
     <AdminLayout title="Quản lý đơn hàng">
-      <div className="bs-management">
-        <section className="bs-management-card" aria-busy={loading}>
-          <div className="bs-management-heading">
+      <div className="order-management order-detail-shared">
+        <section className="order-card" aria-busy={loading}>
+          <div className="order-heading">
             <div>
               <h2>Danh sách đơn hàng</h2>
               {!loading && data && <p>{data.totalElements} đơn hàng</p>}
@@ -79,15 +85,15 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
             <Button variant="secondary" style={{ width: 'auto' }} disabled={loading}
               onClick={() => setRevision(value => value + 1)}>Làm mới</Button>
           </div>
-          <form className="bs-management-toolbar" onSubmit={event => {
+          <form className="order-filter-toolbar" onSubmit={event => {
             event.preventDefault();
             applyFilters(draftKeyword, draftStatus);
           }}>
-            <label className="bs-management-field">Tìm đơn hàng
+            <label className="order-field">Tìm đơn hàng
               <input className="bs-input" maxLength={150} placeholder="Mã đơn, tên, số điện thoại"
                 value={draftKeyword} onChange={event => setDraftKeyword(event.target.value)} />
             </label>
-            <label className="bs-management-field">Trạng thái
+            <label className="order-field">Trạng thái
               <select className="bs-input" value={draftStatus} onChange={event => setDraftStatus(event.target.value)}>
                 <option value="">Tất cả trạng thái</option>
                 {Object.entries(orderStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -98,28 +104,35 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
               onClick={() => { setDraftKeyword(''); setDraftStatus(''); applyFilters('', ''); }}>Đặt lại</Button>
           </form>
           {error && <Alert type="error" message={error} />}
+          {success && <Alert type="success" message={success} />}
           {loading ? <p role="status">Đang tải đơn hàng...</p> : data && (
             <>
-              <div className="bs-management-table">
+              <div className="order-management-table">
                 <table>
                   <thead><tr><th>Mã đơn</th><th>Khách hàng / người nhận</th><th>Ngày đặt</th>
                     <th>Thanh toán</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
                   <tbody>
-                    {data.items.map(({ order, customerName, recipientName, recipientPhone }) => (
-                      <tr key={order.orderId}>
-                        <td><Link className="bs-management-link" to={{ pathname: `/${role}/orders/${order.orderId}`, search }}>#{order.orderId}</Link></td>
+                    {data.items.map(row => {
+                      const { order, customerName, recipientName, recipientPhone } = row;
+                      const destination = { pathname: `/${role}/orders/${order.orderId}`, search };
+                      return <tr key={order.orderId} className="order-click-row"
+                        onClick={() => navigate(destination)}>
+                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderId}`}>#{order.orderId}</Link></td>
                         <td><strong>{customerName}</strong><small>{recipientName} · {recipientPhone}</small></td>
                         <td>{orderDate(order.createdAt)}</td>
-                        <td>{paymentName(order.paymentMethod)}</td>
-                        <td>{orderMoney(order.totalAmount)}</td>
-                        <td><span className="bs-management-status" data-status={order.status}>{orderStatusLabel(order)}</span></td>
-                      </tr>
-                    ))}
+                        <td>{paymentName(order.paymentMethod)}<small>{paymentLabels[order.paymentStatus]}</small></td>
+                        <td><strong>{orderMoney(order.totalAmount)}</strong></td>
+                        <td><div className="order-status-actions"><OrderStatusBadge order={order} />
+                          {!!row.allowedStatuses.length && <Button type="button" size="sm" variant="outline-brand"
+                            aria-label={`Sửa trạng thái đơn ${order.orderId}`} onClick={event => { event.stopPropagation(); setEditing(row); setSuccess(''); }}>Sửa</Button>}
+                        </div></td>
+                      </tr>;
+                    })}
                   </tbody>
                 </table>
               </div>
               {!data.items.length && <p>{keyword || status ? "Không tìm thấy đơn hàng phù hợp." : "Không có đơn hàng."}</p>}
-              <div className="bs-management-pagination">
+              <div className="order-row order-pagination">
                 <Button variant="secondary" style={{ width: 'auto' }} disabled={page === 0}
                   onClick={() => setPage(page - 1)}>Trước</Button>
                 <span>Trang {data.page + 1} / {Math.max(1, data.totalPages)}</span>
@@ -129,6 +142,10 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
             </>
           )}
         </section>
+        {editing && <OrderStatusEditor role={role} order={editing.order} allowed={editing.allowedStatuses}
+          onClose={() => setEditing(undefined)} onSaved={() => {
+            setEditing(undefined); setSuccess('Đã cập nhật trạng thái đơn hàng.'); setRevision(value => value + 1);
+          }} />}
       </div>
     </AdminLayout>
   );

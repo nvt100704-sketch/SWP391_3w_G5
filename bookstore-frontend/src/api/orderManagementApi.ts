@@ -9,6 +9,7 @@ export interface ManagedOrderRow {
   customerName: string;
   recipientName: string;
   recipientPhone: string;
+  allowedStatuses: OrderStatus[];
 }
 
 export interface ManagedOrderPage {
@@ -35,8 +36,8 @@ export const orderManagementApi = {
     (await axiosClient.get<ManagedOrderPage>(`/${role}/orders`, { params, signal })).data,
   detail: async (role: OrderManagementRole, id: string, signal: AbortSignal) =>
     (await axiosClient.get<ManagedOrderDetail>(`/${role}/orders/${id}`, { signal })).data,
-  updateStatus: async (id: string, expectedStatus: OrderStatus, status: OrderStatus, cancelReason: string) =>
-    (await axiosClient.patch<ManagedOrderDetail>(`/staff/orders/${id}/status`, {
+  updateStatus: async (role: OrderManagementRole, id: string, expectedStatus: OrderStatus, status: OrderStatus, cancelReason: string) =>
+    (await axiosClient.patch<ManagedOrderDetail>(`/${role}/orders/${id}/status`, {
       expectedStatus, status, cancelReason: cancelReason || null,
     })).data,
 };

@@ -24,7 +24,7 @@ public class OrderManagementController {
     public ResponseEntity<OrderManagementResponse.Detail> detail(Authentication actor, @PathVariable Long id) {
         return ResponseEntity.ok(management.detail(actor, id));
     }
-    @PatchMapping("/staff/orders/{id}/status")
+    @PatchMapping({"/staff/orders/{id}/status", "/admin/orders/{id}/status"})
     public ResponseEntity<OrderManagementResponse.Detail> update(Authentication actor, @PathVariable Long id,
             @Valid @RequestBody OrderStatusRequest request) {
         return ResponseEntity.ok(management.update(actor, id, request));

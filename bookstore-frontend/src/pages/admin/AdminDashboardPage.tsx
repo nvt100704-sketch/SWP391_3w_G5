@@ -1,21 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminLayout } from '../../components/AdminLayout';
+import { Alert } from '../../components/Alert';
+import { ManagedOrderPage, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
+import { productManagementError } from '../../api/productManagementApi';
+import { authStorage } from '../../utils/authStorage';
+import { orderDate, orderMoney, orderStatusLabel } from '../orderFormatting';
 import {
   ADMIN_DASHBOARD_MOCK,
-  OrderStatusLabel,
   RevenueBarPoint,
   RevenuePeriod,
 } from '../../data/adminDashboardMock';
 
 const formatVnd = (amount: number): string =>
   `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
-
-const STATUS_BADGE_STYLE: Record<OrderStatusLabel, React.CSSProperties> = {
-  'Chờ xác nhận': { backgroundColor: '#FFF5F0', color: '#FD550A' },
-  'Đang giao': { backgroundColor: '#EFF6FF', color: '#1D4ED8' },
-  'Hoàn thành': { backgroundColor: '#ECFDF5', color: '#015D47' },
-};
 
 const cardStyle: React.CSSProperties = {
   backgroundColor: '#FFFFFF',
@@ -28,12 +26,34 @@ export const AdminDashboardPage: React.FC = () => {
   const [period, setPeriod] = useState<RevenuePeriod>('day');
   const [hoveredPoint, setHoveredPoint] = useState<RevenueBarPoint | null>(null);
 
-  const { kpis, revenueByPeriod, topProducts, recentOrders } = ADMIN_DASHBOARD_MOCK;
+  const { kpis, revenueByPeriod, topProducts } = ADMIN_DASHBOARD_MOCK;
+  const role: OrderManagementRole = authStorage.getUser()?.role === 'STAFF' ? 'staff' : 'admin';
+  const [orderPage, setOrderPage] = useState<ManagedOrderPage>();
+  const [orderLoading, setOrderLoading] = useState(true);
+  const [orderError, setOrderError] = useState('');
+
+  useEffect(() => {
+    const request = new AbortController();
+    setOrderLoading(true);
+    setOrderError('');
+    setOrderPage(undefined);
+    orderManagementApi.list(role, { page: 0 }, request.signal).then(result => {
+      if (!request.signal.aborted) setOrderPage(result);
+    }).catch(error => {
+      if (!request.signal.aborted) setOrderError(productManagementError(error, 'Không thể tải đơn hàng gần đây.'));
+    }).finally(() => {
+      if (!request.signal.aborted) setOrderLoading(false);
+    });
+    return () => request.abort();
+  }, [role]);
   const chartData = revenueByPeriod[period];
   const maxVal = Math.max(...chartData.map((d) => d.amountMillion), 1);
 
   return (
     <AdminLayout title="Tổng quan hệ thống">
+      <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+        Tổng đơn hàng và đơn hàng gần đây dùng dữ liệu thực. Doanh thu, sản phẩm và khách hàng là dữ liệu mẫu.
+      </p>
       {/* Row 1: 4 KPI Summary Cards */}
       <section className="bs-kpi-grid" aria-label="Chỉ số tổng quan">
         <div style={cardStyle}>
@@ -80,10 +100,10 @@ export const AdminDashboardPage: React.FC = () => {
               marginBottom: '10px',
             }}
           >
-            {kpis.totalOrders}
+            {orderLoading ? '…' : orderPage?.totalElements ?? '—'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-            {kpis.pendingOrdersNote}
+            Tất cả trạng thái
           </div>
         </div>
 
@@ -412,7 +432,7 @@ export const AdminDashboardPage: React.FC = () => {
             Đơn hàng gần đây
           </h2>
           <Link
-            to="/admin/orders"
+            to={`/${role}/orders`}
             style={{
               fontFamily: 'var(--font-brand)',
               fontSize: '13px',
@@ -425,6 +445,7 @@ export const AdminDashboardPage: React.FC = () => {
           </Link>
         </div>
 
+        {orderError && <Alert type="error" message={orderError} />}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
@@ -438,34 +459,26 @@ export const AdminDashboardPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {recentOrders.map((order) => (
-                <tr key={order.orderCode} style={{ borderBottom: '1px solid #F3F4F6' }}>
+              {orderLoading && <tr><td colSpan={6} style={{ padding: 12 }}>Đang tải đơn hàng...</td></tr>}
+              {!orderLoading && !orderError && !orderPage?.items.length && <tr><td colSpan={6} style={{ padding: 12 }}>Chưa có đơn hàng.</td></tr>}
+              {orderPage?.items.slice(0, 5).map(({ order, customerName }) => (
+                <tr key={order.orderId} style={{ borderBottom: '1px solid #F3F4F6' }}>
                   <td style={{ padding: '12px 8px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                    {order.orderCode}
+                    #{order.orderId}
                   </td>
-                  <td style={{ padding: '12px 8px' }}>{order.customerName}</td>
+                  <td style={{ padding: '12px 8px' }}>{customerName}</td>
                   <td style={{ padding: '12px 8px', color: 'var(--color-text-secondary)' }}>
-                    {order.orderDate}
+                    {orderDate(order.createdAt)}
                   </td>
                   <td style={{ padding: '12px 8px', fontWeight: 700, color: '#FD550A' }}>
-                    {formatVnd(order.totalVnd)}
+                    {orderMoney(order.totalAmount)}
                   </td>
                   <td style={{ padding: '12px 8px' }}>
-                    <span
-                      style={{
-                        padding: '3px 10px',
-                        borderRadius: '999px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        ...STATUS_BADGE_STYLE[order.status],
-                      }}
-                    >
-                      {order.status}
-                    </span>
+                    <span className="bs-management-status" data-status={order.status}>{orderStatusLabel(order)}</span>
                   </td>
                   <td style={{ padding: '12px 8px', textAlign: 'right' }}>
                     <Link
-                      to="/admin/orders"
+                      to={`/${role}/orders/${order.orderId}`}
                       style={{
                         color: '#015D47',
                         fontWeight: 600,
