@@ -72,6 +72,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
                         .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/reviews", "/api/reviews/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/*/save").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/vouchers/saved").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/apply").hasRole("CUSTOMER")
