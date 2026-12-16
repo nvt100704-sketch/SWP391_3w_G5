@@ -68,7 +68,6 @@ export function UpdateProfilePage() {
           setWard('');
           setAddressDetail(result.address ?? '');
         }
-
       },
       (error: unknown) => {
         if (active) setLoadError(requestError(error, 'Không thể tải hồ sơ.'));
@@ -99,12 +98,12 @@ export function UpdateProfilePage() {
         authStorage.saveSession(sessionToken, { ...currentUser, fullName: updated.fullName });
       }
       navigate('/customer/profile', { replace: true, state: { saved: true } });
-      } catch (error) {
-        setProfileFeedback(requestError(error, 'Không thể cập nhật hồ sơ.'));
-      } finally {
-        setSaving(false);
-      }
-    };
+    } catch (error) {
+      setProfileFeedback(requestError(error, 'Không thể cập nhật hồ sơ.'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const birthDateBounds = getBirthDateBounds();
   if (loadError) return <Alert {...loadError} />;

@@ -339,7 +339,7 @@ export const Header: React.FC = () => {
 
           {/* Right-Side Action Cluster: Thông báo | Mã giảm giá | Giỏ hàng | Tài khoản */}
           <nav
-            
+
             aria-label="Tiện ích khách hàng"
             style={{
               position: 'relative',
