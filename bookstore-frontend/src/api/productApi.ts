@@ -35,6 +35,14 @@ export interface PagedProductResponse {
   totalPages: number;
 }
 
+export interface CategoryProductItem {
+  productId: number;
+  name: string;
+  sellingPrice: number;
+  status: string;
+  availableStock: number;
+}
+
 export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
 
 export const productApi = {
@@ -72,5 +80,13 @@ export const productApi = {
   getProductById: async (id: number | string): Promise<ProductDetail> => {
     const response = await axiosClient.get<ProductDetail>(`/products/${id}`);
     return response.data;
+  },
+
+  async getProductsByCategory(categoryId: number): Promise<CategoryProductItem[]> {
+    const response = await axiosClient.get('/admin/products', {
+      baseURL: 'http://localhost:8080/api',
+      params: { categoryId, page: 0, size: 48 },
+    });
+    return response.data.items ?? [];
   },
 };

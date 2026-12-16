@@ -17,14 +17,14 @@ public class ProductManagementController {
         this.productManagementService = productManagementService;
     }
 
-    @GetMapping({"/staff/products", "/admin/products"})
+    @GetMapping({ "/staff/products", "/admin/products" })
     public ResponseEntity<PagedProductResponse> getProducts(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "") String status,
+            @RequestParam(required = false) Long categoryId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size
-    ) {
-        return ResponseEntity.ok(productManagementService.getProducts(keyword, status, page, size));
+            @RequestParam(defaultValue = "12") int size) {
+        return ResponseEntity.ok(productManagementService.getProducts(keyword, status, categoryId, page, size));
     }
 
     @GetMapping("/staff/products/{id}")
@@ -34,20 +34,20 @@ public class ProductManagementController {
 
     @PutMapping("/staff/products/{id}")
     public ResponseEntity<ProductDetailResponse> update(
-            @PathVariable Long id, @Valid @RequestBody SaveProductRequest request
-    ) {
+            @PathVariable Long id, @Valid @RequestBody SaveProductRequest request) {
         return ResponseEntity.ok(productManagementService.update(id, request));
     }
 
     @PatchMapping("/staff/products/{id}/status")
     public ResponseEntity<ProductDetailResponse> changeStatus(
-            @PathVariable Long id, @Valid @RequestBody ChangeProductStatusRequest request
-    ) {
+            @PathVariable Long id, @Valid @RequestBody ChangeProductStatusRequest request) {
         return ResponseEntity.ok(productManagementService.changeStatus(id, request));
     }
 
     @PostMapping("/admin/products")
-    public ResponseEntity<ProductDetailResponse> create(@Valid @RequestBody SaveProductRequest request, Principal principal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productManagementService.create(request, principal.getName()));
+    public ResponseEntity<ProductDetailResponse> create(@Valid @RequestBody SaveProductRequest request,
+            Principal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(productManagementService.create(request, principal.getName()));
     }
 }
