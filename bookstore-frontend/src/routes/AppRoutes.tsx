@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { ProductPage } from '../pages/ProductPage';
 import { ProductDetailPage } from '../pages/ProductDetailPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -18,14 +18,12 @@ import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
-import { StaffOrderDetailPage } from '../pages/staff/StaffOrderDetailPage';
-import { StaffOrdersPage } from '../pages/staff/StaffOrdersPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
 import { VoucherPage } from '../pages/VoucherPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
 
-const getSessionRole = () => authStorage.getToken() ? authStorage.getUser()?.role : undefined;
+const getSessionRole = () => (authStorage.getToken() ? authStorage.getUser()?.role : undefined);
 
 const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.ReactNode }> = ({ role, children }) => {
   const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
@@ -34,27 +32,31 @@ const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.React
   return <>{children}</>;
 };
 
-// Order routes are distinct for staff and admin; old staff links redirect safely.
-const OrderRoleRoute: React.FC<{ role: 'STAFF' | 'ADMIN'; children: React.ReactNode }> = ({ role, children }) => {
-  const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
-  const location = useLocation();
-  if (!currentRole) return <Navigate to="/login" replace />;
-  if (currentRole === 'CUSTOMER') return <Navigate to="/" replace />;
-  if (currentRole !== role) {
-    const path = location.pathname.replace(/^\/(staff|admin)\/orders/, `/${currentRole.toLowerCase()}/orders`);
-    return <Navigate to={{ pathname: path, search: location.search }} replace />;
-  }
-  return <>{children}</>;
-};
-
 const AdminRoute: React.FC = () => {
-  const token = authStorage.getToken();
-  const user = authStorage.getUser();
+  const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
 
-  if (!token || !user) {
+  if (!currentRole) {
     return <Navigate to="/login" replace />;
   }
-  if (user.role === 'CUSTOMER') {
+  if (currentRole === 'STAFF') {
+    return <Navigate to="/staff/orders" replace />;
+  }
+  if (currentRole !== 'ADMIN') {
+    return <Navigate to="/" replace />;
+  }
+  return <Outlet />;
+};
+
+const StaffRoute: React.FC = () => {
+  const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
+
+  if (!currentRole) {
+    return <Navigate to="/login" replace />;
+  }
+  if (currentRole === 'ADMIN') {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (currentRole !== 'STAFF') {
     return <Navigate to="/" replace />;
   }
   return <Outlet />;
@@ -79,22 +81,29 @@ export const AppRoutes: React.FC = () => {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
+        {/* ADMIN-only Subsystem */}
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-          <Route path="/admin/orders" element={<OrderRoleRoute role="ADMIN"><StaffOrdersPage key="admin" role="admin" /></OrderRoleRoute>} />
-          <Route path="/staff/orders" element={<OrderRoleRoute role="STAFF"><StaffOrdersPage key="staff" role="staff" /></OrderRoleRoute>} />
-          <Route path="/admin/orders/:id" element={<OrderRoleRoute role="ADMIN"><StaffOrderDetailPage key="admin" role="admin" /></OrderRoleRoute>} />
-          <Route path="/staff/orders/:id" element={<OrderRoleRoute role="STAFF"><StaffOrderDetailPage key="staff" role="staff" /></OrderRoleRoute>} />
+          <Route path="/admin/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/admin/products" element={<AdminProductsPage />} />
+          <Route path="/admin/products/:id" element={<StaffProductDetailPage />} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
-          <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
-          <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />
-          <Route path="/staff/products/:id" element={<ProductRoleRoute role="STAFF"><StaffProductDetailPage /></ProductRoleRoute>} />
-          <Route path="/admin/categories" element={<AdminPlaceholderPage title="Quản lý danh mục" />} />
           <Route path="/admin/inventory" element={<InventoryPage />} />
           <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
           <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
-          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />  
+          <Route path="/admin/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
+        </Route>
+
+        {/* STAFF-only Subsystem */}
+        <Route element={<StaffRoute />}>
+          <Route path="/staff" element={<Navigate to="/staff/orders" replace />} />
+          <Route path="/staff/orders" element={<AdminPlaceholderPage title="Quản lý đơn hàng" />} />
+          <Route path="/staff/products" element={<StaffProductsPage />} />
+          <Route path="/staff/products/:id" element={<StaffProductDetailPage />} />
+          <Route path="/staff/categories" element={<AdminCategoryPage />} />
+          <Route path="/staff/inventory" element={<InventoryPage />} />
+          <Route path="/staff/reviews" element={<AdminPlaceholderPage title="Quản lý đánh giá" />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
