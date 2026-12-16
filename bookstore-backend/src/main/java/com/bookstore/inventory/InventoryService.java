@@ -69,8 +69,6 @@ public class InventoryService {
         var receipt = new InventoryReceipt();
         if (admin) receipt.admin = activeAdmin(email);
         else receipt.staff = activeStaff(email);
-        receipt.supplierName = request.supplierName();
-        receipt.invoiceNumber = request.invoiceNumber();
         receipt.note = request.note();
         var ids = new HashSet<Long>();
         for (var line : request.items()) {

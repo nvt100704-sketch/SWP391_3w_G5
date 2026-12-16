@@ -30,8 +30,6 @@ export interface Receipt {
   creator: string;
   reviewer: string | null;
   canCancel: boolean;
-  supplierName: string | null;
-  invoiceNumber: string | null;
   note: string | null;
   createdAt: string;
   reviewedAt: string | null;
@@ -71,7 +69,7 @@ export const inventoryApi = {
     (await axiosClient.get<Page<Receipt>>('/inventory/receipts', { params: { keyword, status: status || undefined, page }, signal })).data,
   detail: async (id: string, signal: AbortSignal) =>
     (await axiosClient.get<Receipt>(`/inventory/receipts/${id}`, { signal })).data,
-  create: async (request: { supplierName: string; invoiceNumber: string; note: string;
+  create: async (request: { note: string;
       items: { productId: number; deliveredQuantity: number; unitCost: number }[] }) =>
     (await axiosClient.post<number>('/inventory/receipts', request)).data,
   review: (id: number, items: { productId: number; acceptedQuantity: number; rejectionReason: string }[]) =>

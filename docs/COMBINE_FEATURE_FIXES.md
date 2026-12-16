@@ -29,7 +29,7 @@ Dừng backend, sao lưu nếu có dữ liệu quan trọng, pull code rồi ch�
 
 Một cửa hàng dùng một số dư inventory cho mỗi sản phẩm. Sản phẩm mới INACTIVE. Nhập kho không thay đổi quyền mở bán. Sản phẩm ACTIVE hết hàng vẫn hiển thị mờ. Ngừng bán bảo toàn lịch sử.
 
-inventory_receipts lưu người lập, thông tin chứng từ, trạng thái và người duyệt. inventory_receipt_items lưu từng sản phẩm, số giao, đơn giá, số nhận và lý do trả. Chỉ người lập được hủy PENDING. Khi duyệt phải xử lý đủ từng dòng, số nhận từ 0 đến số giao. Nhận thiếu cần lý do. Đơn giá nhập là số nguyên dương tính bằng đồng. Tổng tiền ban đầu tính theo số lượng được giao. Tổng tiền sau duyệt tính theo số lượng đạt chuẩn nhập kho. APPROVED nhận đủ, PARTIALLY_APPROVED nhận một phần, REJECTED không nhận gì. Phiếu đã xử lý không duyệt lại.
+inventory_receipts lưu người lập, ghi chú, trạng thái và người duyệt. inventory_receipt_items lưu từng sản phẩm, số giao, đơn giá, số nhận và lý do trả. Chỉ người lập được hủy PENDING. Khi duyệt phải xử lý đủ từng dòng, số nhận từ 0 đến số giao. Nhận thiếu cần lý do. Phiếu mới yêu cầu đơn giá nguyên từ 1.000 đồng. Có thể ghi nhà cung cấp và mã hóa đơn trong ghi chú. Tìm theo số phiếu, mã PN hoặc nội dung ghi chú. Khi nâng cấp, thông tin từ hai trường cũ được bổ sung vào ghi chú nếu chưa có. Tổng tiền ban đầu tính theo số lượng được giao. Tổng tiền sau duyệt tính theo số lượng đạt chuẩn nhập kho. APPROVED nhận đủ, PARTIALLY_APPROVED nhận một phần, REJECTED không nhận gì. Phiếu đã xử lý không duyệt lại.
 
 inventory_movements ghi chênh lệch và số dư sau giao dịch. Tồn khả dụng bằng tồn thực tế trừ phần đang giữ. Giỏ hàng không giữ chỗ.
 

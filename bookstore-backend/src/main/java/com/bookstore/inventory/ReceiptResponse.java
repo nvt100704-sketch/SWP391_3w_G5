@@ -6,7 +6,7 @@ import java.util.List;
 
 public record ReceiptResponse(Long id, String creator, String reviewer, boolean canCancel,
                               InventoryReceipt.Status status, LocalDateTime createdAt, LocalDateTime reviewedAt,
-                              String supplierName, String invoiceNumber, String note,
+                              String note,
                               BigDecimal expectedTotal, BigDecimal acceptedTotal, List<Line> items) {
     public record Line(Long productId, String name, int deliveredQuantity, Integer acceptedQuantity,
                        BigDecimal unitCost, String rejectionReason) {}
@@ -30,6 +30,6 @@ public record ReceiptResponse(Long id, String creator, String reviewer, boolean 
                 i.deliveredQuantity, i.acceptedQuantity, i.unitCost, i.rejectionReason)).toList() : List.<Line>of();
         return new ReceiptResponse(r.id, creator, r.reviewer == null ? null : r.reviewer.getEmail(),
                 owner && r.status == InventoryReceipt.Status.PENDING, r.status, r.createdAt, r.reviewedAt,
-                r.supplierName, r.invoiceNumber, r.note, expected, accepted, items);
+                r.note, expected, accepted, items);
     }
 }

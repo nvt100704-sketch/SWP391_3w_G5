@@ -28,10 +28,6 @@ public class InventoryReceipt {
 
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 24)
     Status status = Status.PENDING;
-    @Column(length = 200)
-    String supplierName;
-    @Column(length = 100)
-    String invoiceNumber;
     @Column(columnDefinition = "text")
     String note;
     @Column(nullable = false, updatable = false)

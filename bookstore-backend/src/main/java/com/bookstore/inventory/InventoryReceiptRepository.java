@@ -20,8 +20,8 @@ public interface InventoryReceiptRepository extends JpaRepository<InventoryRecei
         where (:staffId is null or r.staff.staffId = :staffId)
           and (:status is null or r.status=:status)
           and (:keyword='' or cast(r.id as string)=:keyword
-               or locate(lower(:keyword),lower(r.supplierName))>0
-               or locate(lower(:keyword),lower(r.invoiceNumber))>0)
+               or lower(:keyword)=concat('pn',cast(r.id as string))
+               or locate(lower(:keyword),lower(r.note))>0)
         order by r.id desc
         """)
     Page<InventoryReceipt> search(Long staffId, String keyword, InventoryReceipt.Status status, Pageable pageable);

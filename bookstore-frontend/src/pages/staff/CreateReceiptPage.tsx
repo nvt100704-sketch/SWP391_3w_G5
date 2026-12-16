@@ -7,7 +7,7 @@ import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { StockPager } from './InventoryPage';
 
-const validCost = (value: string) => /^[1-9][0-9]{0,12}$/.test(value);
+const validCost = (value: string) => /^[1-9][0-9]{3,12}$/.test(value);
 const cost = (value: string) => validCost(value) ? Number(value) : 0;
 
 type Draft = { productId: number; name: string; quantity: string; cost: string };
@@ -58,7 +58,6 @@ export function CreateReceiptPage() {
     setError('');
     try {
       const id = await inventoryApi.create({
-        supplierName: String(data.get('supplier')).trim(), invoiceNumber: String(data.get('invoice')).trim(),
         note: String(data.get('note')).trim(),
         items: rows.map(row => ({ productId: row.productId, deliveredQuantity: Number(row.quantity), unitCost: Number(row.cost) })),
       });
@@ -88,10 +87,6 @@ export function CreateReceiptPage() {
         <StockPager page={query.page} pages={products?.totalPages || 0} change={page => setQuery({ ...query, page })} />
       </section>
       <form className="bs-management-card" onSubmit={submit}>
-        <fieldset className="bs-management-fields" disabled={saving}>
-          <label className="bs-management-field">Nhà cung cấp<input className="bs-input" name="supplier" maxLength={200} /></label>
-          <label className="bs-management-field">Mã hóa đơn<input className="bs-input" name="invoice" maxLength={100} /></label>
-        </fieldset>
         {!rows.length ? <p>Chọn ít nhất một sản phẩm để lập phiếu.</p> :
           <div className="bs-management-table stock-lines"><table>
             <thead><tr><th>Sản phẩm</th><th>Số lượng được giao</th><th>Đơn giá nhập (₫)</th><th>Thành tiền</th><th>Thao tác</th></tr></thead>
@@ -99,17 +94,17 @@ export function CreateReceiptPage() {
               <td>{row.name}</td>
               <td><input className="bs-input" type="number" aria-label={'Số lượng được giao ' + row.name} min="1" max="2147483647" step="1"
                 required disabled={saving} value={row.quantity} onChange={e => change(row.productId, { quantity: e.target.value })} /></td>
-              <td><input className="bs-input" type="text" inputMode="numeric" aria-label={'Đơn giá nhập ' + row.name}
+              <td><input className="bs-input" type="text" inputMode="numeric" placeholder="Từ 1.000đ" aria-label={'Đơn giá nhập ' + row.name}
                 required disabled={saving} value={editingCost === row.productId || !validCost(row.cost) ? row.cost : Number(row.cost).toLocaleString('vi-VN')}
                 onFocus={() => setEditingCost(row.productId)} onBlur={() => setEditingCost(undefined)}
                 onChange={e => change(row.productId, { cost: e.target.value })} />
-                {row.cost && !validCost(row.cost) && <small role="alert">Nhập số nguyên dương, tối đa 13 chữ số, không dùng dấu chấm hoặc dấu phẩy.</small>}</td>
+                {row.cost && !validCost(row.cost) && <small role="alert">Đơn giá nhập tối thiểu là 1.000đ. Nhập từ 4 đến 13 chữ số, không dùng dấu chấm hoặc dấu phẩy.</small>}</td>
               <td>{money(Number(row.quantity) * cost(row.cost))}</td>
               <td><Button type="button" size="sm" variant="outline-danger" disabled={saving}
                 onClick={() => setRows(rows.filter(item => item.productId !== row.productId))}>Xóa</Button></td>
             </tr>)}</tbody>
           </table></div>}
-        <label className="bs-management-field">Ghi chú<textarea className="bs-input" name="note" disabled={saving} /></label>
+        <label className="bs-management-field">Ghi chú<textarea className="bs-input" name="note" placeholder="Có thể ghi tên nhà cung cấp, mã hóa đơn hoặc thông tin khác" disabled={saving} /></label>
         <div className="stock-totals">Tổng tiền ban đầu {money(rows.reduce((sum, row) => sum + Number(row.quantity) * cost(row.cost), 0))}</div>
         {error && <Alert type="error" message={error} />}
         <div className="form-actions">

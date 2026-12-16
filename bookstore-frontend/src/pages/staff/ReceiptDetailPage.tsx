@@ -71,11 +71,10 @@ export function ReceiptDetailPage({ review = false }: { review?: boolean }) {
           {admin && pending && !review && <Link className="btn btn-md btn-primary" to="review">Duyệt phiếu</Link>}</div>
         <div className="bs-management-fields">
           <p>Người tạo: {receipt.creator}</p><p>Ngày lập: {dateTime(receipt.createdAt)}</p>
-          <p>Nhà cung cấp: {receipt.supplierName || '—'}</p><p>Hóa đơn: {receipt.invoiceNumber || '—'}</p>
           {receipt.reviewer && <p>Người duyệt: {receipt.reviewer}</p>}
           {receipt.reviewedAt && <p>Ngày duyệt: {dateTime(receipt.reviewedAt)}</p>}
         </div>
-        {receipt.note && <p>Ghi chú: {receipt.note}</p>}
+        {receipt.note && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>Ghi chú: {receipt.note}</p>}
         <div className="bs-management-table stock-lines"><table>
           <thead><tr><th>Sản phẩm</th><th>Đơn giá nhập</th><th>Số lượng được giao</th>
             <th>Số lượng đạt chuẩn nhập kho</th><th>Số lượng trả lại</th><th>Lý do trả lại</th><th>Giá trị hàng nhập</th></tr></thead>
