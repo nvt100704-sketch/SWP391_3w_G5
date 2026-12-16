@@ -3,7 +3,7 @@ import axiosClient from './axiosClient';
 export type PaymentMethod = 'COD' | 'VNPAY';
 export type OrderStatus = 'PENDING_PAYMENT' | 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'SHIPPING' | 'DELIVERED' | 'CANCELED' | 'PAYMENT_EXPIRED';
 
-export interface OrderLine { productId: number; name: string; quantity: number; unitPrice: number }
+export interface OrderLine { productId: number; name: string; quantity: number; unitPrice: number; imageUrl: string | null }
 
 export interface CheckoutSummary {
   items: OrderLine[];
@@ -33,6 +33,7 @@ export interface OrderDetail {
   shippingAddress: string;
   subtotal: number;
   shippingFee: number;
+  voucherDiscount: number;
   confirmedAt: string | null;
   deliveredAt: string | null;
   canceledAt: string | null;
