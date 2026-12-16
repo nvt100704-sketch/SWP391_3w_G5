@@ -27,11 +27,14 @@ import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { AdminReviewPage } from '../pages/admin/AdminReviewPage';
 import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
+import { AdminStaffPage } from '../pages/admin/AdminStaffPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
 import { StaffOrdersPage } from '../pages/staff/StaffOrdersPage';
 import { StaffOrderDetailPage } from '../pages/staff/StaffOrderDetailPage';
+import { StaffNotificationsPage } from '../pages/staff/StaffNotificationsPage';
+import { CustomerNotificationsPage } from '../pages/customer/CustomerNotificationsPage';
 import { VoucherPage } from '../pages/VoucherPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
 
@@ -97,7 +100,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/customer/vouchers" element={<><h1>Ví voucher</h1><SavedVoucherList /></>} />
           <Route path="/customer/reviews" element={<><h1>Nhận xét của tôi</h1><MyFeedbackList /></>} />
-          <Route path="/customer/notifications" element={<h1>Thông báo</h1>} />
+          <Route path="/customer/notifications" element={<CustomerNotificationsPage />} />
         </Route>
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -120,7 +123,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/inventory/receipts/new" element={<CreateReceiptPage />} />
           <Route path="/admin/inventory/receipts" element={<ReceiptListPage />} />
           <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
-          <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
+          <Route path="/admin/users" element={<AdminStaffPage />} />
           <Route path="/admin/reviews" element={<AdminReviewPage />} />
         </Route>
 
@@ -138,6 +141,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/staff/inventory/receipts/new" element={<CreateReceiptPage />} />
           <Route path="/staff/inventory/receipts" element={<ReceiptListPage />} />
           <Route path="/staff/reviews" element={<AdminReviewPage />} />
+          <Route path="/staff/notifications" element={<StaffNotificationsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

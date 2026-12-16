@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { categoryApi, PagedCategoryResponse } from '../../api/categoryApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
+import { productApi, CategoryProductItem } from '../../api/productApi';
 
 const PAGE_SIZE = 10;
 const VALID_CATEGORY_NAME_REGEX = /^[a-zA-ZÀ-ỹ\s&\-_,./()]{2,100}$/;
@@ -34,6 +35,12 @@ export const AdminCategoryPage: React.FC = () => {
     // Status toggle state
     const [togglingId, setTogglingId] = useState<number | null>(null);
     const [toggleError, setToggleError] = useState<string>('');
+
+    // Category Products modal state
+    const [selectedCategory, setSelectedCategory] = useState<CategoryRow | null>(null);
+    const [categoryProducts, setCategoryProducts] = useState<CategoryProductItem[]>([]);
+    const [productsLoading, setProductsLoading] = useState<boolean>(false);
+    const [productsError, setProductsError] = useState<string>('');
 
     const fetchCategories = useCallback(async () => {
         setLoading(true);
@@ -77,6 +84,30 @@ export const AdminCategoryPage: React.FC = () => {
             return 'Tên danh mục phải từ 2-100 ký tự, chỉ gồm chữ cái và ký tự hợp lệ (không chứa số hoặc ký tự đặc biệt).';
         }
         return null;
+    };
+
+    const openCategoryProductsModal = async (cat: CategoryRow) => {
+        setSelectedCategory(cat);
+        setCategoryProducts([]);
+        setProductsError('');
+        setProductsLoading(true);
+        try {
+            const items = await productApi.getProductsByCategory(cat.categoryId);
+            setCategoryProducts(items);
+        } catch (err: any) {
+            const serverMsg =
+                err?.response?.data?.message || 'Không thể tải danh sách sản phẩm của danh mục này.';
+            setProductsError(serverMsg);
+        } finally {
+            setProductsLoading(false);
+        }
+    };
+
+    const closeCategoryProductsModal = () => {
+        if (productsLoading) return;
+        setSelectedCategory(null);
+        setCategoryProducts([]);
+        setProductsError('');
     };
 
     const openCreateModal = () => {
@@ -150,9 +181,22 @@ export const AdminCategoryPage: React.FC = () => {
         }
     };
 
-    const openDeleteModal = (cat: CategoryRow) => {
+    const [checkingDelete, setCheckingDelete] = useState<boolean>(false);
+
+    const openDeleteModal = async (cat: CategoryRow) => {
         setDeletingCategory(cat);
         setDeleteError('');
+        setCheckingDelete(true);
+        try {
+            const products = await productApi.getProductsByCategory(cat.categoryId);
+            if (products.length > 0) {
+                setDeleteError(`Không thể xóa danh mục vì vẫn còn ${products.length} sản phẩm thuộc danh mục này.`);
+            }
+        } catch {
+            // Backend will still enforce the rule on submit if check fails
+        } finally {
+            setCheckingDelete(false);
+        }
     };
 
     const closeDeleteModal = () => {
@@ -222,7 +266,7 @@ export const AdminCategoryPage: React.FC = () => {
             {successMsg && <Alert type="success" message={successMsg} />}
             {toggleError && <Alert type="error" message={toggleError} />}
 
-            {/* Block 1: Top Toolbar Card (Matching Quản lý mã giảm giá) */}
+            {/* Block 1: Top Toolbar Card */}
             <section
                 style={{
                     backgroundColor: '#FFFFFF',
@@ -332,8 +376,26 @@ export const AdminCategoryPage: React.FC = () => {
                                             <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
                                                 #{cat.categoryId}
                                             </td>
-                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--color-brand-teal)' }}>
-                                                {cat.name}
+                                            <td style={{ padding: '12px 16px' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCategoryProductsModal(cat)}
+                                                    title="Nhấn để xem sản phẩm thuộc danh mục này"
+                                                    style={{
+                                                        border: 'none',
+                                                        background: 'none',
+                                                        padding: 0,
+                                                        fontWeight: 700,
+                                                        fontSize: '13px',
+                                                        color: 'var(--color-brand-teal)',
+                                                        cursor: 'pointer',
+                                                        textAlign: 'left',
+                                                    }}
+                                                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+                                                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
+                                                >
+                                                    {cat.name}
+                                                </button>
                                             </td>
                                             <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', maxWidth: '340px' }}>
                                                 {cat.description || '—'}
@@ -446,6 +508,121 @@ export const AdminCategoryPage: React.FC = () => {
                     </>
                 )}
             </section>
+
+            {/* Category Products Modal */}
+            {selectedCategory && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={closeCategoryProductsModal}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '16px',
+                        zIndex: 50,
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: '640px',
+                            maxHeight: '80vh',
+                            boxSizing: 'border-box',
+                            backgroundColor: '#FFFFFF',
+                            borderRadius: '10px',
+                            padding: '20px 22px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '14px',
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h2 style={{ margin: 0, fontSize: '16px', color: 'var(--color-brand-teal)' }}>
+                                Sản phẩm thuộc danh mục: {selectedCategory.name}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={closeCategoryProductsModal}
+                                disabled={productsLoading}
+                                aria-label="Đóng"
+                                style={{
+                                    border: 'none',
+                                    background: 'none',
+                                    fontSize: '20px',
+                                    lineHeight: 1,
+                                    cursor: productsLoading ? 'not-allowed' : 'pointer',
+                                    color: '#6B7280',
+                                }}
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        {productsError && <Alert type="error" message={productsError} />}
+
+                        <div style={{ overflowY: 'auto', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
+                            {productsLoading ? (
+                                <div style={{ padding: '28px', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                                    Đang tải danh sách sản phẩm...
+                                </div>
+                            ) : categoryProducts.length === 0 ? (
+                                <div style={{ padding: '28px', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                                    Danh mục này chưa có sản phẩm nào.
+                                </div>
+                            ) : (
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                    <thead>
+                                        <tr style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', textAlign: 'left' }}>
+                                            <th style={{ padding: '10px 14px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>ID</th>
+                                            <th style={{ padding: '10px 14px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Tên sản phẩm</th>
+                                            <th style={{ padding: '10px 14px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Giá bán</th>
+                                            <th style={{ padding: '10px 14px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Trạng thái</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {categoryProducts.map((p) => (
+                                            <tr key={p.productId} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                                                <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                                    #{p.productId}
+                                                </td>
+                                                <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                                    {p.name}
+                                                </td>
+                                                <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--color-action-orange)' }}>
+                                                    {Number(p.sellingPrice).toLocaleString('vi-VN')}₫
+                                                </td>
+                                                <td style={{ padding: '10px 14px' }}>
+                                                    {p.status === 'ACTIVE'
+                                                        ? 'Đang bán'
+                                                        : p.status === 'OUT_OF_STOCK'
+                                                            ? 'Hết hàng'
+                                                            : 'Ngừng bán'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                            <button
+                                type="button"
+                                onClick={closeCategoryProductsModal}
+                                disabled={productsLoading}
+                                className="btn btn-md btn-outline-neutral"
+                            >
+                                Đóng
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Create / Edit Category Modal (UC-26.2 & UC-26.3) */}
             {formModalOpen && (
@@ -615,12 +792,19 @@ export const AdminCategoryPage: React.FC = () => {
                             Xác nhận xóa danh mục #{deletingCategory.categoryId}
                         </h2>
 
-                        {deleteError && <Alert type="error" message={deleteError} />}
-
-                        <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)', lineHeight: '20px' }}>
-                            Bạn có chắc chắn muốn xóa danh mục{' '}
-                            <strong style={{ color: 'var(--color-text-primary)' }}>"{deletingCategory.name}"</strong>? Danh mục này sẽ bị ẩn khỏi hệ thống.
-                        </p>
+                        {checkingDelete ? (
+                            <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                                Đang kiểm tra sản phẩm thuộc danh mục...
+                            </p>
+                        ) : deleteError ? (
+                            <Alert type="error" message={deleteError} />
+                        ) : (
+                            <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)', lineHeight: '20px' }}>
+                                Bạn có chắc chắn muốn xóa vĩnh viễn danh mục{' '}
+                                <strong style={{ color: 'var(--color-text-primary)' }}>"{deletingCategory.name}"</strong>?
+                                Hành động này không thể hoàn tác.
+                            </p>
+                        )}
 
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                             <button
@@ -629,16 +813,18 @@ export const AdminCategoryPage: React.FC = () => {
                                 disabled={isDeleting}
                                 className="btn btn-md btn-outline-neutral"
                             >
-                                Hủy
+                                {deleteError ? 'Đóng' : 'Hủy'}
                             </button>
-                            <button
-                                type="button"
-                                onClick={handleConfirmDelete}
-                                disabled={isDeleting}
-                                className="btn btn-md btn-danger"
-                            >
-                                {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa'}
-                            </button>
+                            {!deleteError && (
+                                <button
+                                    type="button"
+                                    onClick={handleConfirmDelete}
+                                    disabled={isDeleting || checkingDelete}
+                                    className="btn btn-md btn-danger"
+                                >
+                                    {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa'}
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>

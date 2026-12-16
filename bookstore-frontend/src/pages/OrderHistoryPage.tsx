@@ -35,8 +35,8 @@ export function OrderHistoryPage() {
           {page === 0 ? 'Tiếp tục mua sắm' : 'Về trang đầu'}
         </Link>
       </div>}
-      <div className="order-stack">{history.items.map(order => <Link key={order.orderId} to={{ pathname: `/customer/orders/${order.orderId}`, search: params.toString() }} className="order-card order-click-card" aria-label={`Chi tiết đơn hàng ${order.orderCode}`}>
-        <div className="order-heading"><h2>Đơn hàng {order.orderCode}</h2><OrderStatusBadge order={order} /></div>
+      <div className="order-stack">{history.items.map(order => <Link key={order.orderId} to={{ pathname: `/customer/orders/${order.orderId}`, search: params.toString() }} className="order-card order-click-card" aria-label={`Chi tiết đơn hàng #${order.orderId}`}>
+        <div className="order-heading"><h2>Đơn hàng #{order.orderId}</h2><OrderStatusBadge order={order} /></div>
         <div className="order-history-meta"><span>{orderDate(order.createdAt)}</span><span>{paymentName(order.paymentMethod)} · {paymentLabels[order.paymentStatus]}</span></div>
         <div className="order-heading order-history-bottom"><span>Tổng thanh toán</span><strong>{orderMoney(order.totalAmount)} <span aria-hidden="true"> →</span></strong></div>
       </Link>)}</div>

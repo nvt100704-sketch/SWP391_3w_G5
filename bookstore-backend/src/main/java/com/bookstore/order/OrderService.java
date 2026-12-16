@@ -120,7 +120,7 @@ public class OrderService {
         var payment = new OrderPayment(order, online ? newReference() : null, order.createdAt);
         payments.save(payment);
         cartItems.deleteAll(selected);
-        return new OrderResponse.Placed(order.id, OrderCode.of(order.id),
+        return new OrderResponse.Placed(order.id,
                 online ? gateway.paymentUrl(order.id, payment, expiresAt(order), ip) : null);
     }
 
@@ -165,7 +165,7 @@ public class OrderService {
         var payment = payments.findFirstByOrderIdOrderByIdDesc(id)
                 .filter(attempt -> attempt.status == OrderPayment.Status.PENDING)
                 .orElseGet(() -> payments.save(new OrderPayment(order, newReference(), Instant.now().truncatedTo(ChronoUnit.SECONDS))));
-        return new OrderResponse.Placed(id, OrderCode.of(id), gateway.paymentUrl(id, payment, expiresAt(order), ip));
+        return new OrderResponse.Placed(id, gateway.paymentUrl(id, payment, expiresAt(order), ip));
     }
 
     @Transactional(readOnly = true)
@@ -351,7 +351,7 @@ public class OrderService {
                 ? OrderPayment.Status.PAID.name()
                 : payments.findFirstByOrderIdOrderByIdDesc(order.id).map(p -> p.status.name()).orElse("PENDING");
         String cancelDisabledReason = cancelDisabledReason(order);
-        return new OrderResponse(order.id, OrderCode.of(order.id), order.status, order.paymentMethod, paymentStatus,
+        return new OrderResponse(order.id, order.status, order.paymentMethod, paymentStatus,
                 order.totalAmount, order.createdAt, order.paymentMethod == ShopOrder.Method.VNPAY ? expiresAt(order) : null,
                 canRetryPayment(order), cancellationPending(order), cancelDisabledReason == null, cancelDisabledReason);
     }

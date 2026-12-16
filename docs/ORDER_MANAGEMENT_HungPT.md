@@ -1,12 +1,12 @@
-# HungPT — UC-22 Manage Orders (revision 3)
+# HungPT — UC-22 Manage Orders (revision 4)
 
-Base: SWP391_3w_G5-main (1).zip, GitHub archive revision 3c657c76364a040be01a504f474a75bd45fbc9b2.
-This revision builds on the group's combined main. No database migration, environment/port changes, replacement inventory logic, dependencies or deleted files.
+Base: SWP391_3w_G5-main (1).zip, GitHub archive revision 4c657c76364a040be01a504f474a75bd45fbc9b2.
+This revision builds on the group's combined main. No database migration, environment/port changes, replacement inventory logic, dependencies. The V3-only OrderCode helper is removed to restore the shared order ID format.
 
 ## UC-22 updates
 - UC-22.1 View Orders: Admin and Staff share the real list; remove Refresh/Reset from list, preserve search and pagination. The entire row navigates to the detail; keyboard-accessible code link remains. Customer history uses the entire card as link.
 - UC-22.2 View Order Record: shared detail sections with thumbnails (current product image, fallback if unavailable), name/price snapshot, line totals, shipping, discount, payment, recipient and progress. Management-only account/staff info remains separate.
-- UC-22.3 Search Orders: exact public numeric order code, legacy short IDs, partial recipient/customer name/phone, five visible status filters. Public code is stable, unique, normally 12 numeric digits, derived from internal ID by a reversible permutation. Existing DB ID/FKs/URLs are unchanged; not an authorization token.
+- UC-22.3 Search Orders: exact real order ID (with or without #), partial recipient/customer name/phone, five visible status filters. The UI displays #orderId across Admin, Staff, Customer, and Admin Dashboard, consistent with the Customer Management module. Existing DB IDs, FKs, routes and authorization remain unchanged.
 - UC-22.4 Update Order Status: direct action buttons next to the badge in both management list and detail. No generic Edit dropdown. Each action confirms the selected transition; cancellation requires reason and delivery of COD confirms collection. Server checks role, current and target statuses under order lock. Existing Staff assignment is retained for Admin actions.
 - Customer checkout: consecutive orders with new selected cart items remain permitted; stock reservation, selected-item and expected-total checks remain in place.
 
@@ -35,5 +35,5 @@ GET /api/{staff|admin}/orders?page=0&keyword=...&status=...
 GET /api/{staff|admin}/orders/{id}
 PATCH /api/{staff|admin}/orders/{id}/status
 Payload: {"expectedStatus":"PENDING_CONFIRMATION","status":"CONFIRMED","cancelReason":null}
-Response adds orderCode; original orderId remains.
+Response uses the original orderId; display as #orderId. Checkout still exposes voucher totals and code.
 Build with Java 21 and frontend npm ci / npm run build. The demo uses isolated H2 (not the group's PostgreSQL). Real PostgreSQL, real VNPay sandbox callbacks and visual/manual browser/Windows launcher verification remain for the group; do not infer those passed from the demo.

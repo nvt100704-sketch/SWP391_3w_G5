@@ -16,7 +16,6 @@ export interface CheckoutSummary {
 
 export interface OrderSummary {
   orderId: number;
-  orderCode: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED';
@@ -54,7 +53,7 @@ export interface CheckoutRequest {
   selectedItems: Array<Pick<OrderLine, 'productId' | 'quantity'>>;
 }
 
-interface PlacedOrder { orderId: number; orderCode: string; paymentUrl: string | null }
+interface PlacedOrder { orderId: number; paymentUrl: string | null }
 interface OrderHistory { items: OrderSummary[]; page: number; totalPages: number }
 
 export const orderApi = {

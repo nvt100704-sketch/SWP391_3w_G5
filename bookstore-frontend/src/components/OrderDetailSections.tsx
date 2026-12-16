@@ -57,7 +57,7 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
   return <div className="order-detail-shared">
     <section className="order-card order-overview">
       <div className="order-heading">
-        <div><h1>Chi tiết đơn hàng {order.orderCode}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
+        <div><h1>Chi tiết đơn hàng #{order.orderId}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
         <div className="order-status-actions"><OrderStatusBadge order={order} />{statusAction}</div>
       </div>
       <OrderProgress detail={detail}/>

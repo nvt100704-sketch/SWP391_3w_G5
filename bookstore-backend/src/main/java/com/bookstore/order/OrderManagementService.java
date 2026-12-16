@@ -51,7 +51,7 @@ public class OrderManagementService {
         // Escape LIKE wildcards so user input is treated literally.
         String pattern = "%" + term.toLowerCase(Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        Long orderId = OrderCode.findId(term);
+        Long orderId = parseOrderId(term);
         return (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
             if (filter == Status.PENDING_CONFIRMATION) predicates.add(root.get("status").in(Status.PENDING_CONFIRMATION, Status.PENDING_PAYMENT));
@@ -75,6 +75,15 @@ public class OrderManagementService {
             return ShopOrder.Status.valueOf(status);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái đơn hàng không hợp lệ.");
+        }
+    }
+
+    private Long parseOrderId(String term) {
+        try {
+            long id = Long.parseLong(term.startsWith("#") ? term.substring(1) : term);
+            return id > 0 ? id : null;
+        } catch (NumberFormatException ex) {
+            return null;
         }
     }
 

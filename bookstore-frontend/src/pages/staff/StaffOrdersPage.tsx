@@ -114,7 +114,7 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
                       const destination = { pathname: `/${role}/orders/${order.orderId}`, search };
                       return <tr key={order.orderId} className="order-click-row"
                         onClick={() => navigate(destination)}>
-                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderCode}`}>{order.orderCode}</Link></td>
+                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng #${order.orderId}`}>#{order.orderId}</Link></td>
                         <td><strong>{customerName}</strong><small>{recipientName} · {recipientPhone}</small></td>
                         <td>{orderDate(order.createdAt)}</td>
                         <td>{paymentName(order.paymentMethod)}<small>{paymentLabels[order.paymentStatus]}</small></td>

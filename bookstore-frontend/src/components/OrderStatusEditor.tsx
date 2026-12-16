@@ -47,12 +47,12 @@ export function OrderStatusEditor({ role, order, allowed, onSaved }: {
     {available.map(status => <Button key={status} type="button" size="sm"
       variant={status === 'CANCELED' ? 'outline-neutral' : 'outline-brand'}
       className={status === 'CANCELED' ? 'order-cancel-button' : undefined}
-      disabled={busy} aria-label={actionLabels[status] + ' đơn ' + order.orderCode}
+      disabled={busy} aria-label={actionLabels[status] + ' đơn ' + '#' + order.orderId}
       onClick={() => { setTarget(status); setReason(''); setError(''); }}>{actionLabels[status]}</Button>)}
     {target && <dialog ref={dialog} className="order-edit-dialog" aria-label={actionLabels[target] + ' đơn hàng'}
       onClick={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); close(); }}>
       <form className="order-fields" onSubmit={save}>
-        <div className="order-heading"><h2>{actionLabels[target]} đơn {order.orderCode}</h2>
+        <div className="order-heading"><h2>{actionLabels[target]} đơn #{order.orderId}</h2>
           <button type="button" className="order-close" aria-label="Đóng" disabled={busy} onClick={close}>×</button></div>
         {error && <Alert type="error" message={error}/>}
         {target === 'CANCELED' ? <label className="order-field">Lý do hủy
