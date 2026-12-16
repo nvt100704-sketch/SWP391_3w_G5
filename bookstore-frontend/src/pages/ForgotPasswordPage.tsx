@@ -129,7 +129,7 @@ export const ForgotPasswordPage: React.FC = () => {
               required
             />
 
-            <Button type="submit" loading={loading}>
+            <Button type="submit" fullWidth loading={loading}>
               Gửi mã xác thực
             </Button>
           </form>

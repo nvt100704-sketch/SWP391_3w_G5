@@ -107,7 +107,7 @@ export function CheckoutPage() {
           <dt>Phí vận chuyển</dt><dd>{summary.shippingFee === 0 ? 'Miễn phí' : orderMoney(summary.shippingFee)}</dd>
           <dt>Tổng thanh toán</dt><dd>{orderMoney(summary.totalAmount)}</dd>
         </dl>
-        <Button type="submit" loading={saving}>{paymentMethod === 'COD' ? 'Đặt hàng' : 'Thanh toán VNPay'}</Button>
+        <Button type="submit" fullWidth loading={saving}>{paymentMethod === 'COD' ? 'Đặt hàng' : 'Thanh toán VNPay'}</Button>
         <Link className="order-link" to="/orders">Xem đơn hàng của tôi</Link>
       </section>
     </form>}

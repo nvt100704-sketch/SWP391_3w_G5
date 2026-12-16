@@ -46,10 +46,10 @@ export function OrderHistoryPage() {
         <Link className="order-link" to={`/orders/${order.orderId}`}>Xem chi tiết đơn #{order.orderId}</Link>
       </article>)}</div>
       {(history.totalPages > 1 || page > 0) && <nav className="order-row" aria-label="Phân trang đơn hàng">
-        <Button variant="secondary" style={{ width: 'auto' }} disabled={page === 0}
+        <Button variant="outline-neutral" size="sm" disabled={page === 0}
           onClick={() => setParams({ page: String(page - 1) })}>Trước</Button>
         <span>Trang {page + 1} / {Math.max(1, history.totalPages)}</span>
-        <Button variant="secondary" style={{ width: 'auto' }} disabled={page + 1 >= history.totalPages}
+        <Button variant="outline-neutral" size="sm" disabled={page + 1 >= history.totalPages}
           onClick={() => setParams({ page: String(page + 1) })}>Sau</Button>
       </nav>}
     </>}
