@@ -6,7 +6,7 @@ import { authStorage } from '../utils/authStorage';
 
 export function CustomerLayout() {
   const user = authStorage.getUser();
-  return <>
+  return <div className="storefront-page">
     <Header />
     <main className="account-layout">
       <aside className="account-card">
@@ -16,5 +16,5 @@ export function CustomerLayout() {
       <section className="account-card"><Outlet key={user?.userId} /></section>
     </main>
     <Footer />
-  </>;
+  </div>;
 }

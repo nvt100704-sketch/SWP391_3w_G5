@@ -88,7 +88,7 @@ function CartContent({ customerId }: { customerId: number }) {
   const selectedSubtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
   const discountAmount = appliedVoucher?.discountAmount ?? 0;
   const finalTotal = Math.max(0, selectedSubtotal - discountAmount);
-  return <><Header /><main className="cart-page">
+  return <div className="storefront-page"><Header /><main className="cart-page">
     <h1>Giỏ hàng {items && <span>({items.length} sản phẩm)</span>}</h1>
     {error && <Alert type="error" message={error} />}
     {notices.map((notice, index) => <Alert key={index} type="error" message={notice} />)}
@@ -150,5 +150,5 @@ function CartContent({ customerId }: { customerId: number }) {
           onClick={() => navigate('/checkout')}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}
-  </main><Footer /></>;
+  </main><Footer /></div>;
 }
