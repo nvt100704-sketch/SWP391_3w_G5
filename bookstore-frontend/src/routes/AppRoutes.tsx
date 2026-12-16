@@ -1,3 +1,4 @@
+import { ChangePasswordPage } from '../pages/customer/ChangePasswordPage';
 import { UpdateProfilePage } from '../pages/customer/UpdateProfilePage';
 import React, { useSyncExternalStore } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
@@ -83,6 +84,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/customer" element={<Navigate to="/customer/profile" replace />} />
           <Route path="/customer/profile" element={<ProfilePage />} />
           <Route path="/customer/profile/edit" element={<UpdateProfilePage />} />
+          <Route path="/customer/change-password" element={<ChangePasswordPage />} />
           <Route path="/customer/orders" element={<OrderHistoryPage />} />
           <Route path="/customer/orders/:id" element={<OrderDetailPage />} />
           <Route path="/orders" element={<OrderHistoryPage />} />
