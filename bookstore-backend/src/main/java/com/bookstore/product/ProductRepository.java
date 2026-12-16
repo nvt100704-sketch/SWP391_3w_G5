@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
@@ -40,11 +41,26 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("select p from Product p where p.productId = :id and p.deletedAt is null")
     Optional<Product> findForUpdate(@Param("id") Long productId);
 
+    default Page<Product> searchManagedProducts(String keyword, String status, Pageable pageable) {
+        return searchManagedProducts(keyword, status, null, pageable);
+    }
+
     @EntityGraph(attributePaths = {"category"})
     @Query("""
             select p from Product p where p.deletedAt is null
                 and (locate(lower(:keyword), lower(p.name)) > 0 or cast(p.productId as string) = :keyword)
                 and (:status = '' or p.status = :status)
+                and (:categoryId is null or p.category.categoryId = :categoryId)
             """)
-    Page<Product> searchManagedProducts(@Param("keyword") String keyword, @Param("status") String status, Pageable pageable);
+    Page<Product> searchManagedProducts(@Param("keyword") String keyword, @Param("status") String status,
+                                       @Param("categoryId") Long categoryId, Pageable pageable);
+
+    @Query("""
+            select new com.bookstore.product.ProductCategoryOption(c.categoryId, c.name)
+            from Category c
+            where c.deletedAt is null
+                or exists (select 1 from Product p where p.category = c and p.deletedAt is null)
+            order by c.name, c.categoryId
+            """)
+    List<ProductCategoryOption> findManagedProductCategories();
 }
