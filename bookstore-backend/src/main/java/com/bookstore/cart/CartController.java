@@ -39,6 +39,11 @@ public class CartController {
         cartService.updateQuantity(authentication.getName(), itemId, request);
     }
 
+    @PatchMapping("/items/selection")
+    public CartResponse selectAll(Authentication authentication, @Valid @RequestBody SelectCartItemRequest request) {
+        return cartService.selectAll(authentication.getName(), request);
+    }
+
     @PatchMapping("/items/{itemId}/selection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void select(Authentication authentication, @PathVariable Long itemId, @Valid @RequestBody SelectCartItemRequest request) {

@@ -20,6 +20,7 @@ const pendingViews = new Map<number, Promise<CartResponse>>();
 export const cartApi = {
   count: async () => (await axiosClient.get<number>('/cart/count')).data,
   updateQuantity: async (itemId: number, quantity: number) => { await axiosClient.patch(`/cart/items/${itemId}/quantity`, { quantity }); },
+  selectAll: async (selected: boolean) => (await axiosClient.patch<CartResponse>('/cart/items/selection', { selected })).data,
   select: async (itemId: number, selected: boolean) => { await axiosClient.patch(`/cart/items/${itemId}/selection`, { selected }); },
   add: async (productId: number, quantity: number) => { await axiosClient.post('/cart/items', { productId, quantity }); window.dispatchEvent(new Event('cart-changed')); },
   remove: async (itemId: number) => { await axiosClient.delete(`/cart/items/${itemId}`); window.dispatchEvent(new Event('cart-changed')); },

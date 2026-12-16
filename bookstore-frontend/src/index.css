@@ -499,7 +499,8 @@ body {
 .cart-page > [role="alert"] { margin-bottom: 12px; }
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .cart-list, .cart-summary, .cart-empty { background: var(--color-card-bg); border: 1px solid var(--color-border-subtle); border-radius: 8px; }
-.cart-columns { display: grid; grid-template-columns: minmax(0,1fr) 100px 120px 40px; gap: 12px; padding: 15px 20px; color: var(--color-text-secondary); font-size: 13px; border-bottom: 1px solid var(--color-border-subtle); }
+.cart-select-all { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.cart-columns { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) 100px 120px 40px; gap: 12px; padding: 15px 20px; color: var(--color-text-secondary); font-size: 13px; border-bottom: 1px solid var(--color-border-subtle); }
 .cart-item { display: grid; grid-template-columns: 22px minmax(0,1fr) 100px 120px 40px; gap: 12px; align-items: center; padding: 20px; border-bottom: 1px solid var(--color-border-subtle); }
 .cart-item:last-child { border-bottom: 0; }
 .cart-item--unavailable .cart-product, .cart-item--unavailable .cart-quantity, .cart-item--unavailable .cart-line-total { opacity: .5; }
@@ -526,7 +527,7 @@ body {
 .cart-voucher-note { color: var(--color-text-secondary); }
 .cart-summary a, .cart-empty a { color: var(--color-brand-teal); font-size: 13px; font-weight: 600; }
 .cart-empty { padding: 24px; }
-@media (max-width: 760px) { .cart-layout { grid-template-columns: 1fr; } .cart-columns { display: none; } .cart-item { grid-template-columns: 20px minmax(0,1fr) 36px; gap: 10px; padding: 16px; } .cart-product { grid-column: 2; } .cart-remove { grid-column: 3; grid-row: 1; } .cart-quantity { grid-column: 2; margin-left: 82px; } .cart-line-total { grid-column: 2; margin-left: 82px; } }
+@media (max-width: 760px) { .cart-layout { grid-template-columns: 1fr; } .cart-columns { display: block; padding: 14px 16px; } .cart-columns > span { display: none; } .cart-item { grid-template-columns: 20px minmax(0,1fr) 36px; gap: 10px; padding: 16px; } .cart-product { grid-column: 2; } .cart-remove { grid-column: 3; grid-row: 1; } .cart-quantity { grid-column: 2; margin-left: 82px; } .cart-line-total { grid-column: 2; margin-left: 82px; } }
 
 .cart-discount { color:var(--color-brand-teal); }
 .cart-summary .cart-final { font-size:16px; padding-top:4px; }

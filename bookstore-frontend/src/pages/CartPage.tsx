@@ -11,6 +11,7 @@ import { Footer } from '../components/Footer';
 import { authStorage } from '../utils/authStorage';
 
 const getCustomerId = () => authStorage.getToken() && authStorage.getUser()?.role === 'CUSTOMER' ? authStorage.getUser()?.userId : null;
+const canSelect = (item: CartItem) => !item.deleted && item.status === 'ACTIVE' && item.availableStock > 0;
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
 export const CartPage: React.FC = () => {
@@ -25,7 +26,7 @@ function CartContent({ customerId }: { customerId: number }) {
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<number>();
   const [notices, setNotices] = useState<string[]>([]);
-  const [busy, setBusy] = useState<number>();
+  const [busy, setBusy] = useState<number | 'all'>();
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
   const [appliedVoucher, setAppliedVoucher] = useState<ApplyVoucherResult | null>(null);
   useEffect(() => {
@@ -84,7 +85,23 @@ function CartContent({ customerId }: { customerId: number }) {
     } catch (reason) { setError(productManagementError(reason, 'Không thể chọn sản phẩm.')); }
     finally { setBusy(undefined); }
   };
-  const selectedItems = items?.filter(item => item.selected) ?? [];
+  const selectAll = async (selected: boolean) => {
+    if (busy !== undefined || removing !== undefined) return;
+    setBusy('all');
+    setError('');
+    try {
+      const cart = await cartApi.selectAll(selected);
+      setItems(cart.items);
+      setNotices(cart.notices);
+    } catch (reason) {
+      setError(productManagementError(reason, 'Không thể cập nhật lựa chọn trong giỏ hàng.'));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const selectable = items?.filter(canSelect) ?? [];
+  const selectedItems = selectable.filter(item => item.selected);
+  const allSelected = selectable.length > 0 && selectedItems.length === selectable.length;
   const selectedSubtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
   const discountAmount = appliedVoucher?.discountAmount ?? 0;
   const finalTotal = Math.max(0, selectedSubtotal - discountAmount);
@@ -95,9 +112,18 @@ function CartContent({ customerId }: { customerId: number }) {
     {!items && !error && <p role="status">Đang tải giỏ hàng...</p>}
     {items && (items.length === 0 ? <div className="cart-empty"><p>Giỏ hàng của bạn đang trống.</p><Link to="/products">Tiếp tục mua sắm</Link></div> :
       <div className="cart-layout"><section className="cart-list" aria-label="Sản phẩm trong giỏ">
-        <div className="cart-columns"><span>Sản phẩm</span><span>Số lượng</span><span>Thành tiền</span><span /></div>
+        <div className="cart-columns">
+          <label className="cart-select-all">
+            <input className="cart-checkbox" type="checkbox" checked={allSelected}
+              ref={box => { if (box) box.indeterminate = selectedItems.length > 0 && !allSelected; }}
+              disabled={!selectable.length || busy !== undefined || removing !== undefined}
+              onChange={event => void selectAll(event.target.checked)} />
+            Chọn tất cả
+          </label>
+          <span>Số lượng</span><span>Thành tiền</span><span />
+        </div>
         {items.map(item => {
-          const unavailable = item.deleted || item.status !== 'ACTIVE' || item.availableStock <= 0;
+          const unavailable = !canSelect(item);
           return <article key={item.cartItemId} className={`cart-item ${unavailable ? 'cart-item--unavailable' : ''}`}>
             <input className="cart-checkbox" type="checkbox" aria-label={`Chọn ${item.name}`} checked={item.selected} disabled={busy !== undefined || unavailable} onChange={event => void select(item, event.target.checked)} />
             <div className="cart-product">
@@ -121,7 +147,7 @@ function CartContent({ customerId }: { customerId: number }) {
               <button type="button" aria-label={`Tăng ${item.name}`} disabled={busy !== undefined || unavailable} onPointerDown={event => event.preventDefault()} onClick={() => void update(item, item.quantity + 1)}>+</button>
             </div>
             <strong className="cart-line-total" aria-label={`Thành tiền ${item.name}`}>{money(item.unitPrice * item.quantity)}</strong>
-            <button className="cart-remove" type="button" disabled={removing !== undefined} onClick={() => void remove(item.cartItemId)} aria-label={`Xóa ${item.name} khỏi giỏ hàng`} title="Xóa sản phẩm">
+            <button className="cart-remove" type="button" disabled={removing !== undefined || busy !== undefined} onClick={() => void remove(item.cartItemId)} aria-label={`Xóa ${item.name} khỏi giỏ hàng`} title="Xóa sản phẩm">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" /></svg>
             </button>
           </article>;
