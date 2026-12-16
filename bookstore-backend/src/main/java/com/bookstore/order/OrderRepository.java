@@ -21,4 +21,7 @@ public interface OrderRepository extends JpaRepository<ShopOrder, Long> {
 
     @Query("select o.id from ShopOrder o where o.status = :status and o.createdAt <= :cutoff order by o.createdAt, o.id")
     List<Long> findExpiredIds(@Param("status") ShopOrder.Status status, @Param("cutoff") Instant cutoff, Pageable page);
+
+    @Query("select count(o) from ShopOrder o where o.voucher.voucherId = :voucherId and o.status not in :excludedStatuses")
+    long countActiveVoucherUsage(@Param("voucherId") Long voucherId, @Param("excludedStatuses") Collection<ShopOrder.Status> excludedStatuses);
 }

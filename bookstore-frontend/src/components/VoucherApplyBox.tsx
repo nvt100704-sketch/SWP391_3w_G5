@@ -28,6 +28,12 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (applied?.code) {
+      setCodeInput(applied.code);
+    }
+  }, [applied?.code]);
+
+  useEffect(() => {
     let active = true;
     voucherApi
       .getSavedVouchers()
@@ -113,11 +119,6 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void applyCode(codeInput);
-  };
-
   const handleRemove = () => {
     onAppliedChange(null);
     setCodeInput('');
@@ -148,11 +149,17 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
       </div>
 
       {/* Input code + Apply button */}
-      <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '6px', width: '100%' }}>
+      <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
         <input
           type="text"
           value={codeInput}
           onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void applyCode(codeInput);
+            }
+          }}
           placeholder="Nhập hoặc dán mã..."
           style={{
             flex: 1,
@@ -166,8 +173,9 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
           }}
         />
         <button
-          type="submit"
+          type="button"
           disabled={applying || orderSubtotal <= 0}
+          onClick={() => void applyCode(codeInput)}
           style={{
             height: '36px',
             padding: '0 14px',
@@ -185,7 +193,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
         >
           {applying ? '...' : 'Áp dụng'}
         </button>
-      </form>
+      </div>
 
       {/* Applied badge */}
       {applied && (

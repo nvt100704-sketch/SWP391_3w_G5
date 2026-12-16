@@ -1,7 +1,9 @@
 package com.bookstore.voucher;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,6 +23,10 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long> {
 
     // UC-18: Apply Vouchers
     Optional<Voucher> findByCodeIgnoreCaseAndDeletedAtIsNull(String code);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Voucher v WHERE LOWER(v.code) = LOWER(:code) AND v.deletedAt IS NULL")
+    Optional<Voucher> findForUpdateByCode(@Param("code") String code);
 
     // UC-15: View Available Vouchers
     @Query("""

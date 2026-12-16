@@ -133,6 +133,12 @@ function OrderDetailContent({ id }: { id: string }) {
           </li>)}</ul>
           <dl className="order-totals">
             <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
+            {detail.voucherDiscount > 0 && (
+              <>
+                <dt style={{ color: '#047857' }}>Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}</dt>
+                <dd style={{ color: '#047857' }}>−{orderMoney(detail.voucherDiscount)}</dd>
+              </>
+            )}
             <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
             <dt>Tổng thanh toán</dt><dd>{orderMoney(order.totalAmount)}</dd>
           </dl>
