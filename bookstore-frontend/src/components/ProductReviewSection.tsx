@@ -371,6 +371,25 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                     <p style={{ margin: 0, fontSize: '13px', lineHeight: '20px', color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>
                       {data.myReview.content}
                     </p>
+                    {data.myReview.reply && (
+                      <div
+                        style={{
+                          marginTop: '4px',
+                          padding: '10px 12px',
+                          borderRadius: '6px',
+                          backgroundColor: '#FFFFFF',
+                          borderLeft: '3px solid var(--color-brand-teal)',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: 'var(--color-brand-teal)', marginBottom: '2px' }}>
+                          Phản hồi từ BookStore · {formatReviewDateVi(data.myReview.reply.createdAt)}
+                        </div>
+                        <div style={{ color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>
+                          {data.myReview.reply.content}
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -495,6 +514,25 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                     <p style={{ margin: '2px 0 0', fontSize: '13px', lineHeight: '20px', color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>
                       {item.content}
                     </p>
+                    {item.reply && (
+                      <div
+                        style={{
+                          marginTop: '6px',
+                          padding: '10px 12px',
+                          borderRadius: '6px',
+                          backgroundColor: '#F0FDF4',
+                          borderLeft: '3px solid var(--color-brand-teal)',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: 'var(--color-brand-teal)', marginBottom: '2px' }}>
+                          Phản hồi từ BookStore · {formatReviewDateVi(item.reply.createdAt)}
+                        </div>
+                        <div style={{ color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>
+                          {item.reply.content}
+                        </div>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>

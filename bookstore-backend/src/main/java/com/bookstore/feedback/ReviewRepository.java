@@ -42,8 +42,19 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     boolean existsByCustomerCustomerIdAndProductProductId(Long customerId, Long productId);
 
-    @EntityGraph(attributePaths = {"customer", "product"})
+    @EntityGraph(attributePaths = {"customer", "product", "moderatedBy"})
     Optional<Review> findByReviewIdAndDeletedAtIsNull(Long reviewId);
+
+    // UC-24.1: View Feedback (Admin / Staff)
+    @Query("""
+            SELECT r FROM Review r
+            JOIN FETCH r.customer
+            JOIN FETCH r.product
+            LEFT JOIN FETCH r.moderatedBy
+            WHERE r.deletedAt IS NULL
+            ORDER BY r.createdAt DESC, r.reviewId DESC
+            """)
+    List<Review> findAllForModeration();
 
     // UC-14.2: Check whether customer has placed a non-canceled/non-expired order containing this product
     @Query("""
