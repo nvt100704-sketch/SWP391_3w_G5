@@ -27,6 +27,7 @@ import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { AdminReviewPage } from '../pages/admin/AdminReviewPage';
 import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
+import { AdminStaffPage } from '../pages/admin/AdminStaffPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
@@ -120,7 +121,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/inventory/receipts/new" element={<CreateReceiptPage />} />
           <Route path="/admin/inventory/receipts" element={<ReceiptListPage />} />
           <Route path="/admin/vouchers" element={<AdminVoucherPage />} />
-          <Route path="/admin/users" element={<AdminPlaceholderPage title="Quản lý tài khoản" />} />
+          <Route path="/admin/users" element={<AdminStaffPage />} />
           <Route path="/admin/reviews" element={<AdminReviewPage />} />
         </Route>
 
