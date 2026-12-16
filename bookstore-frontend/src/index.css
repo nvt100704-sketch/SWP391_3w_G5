@@ -521,3 +521,13 @@ body {
 .cart-discount { color:var(--color-brand-teal); }
 .cart-summary .cart-final { font-size:16px; padding-top:4px; }
 .cart-final strong:last-child { color:var(--color-action-orange); font-size:18px; }
+
+.stock-label { display:inline-block; border-radius:6px; background:#edf7f3; color:var(--color-brand-teal); font-weight:600; padding:5px 8px; white-space:nowrap; }
+.stock-low { background:#fff4dc; color:#924400; }
+.stock-empty { background:#fff0ef; color:#ae231c; }
+.stock-off { background:#eee; color:#52525b; }
+.stock-totals { display:grid; gap:8px; justify-items:end; font-weight:600; }
+.stock-lines .bs-input { min-width:110px; }
+.stock-lines .stock-reason { min-width:190px; }
+.stock-links { display:flex; gap:14px; flex-wrap:wrap; }
+.stock-links a { color:var(--color-brand-teal); font-weight:600; }
