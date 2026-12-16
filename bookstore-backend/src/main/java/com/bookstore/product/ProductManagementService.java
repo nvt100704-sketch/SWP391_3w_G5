@@ -13,7 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 
 @Service
 public class ProductManagementService {
@@ -65,7 +64,7 @@ public class ProductManagementService {
                 .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
         Product product = new Product();
         product.setManagedByAdmin(admin);
-        product.setStatus("OUT_OF_STOCK");
+        product.setStatus("INACTIVE");
         applyDetails(product, request);
         productRepository.save(product);
         saveTypeDetails(product, request);
@@ -100,12 +99,6 @@ public class ProductManagementService {
         Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
         product.setStatus(request.status());
         return productService.toDetailResponse(product);
-    }
-
-    @Transactional
-    public void delete(Long id) {
-        Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
-        product.setDeletedAt(LocalDateTime.now());
     }
 
     private void applyDetails(Product product, SaveProductRequest request) {

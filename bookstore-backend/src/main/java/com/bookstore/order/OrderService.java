@@ -5,8 +5,7 @@ import com.bookstore.cart.CartItemRepository;
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
-import com.bookstore.inventory.Inventory;
-import com.bookstore.inventory.InventoryRepository;
+import com.bookstore.inventory.InventoryService;
 import com.bookstore.product.ProductRepository;
 import com.bookstore.order.ShopOrder.Status;
 import org.slf4j.Logger;
@@ -37,14 +36,14 @@ public class OrderService {
     private final CustomerRepository customers;
     private final CartItemRepository cartItems;
     private final ProductRepository products;
-    private final InventoryRepository inventory;
+    private final InventoryService inventory;
     private final OrderRepository orders;
     private final OrderItemRepository lines;
     private final OrderPaymentRepository payments;
     private final VnpayGateway gateway;
 
     public OrderService(CustomerRepository customers, CartItemRepository cartItems, ProductRepository products,
-                        InventoryRepository inventory, OrderRepository orders, OrderItemRepository lines,
+                        InventoryService inventory, OrderRepository orders, OrderItemRepository lines,
                         OrderPaymentRepository payments, VnpayGateway gateway) {
         this.customers = customers;
         this.cartItems = cartItems;
@@ -92,11 +91,6 @@ public class OrderService {
             var product = products.findForUpdate(productId)
                     .orElseThrow(() -> conflict("Giỏ hàng chứa sản phẩm đã ngừng bán."));
             if (!"ACTIVE".equals(product.getStatus())) throw conflict(product.getName() + " hiện không được bán.");
-            Inventory stock = lockStock(productId);
-            if (stock.getAvailableQuantity() < item.getQuantity()) {
-                throw conflict("Sản phẩm " + product.getName() + " không đủ tồn kho.");
-            }
-            stock.setReservedQuantity(stock.getReservedQuantity() + item.getQuantity());
             orderLines.add(new OrderItem(order, product, item.getQuantity()));
         }
 
@@ -113,7 +107,9 @@ public class OrderService {
         }
 
         orders.save(order);
-        lines.saveAll(orderLines);
+        for (OrderItem line : lines.saveAll(orderLines)) {
+            inventory.reserve(line.product.getProductId(), line.quantity, line);
+        }
         var payment = new OrderPayment(order, online ? newReference() : null, order.createdAt);
         payments.save(payment);
         cartItems.deleteAll(selected);
@@ -258,18 +254,8 @@ public class OrderService {
 
     private void changeReservedStock(Long orderId, boolean ship) {
         for (OrderItem line : lines.findByOrderIdOrderByProductProductIdAsc(orderId)) {
-            Inventory stock = lockStock(line.product.getProductId());
-            if (stock.getReservedQuantity() < line.quantity || (ship && stock.getOnHandQuantity() < line.quantity)) {
-                throw conflict("Dữ liệu tồn kho của đơn hàng không nhất quán.");
-            }
-            stock.setReservedQuantity(stock.getReservedQuantity() - line.quantity);
-            if (ship) stock.setOnHandQuantity(stock.getOnHandQuantity() - line.quantity);
+            inventory.settleReservation(line.product.getProductId(), line.quantity, line, ship);
         }
-    }
-
-    private Inventory lockStock(Long productId) {
-        return inventory.findForUpdate(productId)
-                .orElseThrow(() -> conflict("Sản phẩm chưa có dữ liệu tồn kho."));
     }
 
     private void completeCancellation(ShopOrder order) {

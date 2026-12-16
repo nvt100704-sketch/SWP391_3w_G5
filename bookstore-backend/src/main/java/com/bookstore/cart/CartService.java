@@ -30,8 +30,25 @@ public class CartService {
         this.products = products;
     }
 
+    @Transactional(readOnly = true)
+    public long count(String email) {
+        return customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .filter(customer -> "ACTIVE".equals(customer.getStatus()))
+                .map(customer -> items.countByCartCustomerCustomerId(customer.getCustomerId()))
+                .orElse(0L);
+    }
+
     @Transactional
     public CartResponse view(String email) {
+        return loadCart(email, null);
+    }
+
+    @Transactional
+    public CartResponse selectAll(String email, SelectCartItemRequest request) {
+        return loadCart(email, request.selected());
+    }
+
+    private CartResponse loadCart(String email, Boolean selectAll) {
         Customer customer = requireCustomerForUpdate(email);
         return carts.findByCustomerCustomerId(customer.getCustomerId()).map(cart -> {
             List<CartItem> cartItems = items.findByCartCartIdOrderByCartItemIdAsc(cart.getCartId());
@@ -50,6 +67,7 @@ public class CartService {
                     item.setSelected(false);
                     notices.add(product.getName() + ": hiện không thể chọn mua.");
                 }
+                if (selectAll != null) item.setSelected(selectAll && !unavailable);
                 return new CartItemResponse(item.getCartItemId(), product.getProductId(), product.getName(), product.getImageUrl(),
                         product.getSellingPrice(), item.getQuantity(), available, product.getStatus(), product.getDeletedAt() != null,
                         Boolean.TRUE.equals(item.getSelected()));

@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
 import { CategoryItem, productApi } from '../api/productApi';
 
-type InfoPopoverKey = 'notifications' | 'vouchers' | null;
+import { cartApi } from '../api/cartApi';
+import { CustomerMenu } from './CustomerMenu';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -14,10 +15,29 @@ export const Header: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState(urlKeyword);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [infoPopover, setInfoPopover] = useState<InfoPopoverKey>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(0);
+    if (user?.role !== 'CUSTOMER') return;
+    let request = 0;
+    const refresh = () => {
+      const current = ++request;
+      cartApi.count().then(n => { if (current === request) setCount(n); }).catch(() => {
+        if (current === request) setCount(0);
+      });
+    };
+    refresh();
+    window.addEventListener('cart-changed', refresh);
+    return () => {
+      request++;
+      window.removeEventListener('cart-changed', refresh);
+    };
+  }, [user?.userId, user?.role]);
+
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const actionsRef = useRef<HTMLElement | null>(null);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSearchQuery(urlKeyword);
@@ -39,19 +59,19 @@ export const Header: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!menuOpen && !infoPopover) return;
+    if (!menuOpen && !accountOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
       }
-      if (infoPopover && actionsRef.current && !actionsRef.current.contains(target)) {
-        setInfoPopover(null);
+      if (accountOpen && actionsRef.current && !actionsRef.current.contains(target)) {
+        setAccountOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [menuOpen, infoPopover]);
+  }, [menuOpen, accountOpen]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +104,7 @@ export const Header: React.FC = () => {
       ? '/admin/dashboard'
       : user.role === 'STAFF'
         ? '/staff/orders'
-        : '/profile';
+        : '/customer/profile';
 
   const actionItemStyle: React.CSSProperties = {
     display: 'flex',
@@ -339,7 +359,7 @@ export const Header: React.FC = () => {
 
           {/* Right-Side Action Cluster: Thông báo | Mã giảm giá | Giỏ hàng | Tài khoản */}
           <nav
-            ref={actionsRef}
+
             aria-label="Tiện ích khách hàng"
             style={{
               position: 'relative',
@@ -349,27 +369,13 @@ export const Header: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <button
-              type="button"
-              className="bs-header-action"
-              onClick={() =>
-                setInfoPopover((prev) => (prev === 'notifications' ? null : 'notifications'))
-              }
-              style={{
-                ...actionItemStyle,
-                color:
-                  infoPopover === 'notifications'
-                    ? 'var(--color-action-orange)'
-                    : 'var(--color-text-secondary)',
-              }}
-            >
+            {user?.role === 'CUSTOMER' && <Link to="/customer/notifications" className="bs-header-action" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                 <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
               </svg>
               <span>Thông báo</span>
-            </button>
-
+            </Link>}
             <Link to="/vouchers" className="bs-header-action" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
@@ -381,27 +387,17 @@ export const Header: React.FC = () => {
             </Link>
 
             {user?.role !== 'ADMIN' && user?.role !== 'STAFF' && (
-              <Link to="/cart" className="bs-header-action" style={actionItemStyle}>
+              <Link to="/cart" className="bs-header-action cart-link" style={actionItemStyle}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="8" cy="21" r="1" />
                   <circle cx="19" cy="21" r="1" />
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
                 </svg>
                 <span>Giỏ hàng</span>
+                {count > 0 && <span className="cart-badge" aria-label={count + ' sản phẩm'}>{count > 99 ? '99+' : count}</span>}
               </Link>
             )}
 
-            {user?.role === 'CUSTOMER' && (
-              <Link to="/orders" className="bs-header-action"
-                style={{ ...actionItemStyle, color: 'var(--color-text-secondary)' }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="5" y="3" width="14" height="18" rx="2" />
-                  <path d="M9 8h6M9 12h6M9 16h4" />
-                </svg>
-                <span>Đơn hàng</span>
-              </Link>
-            )}
 
             {user?.role === 'ADMIN' && (
               <Link to="/admin/dashboard" className="btn btn-sm btn-secondary">
@@ -427,6 +423,11 @@ export const Header: React.FC = () => {
               </Link>
             )}
 
+            <div className="account-trigger" ref={actionsRef}
+              onMouseEnter={() => { if (user?.role === 'CUSTOMER' && matchMedia('(hover:hover)').matches) setAccountOpen(true); }}
+              onMouseLeave={() => setAccountOpen(false)}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false); }}
+              onKeyDown={event => { if (event.key === 'Escape') setAccountOpen(false); }}>
             <Link
               to={accountDestination}
               className="bs-header-action"
@@ -451,39 +452,12 @@ export const Header: React.FC = () => {
                 {user ? user.fullName || user.email : 'Tài khoản'}
               </span>
             </Link>
-
-            {infoPopover && (
-              <div
-                role="status"
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 10px)',
-                  right: 0,
-                  width: '260px',
-                  backgroundColor: 'var(--color-card-bg)',
-                  border: '1px solid var(--color-border-subtle)',
-                  borderRadius: '8px',
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
-                  padding: '12px 14px',
-                  zIndex: 30,
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  color: 'var(--color-text-secondary)',
-                }}
-              >
-                <strong
-                  style={{
-                    display: 'block',
-                    marginBottom: '4px',
-                    fontFamily: 'var(--font-brand)',
-                    color: 'var(--color-brand-teal)',
-                  }}
-                >
-                  {infoPopover === 'notifications' ? 'Thông báo' : 'Mã giảm giá'}
-                </strong>
-                Tính năng đang được hoàn thiện.
-              </div>
-            )}
+              {user?.role === 'CUSTOMER' && <>
+                <button className="account-toggle" type="button" aria-label="Menu tài khoản"
+                  aria-expanded={accountOpen} onClick={() => setAccountOpen(open => !open)}>▾</button>
+                {accountOpen && <CustomerMenu close={() => setAccountOpen(false)} />}
+              </>}
+            </div>
           </nav>
         </div>
       </div>
