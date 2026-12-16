@@ -16,11 +16,6 @@ public class CategoryRequest {
     @Size(max = 1000, message = "Mô tả danh mục tối đa 1000 ký tự")
     private String description;
 
-    @Pattern(
-        regexp = "^(ACTIVE|INACTIVE)$", 
-        message = "Trạng thái danh mục phải là 'ACTIVE' hoặc 'INACTIVE'")
-    private String status;
-
     public String getName() {
         return name;
     }
@@ -35,13 +30,5 @@ public class CategoryRequest {
 
     public void setDescription(String description) {
         this.description = description;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 }

@@ -25,7 +25,6 @@ export const AdminCategoryPage: React.FC = () => {
     const [editingCategory, setEditingCategory] = useState<CategoryRow | null>(null);
     const [editName, setEditName] = useState<string>('');
     const [editDescription, setEditDescription] = useState<string>('');
-    const [editStatus, setEditStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
     const [updating, setUpdating] = useState<boolean>(false);
     const [editError, setEditError] = useState<string>('');
 
@@ -97,7 +96,6 @@ export const AdminCategoryPage: React.FC = () => {
         setEditingCategory(cat);
         setEditName(cat.name);
         setEditDescription(cat.description || '');
-        setEditStatus(cat.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE');
         setEditError('');
     };
 
@@ -124,7 +122,6 @@ export const AdminCategoryPage: React.FC = () => {
             const updated = await categoryApi.updateCategory(editingCategory.categoryId, {
                 name: editName.trim(),
                 description: editDescription.trim() || undefined,
-                status: editStatus,
             });
             setSuccessMsg(`Cập nhật danh mục "${updated.name}" thành công!`);
             setEditingCategory(null);
@@ -399,7 +396,7 @@ export const AdminCategoryPage: React.FC = () => {
                                                 <th style={{ padding: '10px 12px' }}>ID</th>
                                                 <th style={{ padding: '10px 12px' }}>Tên danh mục</th>
                                                 <th style={{ padding: '10px 12px' }}>Mô tả</th>
-                                                <th style={{ padding: '10px 12px', whiteSpace: 'nowrap', textAlign: 'center' }}>Trạng thái</th>
+                                                <th style={{ padding: '10px 12px' }}>Trạng thái</th>
                                                 <th style={{ padding: '10px 12px' }}>Ngày tạo</th>
                                                 <th style={{ padding: '10px 12px', textAlign: 'right' }}>Thao tác</th>
                                             </tr>
@@ -417,24 +414,22 @@ export const AdminCategoryPage: React.FC = () => {
                                                     <td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
                                                         {cat.description || '—'}
                                                     </td>
-                                                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', textAlign: 'center' }}>
+                                                    <td style={{ padding: '10px 12px' }}>
                                                         <span
                                                             style={{
-                                                                display: 'inline-flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                padding: '4px 12px',
+                                                                display: 'inline-block',
+                                                                padding: '3px 8px',
                                                                 borderRadius: '999px',
                                                                 fontSize: '11px',
                                                                 fontWeight: 600,
-                                                                whiteSpace: 'nowrap',
-                                                                backgroundColor: cat.status === 'ACTIVE' ? '#DCFCE7' : '#FEE2E2',
-                                                                color: cat.status === 'ACTIVE' ? '#15803D' : '#DC2626',
+                                                                backgroundColor: cat.status === 'ACTIVE' ? '#DCFCE7' : '#F3F4F6',
+                                                                color: cat.status === 'ACTIVE' ? '#166534' : '#4B5563',
                                                             }}
                                                         >
-                                                            {cat.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}
+                                                            {cat.status}
                                                         </span>
-                                                    </td><td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
+                                                    </td>
+                                                    <td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
                                                         {new Date(cat.createdAt).toLocaleDateString('vi-VN')}
                                                     </td>
                                                     <td style={{ padding: '10px 12px', textAlign: 'right' }}>
@@ -640,6 +635,7 @@ export const AdminCategoryPage: React.FC = () => {
                                         type="text"
                                         value={editName}
                                         onChange={(e) => setEditName(e.target.value)}
+                                        placeholder="VD: Sách Khoa Học"
                                         maxLength={150}
                                         style={{
                                             height: '38px',
@@ -663,7 +659,8 @@ export const AdminCategoryPage: React.FC = () => {
                                         id="edit-category-description"
                                         value={editDescription}
                                         onChange={(e) => setEditDescription(e.target.value)}
-                                        rows={3}
+                                        placeholder="Mô tả ngắn gọn về danh mục..."
+                                        rows={4}
                                         maxLength={1000}
                                         style={{
                                             padding: '10px 12px',
@@ -675,38 +672,6 @@ export const AdminCategoryPage: React.FC = () => {
                                             fontFamily: 'inherit',
                                         }}
                                     />
-                                </div>
-
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label
-                                        htmlFor="edit-category-status"
-                                        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}
-                                    >
-                                        Trạng thái <span style={{ color: '#DC2626' }}>*</span>
-                                    </label>
-                                    <select
-                                        id="edit-category-status"
-                                        value={editStatus}
-                                        onChange={(e) => setEditStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
-                                        style={{
-                                            height: '38px',
-                                            padding: '0 12px',
-                                            borderRadius: '6px',
-                                            border: '1px solid var(--color-border-subtle)',
-                                            fontSize: '13px',
-                                            backgroundColor: '#FFFFFF',
-                                            color: editStatus === 'ACTIVE' ? '#15803D' : '#DC2626',
-                                            fontWeight: 600,
-                                            outline: 'none',
-                                        }}
-                                    >
-                                        <option value="ACTIVE" style={{ color: '#15803D', fontWeight: 600 }}>
-                                            Hoạt động
-                                        </option>
-                                        <option value="INACTIVE" style={{ color: '#DC2626', fontWeight: 600 }}>
-                                            Ngừng hoạt động
-                                        </option>
-                                    </select>
                                 </div>
 
                                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
@@ -770,7 +735,7 @@ export const AdminCategoryPage: React.FC = () => {
                             onClick={(e) => e.stopPropagation()}
                             style={{
                                 width: '100%',
-                                maxWidth: '420px',
+                                maxWidth: '440px',
                                 backgroundColor: 'var(--color-card-bg)',
                                 borderRadius: '8px',
                                 padding: '20px',
@@ -799,7 +764,7 @@ export const AdminCategoryPage: React.FC = () => {
                                         textTransform: 'uppercase',
                                     }}
                                 >
-                                    Xác nhận xóa danh mục
+                                    Xác nhận xóa danh mục #{deletingCategory.categoryId}
                                 </h2>
                                 <button
                                     type="button"
@@ -820,8 +785,9 @@ export const AdminCategoryPage: React.FC = () => {
 
                             {deleteError && <Alert type="error" message={deleteError} />}
 
-                            <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-primary)', lineHeight: 1.5 }}>
-                                Bạn có chắc chắn muốn xóa danh mục <strong>"{deletingCategory.name}"</strong> (#{deletingCategory.categoryId}) không?
+                            <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5, color: 'var(--color-text-primary)' }}>
+                                Bạn có chắc chắn muốn xóa danh mục{' '}
+                                <strong style={{ color: '#DC2626' }}>"{deletingCategory.name}"</strong>? Danh mục này sẽ bị ẩn khỏi hệ thống.
                             </p>
 
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
@@ -859,7 +825,7 @@ export const AdminCategoryPage: React.FC = () => {
                                         cursor: isDeleting ? 'not-allowed' : 'pointer',
                                     }}
                                 >
-                                    {isDeleting ? 'Đang xóa...' : 'Xóa danh mục'}
+                                    {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa'}
                                 </button>
                             </div>
                         </div>
