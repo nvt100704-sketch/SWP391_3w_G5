@@ -29,7 +29,7 @@ export function ReceiptListPage() {
   return <AdminLayout title={title}>
     <div className="bs-management"><section className="bs-management-card">
       <div className="bs-management-heading"><h2>{title}</h2>
-        <Link className="btn btn-primary btn-md" to="new">Tạo phiếu nhập</Link></div>
+        <Link className="btn btn-primary btn-md" to="new">+ Tạo phiếu nhập</Link></div>
       <form className="bs-management-toolbar" key={keyword + status} onSubmit={e => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

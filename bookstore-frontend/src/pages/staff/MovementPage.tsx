@@ -57,7 +57,7 @@ export function MovementPage() {
         <p>{result.totalElements} hoạt động</p>
         <div className="bs-management-table"><table>
           <thead><tr><th>Thời điểm</th><th>Sản phẩm</th><th>Hoạt động</th>{admin && <th>Phiếu nhập / Đơn hàng</th>}
-            <th>Số lượng</th><th>Tồn kho</th><th>Đang giữ cho đơn hàng</th><th>Có thể bán</th></tr></thead>
+            <th>Số lượng</th><th>Tồn kho</th><th>Đang giữ lại cho đơn hàng</th><th>Có thể bán</th></tr></thead>
           <tbody>{result.content.map(row => <tr key={row.id}>
             <td>{dateTime(row.createdAt)}</td><td>#{row.productId} {row.name}</td><td>{types[row.movementType]}</td>
             {admin && <td>{row.receiptId ? <Link className="bs-management-link" to={'/admin/inventory/receipts/' + row.receiptId}>PN{row.receiptId}</Link>

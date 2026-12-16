@@ -35,7 +35,7 @@ export function InventoryPage() {
   return <AdminLayout title="Tồn kho">
     <div className="bs-management"><section className="bs-management-card">
       <div className="bs-management-heading"><h2>Danh sách tồn kho</h2>
-        <Link className="btn btn-primary btn-md" to="receipts/new">Tạo phiếu nhập</Link></div>
+        <Link className="btn btn-primary btn-md" to="receipts/new">+ Tạo phiếu nhập</Link></div>
       <form key={keyword + filter} className="bs-management-toolbar" onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -54,13 +54,13 @@ export function InventoryPage() {
       {result && <>
         <p>{result.totalElements} sản phẩm</p>
         <div className="bs-management-table"><table>
-          <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn kho</th><th>Đang giữ cho đơn hàng</th><th>Có thể bán</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn kho</th><th>Đang giữ lại cho đơn hàng</th><th>Có thể bán</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
           <tbody>{result.content.map(item => {
             const level = item.status !== 'ACTIVE' ? 'off' : !item.availableQuantity ? 'empty' : item.availableQuantity < 10 ? 'low' : 'ok';
             return <tr key={item.productId}><td>#{item.productId}</td><td>{item.name}</td>
               <td>{item.onHandQuantity}</td><td>{item.reservedQuantity}</td><td>{item.availableQuantity}</td>
               <td><span className={'stock-label stock-' + level}>{{ off: 'Ngừng bán', low: 'Sắp hết hàng', empty: 'Hết hàng', ok: 'Còn hàng' }[level]}</span></td>
-              <td><Link className="btn btn-outline-brand btn-sm" to={'receipts/new?product=' + item.productId}>Lập phiếu</Link></td>
+              <td><Link className="btn btn-outline-brand btn-sm" to={'receipts/new?product=' + item.productId}>+ Lập phiếu</Link></td>
             </tr>;
           })}</tbody>
         </table></div>
