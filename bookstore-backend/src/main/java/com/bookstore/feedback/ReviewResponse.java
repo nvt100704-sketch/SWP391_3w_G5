@@ -9,10 +9,14 @@ public record ReviewResponse(
         String productImageUrl,
         Long customerId,
         String customerName,
+        String customerEmail,
         int rating,
         String content,
         String status,
         LocalDateTime createdAt,
+        String moderatedByEmail,
+        LocalDateTime moderatedAt,
+        ReviewReplyResponse reply,
         boolean ownReview
 ) {
 }

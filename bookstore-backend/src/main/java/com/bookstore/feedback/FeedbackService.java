@@ -6,12 +6,21 @@ import com.bookstore.customer.CustomerRepository;
 import com.bookstore.order.ShopOrder;
 import com.bookstore.product.Product;
 import com.bookstore.product.ProductRepository;
+import com.bookstore.staff.AdminRepository;
+import com.bookstore.staff.Staff;
+import com.bookstore.staff.StaffRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class FeedbackService {
@@ -27,18 +36,29 @@ public class FeedbackService {
     );
 
     private final ReviewRepository reviewRepository;
+    private final ReviewReplyRepository reviewReplyRepository;
     private final CustomerRepository customerRepository;
     private final ProductRepository productRepository;
+    private final StaffRepository staffRepository;
+    private final AdminRepository adminRepository;
 
     public FeedbackService(
             ReviewRepository reviewRepository,
+            ReviewReplyRepository reviewReplyRepository,
             CustomerRepository customerRepository,
-            ProductRepository productRepository
+            ProductRepository productRepository,
+            StaffRepository staffRepository,
+            AdminRepository adminRepository
     ) {
         this.reviewRepository = reviewRepository;
+        this.reviewReplyRepository = reviewReplyRepository;
         this.customerRepository = customerRepository;
         this.productRepository = productRepository;
+        this.staffRepository = staffRepository;
+        this.adminRepository = adminRepository;
     }
+
+    // ==================== CUSTOMER (UC-14) ====================
 
     // Public product reviews + customer eligibility (for ProductDetailPage)
     @Transactional(readOnly = true)
@@ -54,9 +74,10 @@ public class FeedbackService {
         }
 
         List<Review> visibleReviews = reviewRepository.findVisibleByProductId(productId);
+        Map<Long, ReviewReply> replyMap = loadRepliesMap(visibleReviews);
         Long finalCustomerId = currentCustomerId;
         List<ReviewResponse> items = visibleReviews.stream()
-                .map(r -> toResponse(r, finalCustomerId))
+                .map(r -> toResponse(r, replyMap.get(r.getReviewId()), finalCustomerId, false))
                 .toList();
 
         double averageRating = visibleReviews.isEmpty()
@@ -79,7 +100,11 @@ public class FeedbackService {
             Optional<Review> existing = reviewRepository
                     .findByCustomerCustomerIdAndProductProductIdAndDeletedAtIsNull(currentCustomerId, productId);
             if (existing.isPresent()) {
-                myReview = toResponse(existing.get(), currentCustomerId);
+                Review own = existing.get();
+                ReviewReply ownReply = replyMap.containsKey(own.getReviewId())
+                        ? replyMap.get(own.getReviewId())
+                        : reviewReplyRepository.findByReviewIdWithStaff(own.getReviewId()).orElse(null);
+                myReview = toResponse(own, ownReply, currentCustomerId, false);
             } else {
                 boolean hasAnyReview = reviewRepository
                         .existsByCustomerCustomerIdAndProductProductId(currentCustomerId, productId);
@@ -101,9 +126,10 @@ public class FeedbackService {
     @Transactional(readOnly = true)
     public List<ReviewResponse> getOwnReviews(String customerEmail) {
         Customer customer = getActiveCustomer(customerEmail);
-        return reviewRepository.findOwnReviews(customer.getCustomerId())
-                .stream()
-                .map(r -> toResponse(r, customer.getCustomerId()))
+        List<Review> ownReviews = reviewRepository.findOwnReviews(customer.getCustomerId());
+        Map<Long, ReviewReply> replyMap = loadRepliesMap(ownReviews);
+        return ownReviews.stream()
+                .map(r -> toResponse(r, replyMap.get(r.getReviewId()), customer.getCustomerId(), false))
                 .toList();
     }
 
@@ -145,7 +171,7 @@ public class FeedbackService {
         review.setStatus(STATUS_VISIBLE);
 
         Review saved = reviewRepository.save(review);
-        return toResponse(saved, customer.getCustomerId());
+        return toResponse(saved, null, customer.getCustomerId(), false);
     }
 
     // UC-14.3: Update Own Feedback
@@ -175,7 +201,109 @@ public class FeedbackService {
         review.setContent(trimmedContent);
 
         Review saved = reviewRepository.save(review);
-        return toResponse(saved, customer.getCustomerId());
+        ReviewReply reply = reviewReplyRepository.findByReviewIdWithStaff(saved.getReviewId()).orElse(null);
+        return toResponse(saved, reply, customer.getCustomerId(), false);
+    }
+
+    // ==================== STAFF / ADMIN (UC-24) ====================
+
+    // UC-24.1: View Feedback
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> getAdminReviews(String status, Integer rating, String keyword) {
+        String normalizedStatus = normalizeFilter(status);
+        if (normalizedStatus != null) {
+            normalizedStatus = normalizedStatus.toUpperCase(Locale.ROOT);
+            if (!STATUS_VISIBLE.equals(normalizedStatus) && !STATUS_HIDDEN.equals(normalizedStatus)) {
+                throw new BusinessException(
+                        "Trạng thái lọc không hợp lệ (chỉ nhận VISIBLE hoặc HIDDEN)",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
+        }
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new BusinessException("Số sao lọc phải từ 1 đến 5", HttpStatus.BAD_REQUEST);
+        }
+
+        String normalizedKeyword = normalizeFilter(keyword);
+        String lowerKeyword = normalizedKeyword == null ? null : normalizedKeyword.toLowerCase(Locale.ROOT);
+        String finalStatus = normalizedStatus;
+
+        List<Review> filtered = reviewRepository.findAllForModeration()
+                .stream()
+                .filter(r -> finalStatus == null || finalStatus.equalsIgnoreCase(r.getStatus()))
+                .filter(r -> rating == null || (r.getRating() != null && r.getRating().intValue() == rating))
+                .filter(r -> lowerKeyword == null
+                        || containsIgnoreCase(r.getProduct() != null ? r.getProduct().getName() : null, lowerKeyword)
+                        || containsIgnoreCase(r.getCustomer() != null ? r.getCustomer().getFullName() : null, lowerKeyword)
+                        || containsIgnoreCase(r.getCustomer() != null ? r.getCustomer().getEmail() : null, lowerKeyword)
+                        || containsIgnoreCase(r.getContent(), lowerKeyword))
+                .toList();
+
+        Map<Long, ReviewReply> replyMap = loadRepliesMap(filtered);
+        return filtered.stream()
+                .map(r -> toResponse(r, replyMap.get(r.getReviewId()), null, true))
+                .toList();
+    }
+
+    // UC-24.2: Hide Feedback
+    @Transactional
+    public ReviewResponse hideReview(String actorEmail, Long reviewId) {
+        Staff moderator = resolveModeratorStaff(actorEmail);
+        Review review = reviewRepository.findByReviewIdAndDeletedAtIsNull(reviewId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy đánh giá", HttpStatus.NOT_FOUND));
+
+        if (STATUS_HIDDEN.equalsIgnoreCase(review.getStatus())) {
+            throw new BusinessException("Đánh giá này đã được ẩn trước đó", HttpStatus.CONFLICT);
+        }
+
+        review.setStatus(STATUS_HIDDEN);
+        review.setModeratedBy(moderator);
+        review.setModeratedAt(LocalDateTime.now());
+
+        Review saved = reviewRepository.save(review);
+        ReviewReply reply = reviewReplyRepository.findByReviewIdWithStaff(saved.getReviewId()).orElse(null);
+        return toResponse(saved, reply, null, true);
+    }
+
+    // Restore hidden feedback back to VISIBLE
+    @Transactional
+    public ReviewResponse unhideReview(String actorEmail, Long reviewId) {
+        Staff moderator = resolveModeratorStaff(actorEmail);
+        Review review = reviewRepository.findByReviewIdAndDeletedAtIsNull(reviewId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy đánh giá", HttpStatus.NOT_FOUND));
+
+        review.setStatus(STATUS_VISIBLE);
+        review.setModeratedBy(moderator);
+        review.setModeratedAt(LocalDateTime.now());
+
+        Review saved = reviewRepository.save(review);
+        ReviewReply reply = reviewReplyRepository.findByReviewIdWithStaff(saved.getReviewId()).orElse(null);
+        return toResponse(saved, reply, null, true);
+    }
+
+    // UC-24.3: Reply to Feedback (single staff reply per review per UQ(review_id))
+    @Transactional
+    public ReviewResponse replyToReview(String actorEmail, Long reviewId, ReplyReviewRequest request) {
+        Staff staff = resolveModeratorStaff(actorEmail);
+        Review review = reviewRepository.findByReviewIdAndDeletedAtIsNull(reviewId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy đánh giá để phản hồi", HttpStatus.NOT_FOUND));
+
+        if (reviewReplyRepository.existsByReviewReviewId(reviewId)) {
+            throw new BusinessException("Đánh giá này đã có phản hồi rồi", HttpStatus.CONFLICT);
+        }
+
+        String trimmedContent = request.content().trim();
+        if (trimmedContent.isEmpty()) {
+            throw new BusinessException("Nội dung phản hồi không được để trống", HttpStatus.BAD_REQUEST);
+        }
+
+        ReviewReply reply = new ReviewReply();
+        reply.setReview(review);
+        reply.setRepliedBy(staff);
+        reply.setContent(trimmedContent);
+        ReviewReply savedReply = reviewReplyRepository.save(reply);
+
+        return toResponse(review, savedReply, null, true);
     }
 
     private Customer getActiveCustomer(String email) {
@@ -183,10 +311,64 @@ public class FeedbackService {
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
     }
 
-    private ReviewResponse toResponse(Review review, Long currentCustomerId) {
+    private Staff resolveModeratorStaff(String actorEmail) {
+        return staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
+                .orElseGet(() -> {
+                    boolean isAdmin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail).isPresent();
+                    if (isAdmin) {
+                        return staffRepository.findFirstByDeletedAtIsNullOrderByStaffIdAsc()
+                                .orElseThrow(() -> new BusinessException(
+                                        "Cần có ít nhất một tài khoản nhân viên hoạt động để ghi nhận kiểm duyệt",
+                                        HttpStatus.BAD_REQUEST
+                                ));
+                    }
+                    throw new BusinessException(
+                            "Không tìm thấy tài khoản nhân viên hoặc quản trị viên",
+                            HttpStatus.FORBIDDEN
+                    );
+                });
+    }
+
+    private Map<Long, ReviewReply> loadRepliesMap(List<Review> reviews) {
+        if (reviews.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> ids = reviews.stream().map(Review::getReviewId).toList();
+        return reviewReplyRepository.findByReviewIdsWithStaff(ids)
+                .stream()
+                .collect(Collectors.toMap(rr -> rr.getReview().getReviewId(), Function.identity(), (a, b) -> a));
+    }
+
+    private String normalizeFilter(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private boolean containsIgnoreCase(String source, String lowerKeyword) {
+        return source != null && source.toLowerCase(Locale.ROOT).contains(lowerKeyword);
+    }
+
+    private ReviewResponse toResponse(
+            Review review,
+            ReviewReply reply,
+            Long currentCustomerId,
+            boolean includeAdminMeta
+    ) {
         Customer c = review.getCustomer();
         Product p = review.getProduct();
         boolean isOwn = currentCustomerId != null && c != null && currentCustomerId.equals(c.getCustomerId());
+        ReviewReplyResponse replyDto = reply == null
+                ? null
+                : new ReviewReplyResponse(
+                        reply.getReplyId(),
+                        reply.getRepliedBy() != null ? reply.getRepliedBy().getStaffId() : null,
+                        includeAdminMeta && reply.getRepliedBy() != null ? reply.getRepliedBy().getEmail() : null,
+                        reply.getContent(),
+                        reply.getCreatedAt()
+                );
+
         return new ReviewResponse(
                 review.getReviewId(),
                 p != null ? p.getProductId() : null,
@@ -194,10 +376,14 @@ public class FeedbackService {
                 p != null ? p.getImageUrl() : null,
                 c != null ? c.getCustomerId() : null,
                 c != null ? (c.getFullName() != null && !c.getFullName().isBlank() ? c.getFullName() : c.getEmail()) : null,
+                includeAdminMeta && c != null ? c.getEmail() : null,
                 review.getRating() != null ? review.getRating().intValue() : 0,
                 review.getContent(),
                 review.getStatus(),
                 review.getCreatedAt(),
+                includeAdminMeta && review.getModeratedBy() != null ? review.getModeratedBy().getEmail() : null,
+                includeAdminMeta ? review.getModeratedAt() : null,
+                replyDto,
                 isOwn
         );
     }

@@ -2,6 +2,14 @@ import axiosClient from './axiosClient';
 
 export type ReviewStatus = 'VISIBLE' | 'HIDDEN';
 
+export interface ReviewReplyItem {
+  replyId: number;
+  repliedByStaffId: number | null;
+  repliedByEmail: string | null;
+  content: string;
+  createdAt: string;
+}
+
 export interface ReviewItem {
   reviewId: number;
   productId: number;
@@ -9,10 +17,14 @@ export interface ReviewItem {
   productImageUrl: string | null;
   customerId: number;
   customerName: string;
+  customerEmail: string | null;
   rating: number;
   content: string;
   status: ReviewStatus;
   createdAt: string;
+  moderatedByEmail: string | null;
+  moderatedAt: string | null;
+  reply: ReviewReplyItem | null;
   ownReview: boolean;
 }
 
@@ -50,6 +62,7 @@ export const formatReviewDateVi = (iso: string | null | undefined): string => {
 };
 
 export const feedbackApi = {
+  // Customer (UC-14)
   getProductReviews: async (productId: number): Promise<ProductReviewsData> => {
     const res = await axiosClient.get<ProductReviewsData>(`/products/${productId}/reviews`);
     return res.data;
@@ -70,6 +83,34 @@ export const feedbackApi = {
   // UC-14.3: Update Own Feedback
   updateOwnReview: async (reviewId: number, payload: UpdateReviewPayload): Promise<ReviewItem> => {
     const res = await axiosClient.put<ReviewItem>(`/reviews/${reviewId}`, payload);
+    return res.data;
+  },
+
+  // Staff / Admin (UC-24)
+  // UC-24.1: View Feedback
+  getAdminReviews: async (params?: {
+    status?: string;
+    rating?: number;
+    keyword?: string;
+  }): Promise<ReviewItem[]> => {
+    const res = await axiosClient.get<ReviewItem[]>('/admin/reviews', { params });
+    return res.data;
+  },
+
+  // UC-24.2: Hide Feedback
+  hideReview: async (reviewId: number): Promise<ReviewItem> => {
+    const res = await axiosClient.patch<ReviewItem>(`/admin/reviews/${reviewId}/hide`);
+    return res.data;
+  },
+
+  unhideReview: async (reviewId: number): Promise<ReviewItem> => {
+    const res = await axiosClient.patch<ReviewItem>(`/admin/reviews/${reviewId}/unhide`);
+    return res.data;
+  },
+
+  // UC-24.3: Reply to Feedback
+  replyToReview: async (reviewId: number, content: string): Promise<ReviewItem> => {
+    const res = await axiosClient.post<ReviewItem>(`/admin/reviews/${reviewId}/reply`, { content });
     return res.data;
   },
 };
