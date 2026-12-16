@@ -4,7 +4,6 @@ import axios from 'axios';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Alert } from '../components/Alert';
-import { SavedVoucherList } from '../components/SavedVoucherList';
 import {
   VoucherItem,
   copyTextToClipboard,
@@ -17,16 +16,12 @@ import {
 import { ApiErrorResponse } from '../api/axiosClient';
 import { authStorage } from '../utils/authStorage';
 
-type TabKey = 'available' | 'saved';
-
 export const VoucherPage: React.FC = () => {
   const navigate = useNavigate();
   const user = authStorage.getUser();
   const isCustomer = user?.role === 'CUSTOMER';
 
-  const [tab, setTab] = useState<TabKey>('available');
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
-  const [savedVouchers, setSavedVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
@@ -39,12 +34,6 @@ export const VoucherPage: React.FC = () => {
     try {
       const availList = await voucherApi.getAvailableVouchers();
       setVouchers(availList);
-      if (isCustomer) {
-        const savedList = await voucherApi.getSavedVouchers();
-        setSavedVouchers(savedList);
-      } else {
-        setSavedVouchers([]);
-      }
     } catch {
       setError('Không thể tải danh sách mã giảm giá. Vui lòng thử lại.');
     } finally {
@@ -88,7 +77,6 @@ export const VoucherPage: React.FC = () => {
             : item
         )
       );
-      setSavedVouchers((prev) => [savedItem, ...prev.filter((item) => item.voucherId !== savedItem.voucherId)]);
       setNotice(`Đã lưu mã giảm giá ${voucher.code} vào ví voucher của bạn.`);
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
@@ -112,7 +100,7 @@ export const VoucherPage: React.FC = () => {
       setError('Chỉ tài khoản khách hàng mới có ví voucher đã lưu.');
       return;
     }
-    setTab('saved');
+    navigate('/customer/vouchers');
   };
 
   return (
@@ -154,15 +142,13 @@ export const VoucherPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setTab('available')}
+            <span
               style={{
                 padding: '8px 16px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: tab === 'available' ? 'var(--color-accent-lime)' : 'rgba(255,255,255,0.16)',
-                color: tab === 'available' ? 'var(--color-brand-teal)' : '#FFFFFF',
+                backgroundColor: 'var(--color-accent-lime)',
+                color: 'var(--color-brand-teal)',
                 fontFamily: 'var(--font-brand)',
                 fontSize: '13px',
                 fontWeight: 700,
@@ -170,7 +156,7 @@ export const VoucherPage: React.FC = () => {
               }}
             >
               Voucher có sẵn ({vouchers.length})
-            </button>
+            </span>
             <button
               type="button"
               onClick={handleOpenSavedTab}
@@ -178,15 +164,15 @@ export const VoucherPage: React.FC = () => {
                 padding: '8px 16px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: tab === 'saved' ? 'var(--color-accent-lime)' : 'rgba(255,255,255,0.16)',
-                color: tab === 'saved' ? 'var(--color-brand-teal)' : '#FFFFFF',
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                color: '#FFFFFF',
                 fontFamily: 'var(--font-brand)',
                 fontSize: '13px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              Voucher đã lưu ({savedVouchers.length})
+              Ví voucher
             </button>
           </div>
         </section>
@@ -201,9 +187,7 @@ export const VoucherPage: React.FC = () => {
             padding: '20px',
           }}
         >
-          {tab === 'saved' ? (
-            <SavedVoucherList items={savedVouchers} loading={loading} showExploreLink={false} />
-          ) : loading ? (
+          {loading ? (
             <div style={{ padding: '24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
               Đang tải mã giảm giá...
             </div>

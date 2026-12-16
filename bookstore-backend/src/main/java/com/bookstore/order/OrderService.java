@@ -6,6 +6,7 @@ import com.bookstore.common.exception.BusinessException;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
 import com.bookstore.inventory.InventoryService;
+import com.bookstore.voucher.*;
 import com.bookstore.product.ProductRepository;
 import com.bookstore.order.ShopOrder.Status;
 import org.slf4j.Logger;
@@ -40,10 +41,12 @@ public class OrderService {
     private final OrderItemRepository lines;
     private final OrderPaymentRepository payments;
     private final VnpayGateway gateway;
+    private final VoucherService voucherService;
+    private final VoucherRepository vouchers;
 
     public OrderService(CustomerRepository customers, CartItemRepository cartItems, ProductRepository products,
                         InventoryService inventory, OrderRepository orders, OrderItemRepository lines,
-                        OrderPaymentRepository payments, VnpayGateway gateway) {
+                        OrderPaymentRepository payments, VnpayGateway gateway, VoucherService voucherService, VoucherRepository vouchers) {
         this.customers = customers;
         this.cartItems = cartItems;
         this.products = products;
@@ -52,14 +55,16 @@ public class OrderService {
         this.lines = lines;
         this.payments = payments;
         this.gateway = gateway;
+        this.voucherService = voucherService;
+        this.vouchers = vouchers;
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse.Checkout checkout(String email) {
+    public OrderResponse.Checkout checkout(String email, String voucherCode) {
         var selected = selection(customer(email, false).getCustomerId());
         return quote(selected.stream().map(item -> new OrderResponse.Line(
                 item.getProduct().getProductId(), item.getProduct().getName(),
-                item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList());
+                item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList(), email, voucherCode, false).summary();
     }
 
     @Transactional
@@ -90,12 +95,18 @@ public class OrderService {
             orderLines.add(new OrderItem(order, product, item.getQuantity()));
         }
 
-        var quote = quote(orderLines.stream().map(this::toLine).toList());
+        var priced = quote(orderLines.stream().map(this::toLine).toList(), email, request.voucherCode(), true);
+        var quote = priced.summary();
+        order.voucher = priced.voucher();
+        order.voucherDiscount = quote.voucherDiscount();
         order.subtotal = quote.subtotal();
         order.shippingFee = quote.shippingFee();
         order.totalAmount = quote.totalAmount();
         if (order.totalAmount.compareTo(request.expectedTotal()) != 0) {
             throw conflict("Giá trị giỏ hàng đã thay đổi. Vui lòng tải lại trang thanh toán.");
+        }
+        if (online && order.totalAmount.signum() == 0) {
+            throw new BusinessException("Đơn hàng có tổng thanh toán bằng 0. Vui lòng chọn COD.");
         }
         if (order.totalAmount.compareTo(MAX_ORDER_TOTAL) > 0
                 || (online && VnpayGateway.amount(order.totalAmount).length() > 12)) {
@@ -109,7 +120,7 @@ public class OrderService {
         var payment = new OrderPayment(order, online ? newReference() : null, order.createdAt);
         payments.save(payment);
         cartItems.deleteAll(selected);
-        return new OrderResponse.Placed(order.id,
+        return new OrderResponse.Placed(order.id, OrderCode.of(order.id),
                 online ? gateway.paymentUrl(order.id, payment, expiresAt(order), ip) : null);
     }
 
@@ -154,7 +165,7 @@ public class OrderService {
         var payment = payments.findFirstByOrderIdOrderByIdDesc(id)
                 .filter(attempt -> attempt.status == OrderPayment.Status.PENDING)
                 .orElseGet(() -> payments.save(new OrderPayment(order, newReference(), Instant.now().truncatedTo(ChronoUnit.SECONDS))));
-        return new OrderResponse.Placed(id, gateway.paymentUrl(id, payment, expiresAt(order), ip));
+        return new OrderResponse.Placed(id, OrderCode.of(id), gateway.paymentUrl(id, payment, expiresAt(order), ip));
     }
 
     @Transactional(readOnly = true)
@@ -306,12 +317,28 @@ public class OrderService {
         }
     }
 
-    private OrderResponse.Checkout quote(List<OrderResponse.Line> items) {
+    private record Quote(OrderResponse.Checkout summary, Voucher voucher) {}
+    private Quote quote(List<OrderResponse.Line> items, String email, String voucherCode, boolean lock) {
         BigDecimal subtotal = items.stream().map(i -> i.unitPrice().multiply(BigDecimal.valueOf(i.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal shippingFee = items.isEmpty() || subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
                 ? BigDecimal.ZERO : SHIPPING_FEE;
-        return new OrderResponse.Checkout(items, subtotal, shippingFee, subtotal.add(shippingFee));
+        Voucher voucher = null;
+        BigDecimal discount = BigDecimal.ZERO;
+        if (voucherCode != null && !voucherCode.isBlank()) {
+            String code = voucherCode.strip();
+            if (code.length() > 50) throw new BusinessException("Mã giảm giá tối đa 50 ký tự.");
+            voucher = (lock ? vouchers.findForCheckout(code) : vouchers.findByCodeIgnoreCaseAndDeletedAtIsNull(code))
+                    .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại."));
+            // Serialize check + consumption at placement; canceled/expired orders release usage.
+            if (orders.countByVoucherVoucherIdAndStatusNotIn(voucher.getVoucherId(),
+                    List.of(Status.CANCELED, Status.PAYMENT_EXPIRED)) >= voucher.getUsageLimit()) {
+                throw new BusinessException("Mã giảm giá đã hết lượt sử dụng.");
+            }
+            discount = voucherService.applyVoucher(email, new ApplyVoucherRequest(code, subtotal)).discountAmount();
+        }
+        return new Quote(new OrderResponse.Checkout(items, subtotal, shippingFee, discount,
+                voucher == null ? null : voucher.getCode(), subtotal.subtract(discount).add(shippingFee)), voucher);
     }
 
     private OrderResponse.Line toLine(OrderItem line) {
@@ -324,7 +351,7 @@ public class OrderService {
                 ? OrderPayment.Status.PAID.name()
                 : payments.findFirstByOrderIdOrderByIdDesc(order.id).map(p -> p.status.name()).orElse("PENDING");
         String cancelDisabledReason = cancelDisabledReason(order);
-        return new OrderResponse(order.id, order.status, order.paymentMethod, paymentStatus,
+        return new OrderResponse(order.id, OrderCode.of(order.id), order.status, order.paymentMethod, paymentStatus,
                 order.totalAmount, order.createdAt, order.paymentMethod == ShopOrder.Method.VNPAY ? expiresAt(order) : null,
                 canRetryPayment(order), cancellationPending(order), cancelDisabledReason == null, cancelDisabledReason);
     }

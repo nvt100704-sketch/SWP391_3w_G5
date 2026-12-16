@@ -22,6 +22,10 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long> {
     // UC-18: Apply Vouchers
     Optional<Voucher> findByCodeIgnoreCaseAndDeletedAtIsNull(String code);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Voucher v where upper(v.code) = upper(:code) and v.deletedAt is null")
+    Optional<Voucher> findForCheckout(@Param("code") String code);
+
     // UC-15: View Available Vouchers
     @Query("""
             SELECT v FROM Voucher v

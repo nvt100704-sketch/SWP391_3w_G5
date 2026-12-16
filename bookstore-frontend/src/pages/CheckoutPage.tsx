@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckoutSummary, orderApi, PaymentMethod } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { profileApi } from '../api/profileApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
+import { OrderThumbnail } from '../components/OrderDetailSections';
 import { Header } from '../components/Header';
 import { orderMoney } from './orderFormatting';
 import './OrderPages.css';
 
 export function CheckoutPage() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const voucherCode = params.get('voucher') || undefined;
   const [summary, setSummary] = useState<CheckoutSummary>();
   const [fields, setFields] = useState({ recipientName: '', recipientPhone: '', shippingAddress: '' });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
@@ -20,7 +23,8 @@ export function CheckoutPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    orderApi.checkout(controller.signal).then(result => {
+    setSummary(undefined); setError('');
+    orderApi.checkout(controller.signal, voucherCode).then(result => {
       if (!controller.signal.aborted) setSummary(result);
     }).catch(err => {
       if (!controller.signal.aborted) setError(productManagementError(err, 'Không thể tải đơn hàng để thanh toán.'));
@@ -35,7 +39,7 @@ export function CheckoutPage() {
       }
     }).catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [voucherCode]);
 
   const place = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -49,10 +53,11 @@ export function CheckoutPage() {
         shippingAddress: fields.shippingAddress.trim(),
         paymentMethod,
         expectedTotal: summary.totalAmount,
+        voucherCode: summary.voucherCode || undefined,
         selectedItems: summary.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
       });
       if (order.paymentUrl) window.location.assign(order.paymentUrl);
-      else navigate(`/orders/${order.orderId}`, { replace: true });
+      else navigate(`/customer/orders/${order.orderId}`, { replace: true });
     } catch (err) {
       setError(productManagementError(err, 'Không thể đặt hàng.'));
       setSaving(false);
@@ -63,6 +68,7 @@ export function CheckoutPage() {
     <Link className="order-link" to="/cart">← Quay về giỏ hàng</Link>
     <h1>Thanh toán</h1>
     {error && <Alert type="error" message={error} />}
+    {voucherCode && !summary && error && <Button type="button" variant="outline-brand" onClick={() => setParams({}, { replace: true })}>Bỏ mã giảm giá và tiếp tục</Button>}
     {!summary && !error && <p role="status">Đang tải sản phẩm đã chọn...</p>}
     {summary && summary.items.length === 0 && <div className="order-card">
       <p>Bạn chưa chọn sản phẩm để đặt hàng.</p><Link className="order-link" to="/cart">Chọn sản phẩm trong giỏ</Link>
@@ -99,16 +105,19 @@ export function CheckoutPage() {
       <section className="order-card">
         <h2>Tóm tắt đơn hàng</h2>
         <ul className="order-lines">{summary.items.map(item =>
-          <li key={item.productId}><span>{item.name} <small>× {item.quantity}</small></span>
+          <li key={item.productId}><div className="order-product-name"><OrderThumbnail item={item}/><span>{item.name} <small>× {item.quantity}</small></span></div>
             <strong>{orderMoney(item.quantity * item.unitPrice)}</strong></li>
         )}</ul>
         <dl className="order-totals">
           <dt>Tạm tính</dt><dd>{orderMoney(summary.subtotal)}</dd>
+          <dt>Giảm giá{summary.voucherCode ? ` (${summary.voucherCode})` : ''}</dt><dd>−{orderMoney(summary.voucherDiscount)}</dd>
           <dt>Phí vận chuyển</dt><dd>{summary.shippingFee === 0 ? 'Miễn phí' : orderMoney(summary.shippingFee)}</dd>
           <dt>Tổng thanh toán</dt><dd>{orderMoney(summary.totalAmount)}</dd>
         </dl>
+        {summary.voucherCode && <Button type="button" variant="outline-neutral" fullWidth disabled={saving}
+          onClick={() => setParams({}, { replace: true })}>Bỏ mã giảm giá</Button>}
         <Button type="submit" fullWidth loading={saving}>{paymentMethod === 'COD' ? 'Đặt hàng' : 'Thanh toán VNPay'}</Button>
-        <Link className="order-link" to="/orders">Xem đơn hàng của tôi</Link>
+        <Link className="order-link" to="/customer/orders">Xem đơn hàng của tôi</Link>
       </section>
     </form>}
   </main></>;

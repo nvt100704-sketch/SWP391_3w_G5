@@ -5,7 +5,7 @@ import { Alert } from '../../components/Alert';
 import { ManagedOrderPage, orderManagementApi, OrderManagementRole } from '../../api/orderManagementApi';
 import { productManagementError } from '../../api/productManagementApi';
 import { authStorage } from '../../utils/authStorage';
-import { orderDate, orderMoney, orderStatusLabel } from '../orderFormatting';
+import { orderDate, orderMoney, orderStatusLabel, visibleOrderStatus } from '../orderFormatting';
 import {
   ADMIN_DASHBOARD_MOCK,
   RevenueBarPoint,
@@ -464,7 +464,7 @@ export const AdminDashboardPage: React.FC = () => {
               {orderPage?.items.slice(0, 5).map(({ order, customerName }) => (
                 <tr key={order.orderId} style={{ borderBottom: '1px solid #F3F4F6' }}>
                   <td style={{ padding: '12px 8px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                    #{order.orderId}
+                    {order.orderCode}
                   </td>
                   <td style={{ padding: '12px 8px' }}>{customerName}</td>
                   <td style={{ padding: '12px 8px', color: 'var(--color-text-secondary)' }}>
@@ -474,7 +474,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {orderMoney(order.totalAmount)}
                   </td>
                   <td style={{ padding: '12px 8px' }}>
-                    <span className="bs-management-status" data-status={order.status}>{orderStatusLabel(order)}</span>
+                    <span className="bs-management-status" data-status={visibleOrderStatus(order.status)}>{orderStatusLabel(order)}</span>
                   </td>
                   <td style={{ padding: '12px 8px', textAlign: 'right' }}>
                     <Link

@@ -1,63 +1,70 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { OrderStatus, OrderSummary } from '../api/orderApi';
 import { ManagedOrderDetail, OrderManagementRole, orderManagementApi } from '../api/orderManagementApi';
-import { orderStatusLabel, orderStatusLabels } from '../pages/orderFormatting';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from './Alert';
 import { Button } from './Button';
 
-export function OrderStatusEditor({ role, order, allowed, onClose, onSaved }: {
+const actionLabels: Partial<Record<OrderStatus, string>> = {
+  CONFIRMED: 'Xác nhận', CANCELED: 'Hủy đơn', SHIPPING: 'Đang giao', DELIVERED: 'Đã giao',
+};
+
+export function OrderStatusEditor({ role, order, allowed, onSaved }: {
   role: OrderManagementRole;
   order: OrderSummary;
   allowed: OrderStatus[];
-  onClose: () => void;
   onSaved: (result: ManagedOrderDetail) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [target, setTarget] = useState<OrderStatus | ''>('');
+  const busyRef = useRef(false);
+  const [target, setTarget] = useState<OrderStatus>();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     const el = dialog.current;
-    el?.showModal();
+    if (target && el && !el.open) el.showModal();
     return () => { el?.close(); };
-  }, []);
-
+  }, [target]);
+  const close = () => { if (!busyRef.current) { setTarget(undefined); setError(''); setReason(''); } };
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!target || busy || !allowed.includes(target) || (target === 'CANCELED' && !reason.trim())) return;
-    setBusy(true); setError('');
+    if (!target || busyRef.current || !allowed.includes(target) || (target === 'CANCELED' && !reason.trim())) return;
+    busyRef.current = true; setBusy(true); setError('');
     try {
       const result = await orderManagementApi.updateStatus(role, String(order.orderId), order.status, target, reason.trim());
+      setTarget(undefined); setReason('');
       onSaved(result);
     } catch (err) {
-      setError(productManagementError(err, 'Không thể cập nhật. Hãy đóng cửa sổ và làm mới đơn hàng.'));
-      setBusy(false);
+      setError(productManagementError(err, 'Không thể cập nhật trạng thái. Vui lòng tải lại đơn hàng.'));
+    } finally {
+      busyRef.current = false; setBusy(false);
     }
   };
-  return <dialog ref={dialog} className="order-edit-dialog" aria-labelledby="order-edit-title"
-    onClick={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <form className="order-fields" onSubmit={save}>
-      <div className="order-heading"><h2 id="order-edit-title">Sửa trạng thái đơn #{order.orderId}</h2>
-        <button type="button" className="order-close" aria-label="Đóng" disabled={busy} onClick={onClose}>×</button></div>
-      <p>Hiện tại: <strong>{orderStatusLabel(order)}</strong></p>
-      {error && <Alert type="error" message={error} />}
-      <label className="order-field">Trạng thái mới
-        <select className="bs-input" value={target} disabled={busy} onChange={event => setTarget(event.target.value as OrderStatus | '')} required>
-          <option value="">Chọn trạng thái</option>
-          {allowed.map(status => <option key={status} value={status}>{orderStatusLabels[status]}</option>)}
-        </select>
-      </label>
-      {target === 'CANCELED' && <label className="order-field">Lý do hủy
-        <textarea className="bs-input" required maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} />
-      </label>}
-      {target === 'DELIVERED' && order.paymentMethod === 'COD' &&
-        <p className="order-muted">Chỉ xác nhận đã giao khi đã thu tiền COD. Thanh toán sẽ được ghi nhận là đã thanh toán.</p>}
-      <div className="order-row order-edit-actions">
-        <Button type="button" variant="outline-neutral" disabled={busy} onClick={onClose}>Quay lại</Button>
-        <Button type="submit" loading={busy} disabled={!target || (target === 'CANCELED' && !reason.trim())}>Lưu trạng thái</Button>
-      </div>
-    </form>
-  </dialog>;
+  const available = allowed.filter(status => actionLabels[status]);
+  if (!available.length) return null;
+  return <div className="order-inline-actions" onClick={event => event.stopPropagation()}>
+    {available.map(status => <Button key={status} type="button" size="sm"
+      variant={status === 'CANCELED' ? 'outline-neutral' : 'outline-brand'}
+      className={status === 'CANCELED' ? 'order-cancel-button' : undefined}
+      disabled={busy} aria-label={actionLabels[status] + ' đơn ' + order.orderCode}
+      onClick={() => { setTarget(status); setReason(''); setError(''); }}>{actionLabels[status]}</Button>)}
+    {target && <dialog ref={dialog} className="order-edit-dialog" aria-label={actionLabels[target] + ' đơn hàng'}
+      onClick={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); close(); }}>
+      <form className="order-fields" onSubmit={save}>
+        <div className="order-heading"><h2>{actionLabels[target]} đơn {order.orderCode}</h2>
+          <button type="button" className="order-close" aria-label="Đóng" disabled={busy} onClick={close}>×</button></div>
+        {error && <Alert type="error" message={error}/>}
+        {target === 'CANCELED' ? <label className="order-field">Lý do hủy
+          <textarea className="bs-input" required maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} />
+        </label> : <p>Bạn xác nhận cập nhật trạng thái đơn hàng?</p>}
+        {target === 'DELIVERED' && order.paymentMethod === 'COD' &&
+          <p className="order-muted">Chỉ xác nhận đã giao khi đã thu tiền COD. Thanh toán sẽ được ghi nhận là đã thanh toán.</p>}
+        <div className="order-row order-edit-actions">
+          <Button type="button" variant="outline-neutral" disabled={busy} onClick={close}>Quay lại</Button>
+          <Button type="submit" loading={busy} disabled={target === 'CANCELED' && !reason.trim()}>{actionLabels[target]}</Button>
+        </div>
+      </form>
+    </dialog>}
+  </div>;
 }

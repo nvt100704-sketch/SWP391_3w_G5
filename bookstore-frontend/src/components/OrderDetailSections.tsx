@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { OrderDetail, OrderLine, OrderSummary } from '../api/orderApi';
-import { orderDate, orderMoney, orderStatusLabel, paymentLabels, paymentName } from '../pages/orderFormatting';
+import { orderDate, orderMoney, orderStatusLabel, visibleOrderStatus, paymentLabels, paymentName } from '../pages/orderFormatting';
 import '../pages/OrderPages.css';
 
 export function OrderStatusBadge({ order }: { order: OrderSummary }) {
-  return <span className="order-status" data-status={order.status}>{orderStatusLabel(order)}</span>;
+  return <span className="order-status" data-status={visibleOrderStatus(order.status)}>{orderStatusLabel(order)}</span>;
 }
 
 export function OrderThumbnail({ item }: { item: OrderLine }) {
@@ -21,7 +21,7 @@ function OrderProgress({ detail }: { detail: OrderDetail }) {
   const steps = [
     { label: 'Đã đặt hàng', date: order.createdAt },
     { label: 'Xác nhận', date: confirmedAt },
-    { label: 'Vận chuyển', date: null },
+    { label: 'Đang giao', date: null },
     { label: 'Đã giao', date: deliveredAt },
   ];
   // No shipping timestamp in the current schema, so do not invent one.
@@ -57,7 +57,7 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
   return <div className="order-detail-shared">
     <section className="order-card order-overview">
       <div className="order-heading">
-        <div><h1>Chi tiết đơn hàng #{order.orderId}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
+        <div><h1>Chi tiết đơn hàng {order.orderCode}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
         <div className="order-status-actions"><OrderStatusBadge order={order} />{statusAction}</div>
       </div>
       <OrderProgress detail={detail}/>

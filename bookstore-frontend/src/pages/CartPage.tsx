@@ -170,10 +170,9 @@ function CartContent({ customerId }: { customerId: number }) {
           <span><strong>Tổng tạm tính</strong></span>
           <strong>{money(finalTotal)}</strong>
         </p>
-        {appliedVoucher && <p className="cart-voucher-note">Voucher đang được xem trước trong giỏ hàng. Trang thanh toán chưa áp dụng giảm giá này.</p>}
         <Button type="button" fullWidth className="cart-checkout-button"
           disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
-          onClick={() => navigate('/checkout')}>Thanh toán</Button>
+          onClick={() => navigate({ pathname: '/checkout', search: appliedVoucher ? new URLSearchParams({ voucher: appliedVoucher.code }).toString() : '' })}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}
   </main><Footer /></div>;

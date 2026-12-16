@@ -8,16 +8,18 @@ export const orderDate = (value: string) => date.format(new Date(value));
 export const paymentName = (method: PaymentMethod) => method === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'VNPay';
 
 export const orderStatusLabels: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: 'Chờ thanh toán',
-  PENDING_CONFIRMATION: 'Đang chờ xác nhận',
+  PENDING_PAYMENT: 'Chờ xác nhận',
+  PENDING_CONFIRMATION: 'Chờ xác nhận',
   CONFIRMED: 'Đã xác nhận',
-  SHIPPING: 'Đang vận chuyển',
-  DELIVERED: 'Đã giao thành công',
+  SHIPPING: 'Đang giao',
+  DELIVERED: 'Đã giao',
   CANCELED: 'Đã hủy',
-  PAYMENT_EXPIRED: 'Hết hạn thanh toán',
+  PAYMENT_EXPIRED: 'Đã hủy',
 };
 
-export const orderStatusLabel = (order: OrderSummary) =>
-  order.cancelPending ? 'Đang xử lý hủy' : orderStatusLabels[order.status];
+export const orderStatusFilters = ['PENDING_CONFIRMATION', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELED'] as const;
+export const visibleOrderStatus = (status: OrderStatus): OrderStatus =>
+  status === 'PENDING_PAYMENT' ? 'PENDING_CONFIRMATION' : status === 'PAYMENT_EXPIRED' ? 'CANCELED' : status;
+export const orderStatusLabel = (order: OrderSummary) => orderStatusLabels[visibleOrderStatus(order.status)];
 
 export const paymentLabels: Record<OrderSummary["paymentStatus"], string> = { PENDING: "Chưa thanh toán", PAID: "Đã thanh toán", FAILED: "Thanh toán chưa thành công", EXPIRED: "Hết hạn" };
