@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authStorage, AuthUser } from '../utils/authStorage';
 import { CategoryItem, productApi } from '../api/productApi';
 
+import { cartApi } from '../api/cartApi';
 import { CustomerMenu } from './CustomerMenu';
 
 export const Header: React.FC = () => {
@@ -14,6 +15,25 @@ export const Header: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState(urlKeyword);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(0);
+    if (user?.role !== 'CUSTOMER') return;
+    let request = 0;
+    const refresh = () => {
+      const current = ++request;
+      cartApi.count().then(n => { if (current === request) setCount(n); }).catch(() => {
+        if (current === request) setCount(0);
+      });
+    };
+    refresh();
+    window.addEventListener('cart-changed', refresh);
+    return () => {
+      request++;
+      window.removeEventListener('cart-changed', refresh);
+    };
+  }, [user?.userId, user?.role]);
+
   const [accountOpen, setAccountOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -367,13 +387,14 @@ export const Header: React.FC = () => {
             </Link>
 
             {user?.role !== 'ADMIN' && user?.role !== 'STAFF' && (
-              <Link to="/cart" className="bs-header-action" style={actionItemStyle}>
+              <Link to="/cart" className="bs-header-action cart-link" style={actionItemStyle}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="8" cy="21" r="1" />
                   <circle cx="19" cy="21" r="1" />
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
                 </svg>
                 <span>Giỏ hàng</span>
+                {count > 0 && <span className="cart-badge" aria-label={count + ' sản phẩm'}>{count > 99 ? '99+' : count}</span>}
               </Link>
             )}
 

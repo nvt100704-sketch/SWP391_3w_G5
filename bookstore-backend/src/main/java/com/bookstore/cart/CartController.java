@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CartController {
     private final CartService cartService;
     public CartController(CartService cartService) { this.cartService = cartService; }
+    @GetMapping("/count")
+    public long count(Authentication authentication) {
+        return cartService.count(authentication.getName());
+    }
+
     @GetMapping
     public CartResponse view(Authentication authentication) { return cartService.view(authentication.getName()); }
     @DeleteMapping("/items/{itemId}")

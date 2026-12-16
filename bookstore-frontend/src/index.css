@@ -534,3 +534,6 @@ body {
 
 .stock-options { display:flex; flex-wrap:wrap; gap:8px; }
 .stock-options .btn { white-space:normal; height:auto; min-height:34px; text-align:left; overflow-wrap:anywhere; }
+
+.cart-link { position:relative; }
+.cart-badge { position:absolute; top:-6px; right:0; background:#c52c34; color:white; font-size:11px; font-weight:700; min-width:17px; line-height:17px; padding:0 4px; border-radius:12px; }

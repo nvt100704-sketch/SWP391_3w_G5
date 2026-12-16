@@ -30,6 +30,14 @@ public class CartService {
         this.products = products;
     }
 
+    @Transactional(readOnly = true)
+    public long count(String email) {
+        return customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .filter(customer -> "ACTIVE".equals(customer.getStatus()))
+                .map(customer -> items.countByCartCustomerCustomerId(customer.getCustomerId()))
+                .orElse(0L);
+    }
+
     @Transactional
     public CartResponse view(String email) {
         Customer customer = requireCustomerForUpdate(email);
