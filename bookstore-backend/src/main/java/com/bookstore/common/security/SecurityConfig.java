@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn", "/api/payments/vnpay/return").permitAll()
                         .requestMatchers("/api/orders", "/api/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/customer/notifications", "/api/customer/notifications/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/staff/notifications", "/api/staff/notifications/**").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/staff/orders", "/api/staff/orders/**").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/admin/orders", "/api/admin/orders/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/staff/orders/*/status").hasRole("STAFF")

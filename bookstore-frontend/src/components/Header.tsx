@@ -4,7 +4,10 @@ import { authStorage, AuthUser } from '../utils/authStorage';
 import { CategoryItem, productApi } from '../api/productApi';
 
 import { cartApi } from '../api/cartApi';
+import { notificationApi, notificationsChangedEvent } from '../api/notificationApi';
 import { CustomerMenu } from './CustomerMenu';
+
+const UNREAD_POLL_MS = 30_000;
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -16,6 +19,37 @@ export const Header: React.FC = () => {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [count, setCount] = useState(0);
+  const [unread, setUnread] = useState<{ customerId: number; count: number }>();
+  const customerId = user?.role === 'CUSTOMER' ? user.userId : undefined;
+  const unreadCount = unread?.customerId === customerId ? unread?.count ?? 0 : 0;
+
+  useEffect(() => {
+    if (customerId === undefined) return;
+
+    let request: AbortController | undefined;
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      notificationApi.unreadCount(controller.signal).then((nextCount) => {
+        if (!controller.signal.aborted) setUnread({ customerId, count: nextCount });
+      }).catch(() => {
+        // Keep the last count if the connection briefly fails. The next refresh retries.
+      });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, UNREAD_POLL_MS);
+    window.addEventListener('focus', refresh);
+    window.addEventListener(notificationsChangedEvent, refresh);
+    return () => {
+      request?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(notificationsChangedEvent, refresh);
+    };
+  }, [customerId]);
+
   useEffect(() => {
     setCount(0);
     if (user?.role !== 'CUSTOMER') return;
@@ -369,12 +403,15 @@ export const Header: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            {user?.role === 'CUSTOMER' && <Link to="/customer/notifications" className="bs-header-action" style={actionItemStyle}>
+            {user?.role === 'CUSTOMER' && <Link to="/customer/notifications" className="bs-header-action notification-link" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                 <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
               </svg>
               <span>Thông báo</span>
+              {unreadCount > 0 && <span className="cart-badge" aria-label={`${unreadCount} thông báo chưa đọc`}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>}
             </Link>}
             <Link to="/vouchers" className="bs-header-action" style={actionItemStyle}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
