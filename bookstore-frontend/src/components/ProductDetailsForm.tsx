@@ -166,7 +166,7 @@ export const ProductDetailsForm: React.FC<ProductDetailsFormProps> = ({ product,
             <img className="bs-management-image" src={fields.imageUrl} alt="Xem trước ảnh sản phẩm" />
           )}
           {(fields.imageUrl || imageError) && (
-            <Button type="button" variant="secondary" style={{ width: 'auto', justifySelf: 'start' }}
+            <Button type="button" variant="outline-neutral" size="sm" style={{ justifySelf: 'start' }}
               onClick={() => {
                 if (imageInputRef.current) imageInputRef.current.value = '';
                 if (!imageError) setField('imageUrl', '');
@@ -183,11 +183,11 @@ export const ProductDetailsForm: React.FC<ProductDetailsFormProps> = ({ product,
         </label>
       </fieldset>
       <div className="bs-management-actions">
-        <Button type="submit" style={{ width: 'auto' }} loading={saving} disabled={readingImage || Boolean(imageError)}>
+        <Button type="submit" loading={saving} disabled={readingImage || Boolean(imageError)}>
           {product ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
         </Button>
         {onCancel && (
-          <Button type="button" variant="secondary" style={{ width: 'auto' }} disabled={saving} onClick={onCancel}>
+          <Button type="button" variant="outline-neutral" disabled={saving} onClick={onCancel}>
             Hủy
           </Button>
         )}

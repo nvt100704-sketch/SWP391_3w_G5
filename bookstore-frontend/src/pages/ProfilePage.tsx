@@ -174,9 +174,8 @@ function ProfileContent() {
           <h1 style={{ margin: 0 }}>Hồ sơ của tôi</h1>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-brand"
             loading={loggingOut}
-            style={{ width: 'auto' }}
             onClick={handleLogout}
           >
             Đăng xuất
@@ -279,14 +278,14 @@ function ProfileContent() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                 {editing ? (
                   <>
-                    <Button type="submit" loading={saving} style={{ width: 'auto' }}>Lưu thay đổi</Button>
-                    <Button type="button" variant="secondary" disabled={saving} style={{ width: 'auto' }} onClick={() => {
+                    <Button type="submit" loading={saving}>Lưu thay đổi</Button>
+                    <Button type="button" variant="outline-neutral" disabled={saving} onClick={() => {
                       setEditing(false);
                       setProfileFeedback(undefined);
                     }}>Hủy</Button>
                   </>
                 ) : (
-                  <Button type="button" style={{ width: 'auto' }} onClick={() => {
+                  <Button type="button" onClick={() => {
                     const parts = (profile.address ?? '').split(', ');
                     const savedProvince = parts.length >= 3 ? parts[parts.length - 1] ?? '' : '';
                     const savedWard = parts.length >= 3 ? parts[parts.length - 2] ?? '' : '';
@@ -313,7 +312,7 @@ function ProfileContent() {
               <FormInput label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required />
               <FormInput label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" minLength={6} maxLength={100} required />
               <FormInput label="Xác nhận mật khẩu mới" name="confirmPassword" type="password" autoComplete="new-password" required />
-              <Button type="submit" loading={changingPassword} style={{ width: 'auto', justifySelf: 'start' }}>Đổi mật khẩu</Button>
+              <Button type="submit" loading={changingPassword} style={{ justifySelf: 'start' }}>Đổi mật khẩu</Button>
             </form>}
           </>
         )}

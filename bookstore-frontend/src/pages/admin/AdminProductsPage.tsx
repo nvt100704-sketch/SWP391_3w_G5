@@ -50,13 +50,13 @@ export const AdminProductsPage: React.FC = () => {
             role="admin"
             revision={revision}
             listAction={
-              <Button style={{ width: 'auto' }} disabled={deletingId !== undefined}
+              <Button disabled={deletingId !== undefined}
                 onClick={() => { setFeedback(undefined); setCreating(true); }}>
-                Tạo sản phẩm
+                + Tạo sản phẩm
               </Button>
             }
             rowAction={(product) => (
-              <Button variant="secondary" style={{ width: 'auto' }} aria-label={`Xóa ${product.name}`}
+              <Button variant="outline-danger" size="sm" aria-label={`Xóa ${product.name}`}
                 disabled={deletingId !== undefined} loading={deletingId === product.productId}
                 onClick={() => void remove(product)}>
                 Xóa
