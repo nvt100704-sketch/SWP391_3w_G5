@@ -83,7 +83,7 @@ export const Header: React.FC = () => {
     : user.role === 'ADMIN'
       ? '/admin/dashboard'
       : user.role === 'STAFF'
-        ? '/admin/orders'
+        ? '/staff/orders'
         : '/profile';
 
   const actionItemStyle: React.CSSProperties = {

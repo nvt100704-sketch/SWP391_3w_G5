@@ -250,9 +250,13 @@ public class OrderService {
     // Call from the staff order transaction when a confirmed order is handed to the carrier.
     @Transactional
     public void markShipped(Long orderId) {
-        ShopOrder order = orders.findForUpdate(orderId).orElseThrow(this::notFound);
+        markShipped(orders.findForUpdate(orderId).orElseThrow(this::notFound));
+    }
+
+    // Caller must already hold the order lock in its transaction.
+    void markShipped(ShopOrder order) {
         if (order.status != Status.CONFIRMED) throw conflict("Chỉ đơn đã xác nhận mới được chuyển sang vận chuyển.");
-        changeReservedStock(orderId, true);
+        changeReservedStock(order.id, true);
         order.status = Status.SHIPPING;
     }
 
@@ -272,7 +276,7 @@ public class OrderService {
                 .orElseThrow(() -> conflict("Sản phẩm chưa có dữ liệu tồn kho."));
     }
 
-    private void completeCancellation(ShopOrder order) {
+    void completeCancellation(ShopOrder order) {
         changeReservedStock(order.id, false);
         order.status = Status.CANCELED;
         order.canceledAt = Instant.now();
@@ -332,7 +336,7 @@ public class OrderService {
         return new OrderResponse.Line(line.product.getProductId(), line.productName, line.quantity, line.unitPrice);
     }
 
-    private OrderResponse summary(ShopOrder order) {
+    OrderResponse summary(ShopOrder order) {
         String paymentStatus = order.status == Status.CANCELED
                 && payments.existsByOrderIdAndStatus(order.id, OrderPayment.Status.PAID)
                 ? OrderPayment.Status.PAID.name()
@@ -343,7 +347,7 @@ public class OrderService {
                 canRetryPayment(order), cancellationPending(order), cancelDisabledReason == null, cancelDisabledReason);
     }
 
-    private OrderResponse.Detail toDetail(ShopOrder order) {
+    OrderResponse.Detail toDetail(ShopOrder order) {
         return new OrderResponse.Detail(summary(order), order.recipientName, order.recipientPhone, order.shippingAddress,
                 order.subtotal, order.shippingFee, order.confirmedAt, order.deliveredAt, order.canceledAt, order.cancelReason,
                 lines.findByOrderIdOrderByProductProductIdAsc(order.id).stream().map(this::toLine).toList());
