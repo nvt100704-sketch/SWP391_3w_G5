@@ -11,7 +11,7 @@ import { Alert } from '../components/Alert';
 
 function resolveLandingPath(role: AuthUser['role']): string {
   if (role === 'ADMIN') return '/admin/dashboard';
-  if (role === 'STAFF') return '/admin/orders';
+  if (role === 'STAFF') return '/staff/orders';
   return '/';
 }
 

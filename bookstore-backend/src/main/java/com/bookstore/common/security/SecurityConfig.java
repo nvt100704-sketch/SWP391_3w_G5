@@ -60,8 +60,12 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn", "/api/payments/vnpay/return").permitAll()
-                        .requestMatchers("/api/admin/orders", "/api/admin/orders/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/orders", "/api/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/staff/orders", "/api/staff/orders/**").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/orders", "/api/admin/orders/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/staff/orders/*/status").hasRole("STAFF")
+                        .requestMatchers("/api/staff/orders", "/api/staff/orders/**",
+                                "/api/admin/orders", "/api/admin/orders/**").denyAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
@@ -73,6 +77,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
                         .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/reviews", "/api/reviews/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/*/save").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/vouchers/saved").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/apply").hasRole("CUSTOMER")

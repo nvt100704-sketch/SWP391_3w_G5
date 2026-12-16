@@ -349,3 +349,24 @@ body {
   color: var(--color-action-orange) !important;
   text-decoration: none;
 }
+
+/* Status badges shared by order management and dashboard. */
+.bs-management-status[data-status='PENDING_PAYMENT'],
+.bs-management-status[data-status='PENDING_CONFIRMATION'] {
+  background: #FFF5F0;
+  color: #9A3809;
+}
+.bs-management-status[data-status='CONFIRMED'],
+.bs-management-status[data-status='SHIPPING'] {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+.bs-management-status[data-status='DELIVERED'] {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+.bs-management-status[data-status='CANCELED'],
+.bs-management-status[data-status='PAYMENT_EXPIRED'] {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}

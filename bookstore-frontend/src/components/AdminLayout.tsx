@@ -159,7 +159,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
               fontWeight: 700,
             }}
           >
-            Quản trị
+            {user?.role === 'STAFF' ? 'Nhân viên' : 'Quản trị'}
           </span>
         </div>
 
@@ -175,7 +175,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
           }}
         >
           {NAV_ITEMS.map((item) => {
-            const to = item.to === '/admin/products' && user?.role === 'STAFF' ? '/staff/products' : item.to;
+            const to = user?.role === 'STAFF' && ['/admin/products', '/admin/orders'].includes(item.to)
+              ? item.to.replace('/admin/', '/staff/') : item.to;
             const isActive = location.pathname === to || location.pathname.startsWith(`${to}/`);
             return (
               <Link

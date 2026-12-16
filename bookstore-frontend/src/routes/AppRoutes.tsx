@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ProductPage } from '../pages/ProductPage';
 import { ProductDetailPage } from '../pages/ProductDetailPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -12,14 +12,14 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
-import { AdminOrderDetailPage } from '../pages/admin/AdminOrderDetailPage';
-import { AdminOrdersPage } from '../pages/admin/AdminOrdersPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
 import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { AdminVoucherPage } from '../pages/admin/AdminVoucherPage';
 import { InventoryPage } from '../pages/staff/InventoryPage';
+import { StaffOrderDetailPage } from '../pages/staff/StaffOrderDetailPage';
+import { StaffOrdersPage } from '../pages/staff/StaffOrdersPage';
 import { StaffProductsPage } from '../pages/staff/StaffProductsPage';
 import { StaffProductDetailPage } from '../pages/staff/StaffProductDetailPage';
 import { VoucherPage } from '../pages/VoucherPage';
@@ -31,6 +31,19 @@ const ProductRoleRoute: React.FC<{ role: AuthUser['role']; children: React.React
   const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
   if (!currentRole) return <Navigate to="/login" replace />;
   if (currentRole !== role && !(role === 'STAFF' && currentRole === 'ADMIN')) return <Navigate to="/" replace />;
+  return <>{children}</>;
+};
+
+// Order routes are distinct for staff and admin; old staff links redirect safely.
+const OrderRoleRoute: React.FC<{ role: 'STAFF' | 'ADMIN'; children: React.ReactNode }> = ({ role, children }) => {
+  const currentRole = useSyncExternalStore(authStorage.subscribe, getSessionRole);
+  const location = useLocation();
+  if (!currentRole) return <Navigate to="/login" replace />;
+  if (currentRole === 'CUSTOMER') return <Navigate to="/" replace />;
+  if (currentRole !== role) {
+    const path = location.pathname.replace(/^\/(staff|admin)\/orders/, `/${currentRole.toLowerCase()}/orders`);
+    return <Navigate to={{ pathname: path, search: location.search }} replace />;
+  }
   return <>{children}</>;
 };
 
@@ -69,8 +82,10 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-          <Route path="/admin/orders" element={<AdminOrdersPage />} />
-          <Route path="/admin/orders/:id" element={<AdminOrderDetailPage />} />
+          <Route path="/admin/orders" element={<OrderRoleRoute role="ADMIN"><StaffOrdersPage key="admin" role="admin" /></OrderRoleRoute>} />
+          <Route path="/staff/orders" element={<OrderRoleRoute role="STAFF"><StaffOrdersPage key="staff" role="staff" /></OrderRoleRoute>} />
+          <Route path="/admin/orders/:id" element={<OrderRoleRoute role="ADMIN"><StaffOrderDetailPage key="admin" role="admin" /></OrderRoleRoute>} />
+          <Route path="/staff/orders/:id" element={<OrderRoleRoute role="STAFF"><StaffOrderDetailPage key="staff" role="staff" /></OrderRoleRoute>} />
           <Route path="/admin/categories" element={<AdminCategoryPage />} />
           <Route path="/admin/products" element={<ProductRoleRoute role="ADMIN"><AdminProductsPage /></ProductRoleRoute>} />
           <Route path="/staff/products" element={<ProductRoleRoute role="STAFF"><StaffProductsPage /></ProductRoleRoute>} />
