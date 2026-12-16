@@ -10,7 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface OrderRepository extends JpaRepository<ShopOrder, Long>, JpaSpecificationExecutor<ShopOrder> {
+public interface OrderRepository extends JpaRepository<ShopOrder, Long> {
     Page<ShopOrder> findByCustomerCustomerId(Long customerId, Pageable page);
     Optional<ShopOrder> findByIdAndCustomerCustomerId(Long id, Long customerId);
     boolean existsByCustomerCustomerIdAndStatusIn(Long customerId, Collection<ShopOrder.Status> statuses);
