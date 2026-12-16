@@ -4,7 +4,6 @@ import { orderApi, OrderDetail } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
-import { Header } from '../components/Header';
 import { OrderDetailSections } from '../components/OrderDetailSections';
 import './OrderPages.css';
 
@@ -72,9 +71,11 @@ function OrderDetailContent({ id }: { id: string }) {
     });
   };
 
-  return <><Header /><main className="order-page">
-    <div className="order-heading"><Link className="order-link" to={{ pathname: "/orders", search }}>← Đơn hàng của tôi</Link>
-      <Link className="order-link" to="/products">Tiếp tục mua sắm →</Link></div>
+  return <div className="order-page">
+    <div className="order-heading">
+      <Link className="order-link" to={{ pathname: '/customer/orders', search }}>← Đơn hàng của tôi</Link>
+      <Link className="order-link" to="/products">Tiếp tục mua sắm →</Link>
+    </div>
     {error && <Alert type="error" message={error} />}
     {success && <Alert type="success" message={success} />}
     {!detail && !error && <p role="status">Đang tải đơn hàng...</p>}
@@ -112,5 +113,5 @@ function OrderDetailContent({ id }: { id: string }) {
         </form>}
       </>} />
     </>}
-  </main></>;
+  </div>;
 }

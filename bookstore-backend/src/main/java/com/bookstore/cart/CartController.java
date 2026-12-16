@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CartController {
     private final CartService cartService;
     public CartController(CartService cartService) { this.cartService = cartService; }
+    @GetMapping("/count")
+    public long count(Authentication authentication) {
+        return cartService.count(authentication.getName());
+    }
+
     @GetMapping
     public CartResponse view(Authentication authentication) { return cartService.view(authentication.getName()); }
     @DeleteMapping("/items/{itemId}")
@@ -32,6 +37,11 @@ public class CartController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateQuantity(Authentication authentication, @PathVariable Long itemId, @Valid @RequestBody UpdateCartItemRequest request) {
         cartService.updateQuantity(authentication.getName(), itemId, request);
+    }
+
+    @PatchMapping("/items/selection")
+    public CartResponse selectAll(Authentication authentication, @Valid @RequestBody SelectCartItemRequest request) {
+        return cartService.selectAll(authentication.getName(), request);
     }
 
     @PatchMapping("/items/{itemId}/selection")

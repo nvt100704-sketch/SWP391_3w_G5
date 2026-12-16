@@ -81,6 +81,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/staff/products", "/api/staff/products/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory/receipts/*/review").hasRole("ADMIN")
                         .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/reviews", "/api/reviews/**").hasRole("CUSTOMER")

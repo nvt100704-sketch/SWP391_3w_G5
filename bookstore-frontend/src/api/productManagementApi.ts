@@ -4,7 +4,6 @@ import { PagedProductResponse, ProductDetail } from './productApi';
 
 export const productStatuses = [
   { value: 'ACTIVE', label: 'Đang bán' },
-  { value: 'OUT_OF_STOCK', label: 'Hết hàng' },
   { value: 'INACTIVE', label: 'Ngừng bán' },
 ];
 
@@ -55,7 +54,4 @@ export const productManagementApi = {
   create: async (request: SaveProductRequest) =>
     (await axiosClient.post<ProductDetail>('/admin/products', request)).data,
 
-  remove: async (id: number) => {
-    await axiosClient.delete(`/admin/products/${id}`);
-  },
 };
