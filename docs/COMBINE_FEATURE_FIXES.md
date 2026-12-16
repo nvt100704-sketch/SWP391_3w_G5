@@ -2,12 +2,12 @@
 
 ## Chạy với PostgreSQL
 
-- Database mới hoàn toàn dùng cấu hình tạo bảng của backend. Khởi động Spring Boot trước rồi chạy frontend.
-- Database đã chạy main cần dừng backend và sao lưu trước. Kiểm tra đúng database trong pgAdmin. Bảng inventory_receipts cần có imported_by_admin và cho phép imported_by trống. Nếu chưa có cột Admin, chạy inventory-receipts-migration.sql của nhóm trước. Cần có bảng order_items của Order.
-- Ghi lại danh sách sản phẩm cần rà soát bằng `SELECT product_id, name FROM products WHERE status='OUT_OF_STOCK';` trước khi chuyển đổi.
-- Mở Query Tool trên đúng database, chạy toàn bộ [combine-inventory.sql](combine-inventory.sql) trong một lần. Chỉ khởi động backend mới sau khi COMMIT thành công. Nếu lỗi, ROLLBACK và kiểm tra schema trước khi thử lại.
+Dừng backend, sao lưu nếu có dữ liệu quan trọng, pull code rồi chạy lại backend. Không cần mở pgAdmin chạy script. Spring Boot chạy [script chuyển đổi](../bookstore-backend/src/main/resources/combine-inventory.sql) trước Hibernate. PostgreSQL thực hiện cả khối trong một giao dịch. Nếu có lỗi, backend dừng và các thay đổi của khối được hoàn tác.
+
+- Database mới chưa có bảng phiếu nhập sẽ bỏ qua script để Hibernate tạo bảng.
+- Database từ main có inventory_receipts.product_id bắt buộc sẽ chuyển đổi một lần. Sau khi chuyển đổi, cột này cho phép trống nên những lần chạy sau và database đã chạy SQL thủ công đều bỏ qua.
 - Phiếu cũ giữ nguyên cột cũ, mỗi phiếu có một dòng đã nhận đủ, đơn giá chưa biết để trống. Không cộng lại lượng đã nhập. OPENING ghi số dư lúc chuyển đổi, không tái dựng lịch sử trước đó.
-- OUT_OF_STOCK cũ có thể bao gồm sản phẩm chưa từng mở bán. Script chuyển nhóm này sang INACTIVE để tránh đăng nhầm. Người quản lý rà lại danh sách đã lưu và mở bán lại những sản phẩm cần hiển thị. ACTIVE không đổi.
+- OUT_OF_STOCK cũ có thể bao gồm sản phẩm chưa từng mở bán. Script chuyển nhóm này sang INACTIVE để tránh đăng nhầm. Người quản lý rà lại danh sách ngừng bán và mở bán lại những sản phẩm cần hiển thị. ACTIVE không đổi.
 - Đối chiếu tổng tồn thực tế, tổng giữ chỗ và số phiếu trước và sau chuyển đổi. Muốn quay lại phiên bản cũ, phục hồi bản sao lưu cùng phiên bản code tương ứng trước khi phát sinh giao dịch mới.
 
 ## Các trang và quyền
