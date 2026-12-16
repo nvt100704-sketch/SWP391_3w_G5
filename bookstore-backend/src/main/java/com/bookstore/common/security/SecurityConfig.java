@@ -58,6 +58,10 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/staff/customers").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/customers").hasRole("ADMIN")
+                        .requestMatchers("/api/staff/customers", "/api/staff/customers/**",
+                                "/api/admin/customers", "/api/admin/customers/**").denyAll()
                         .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn", "/api/payments/vnpay/return").permitAll()
                         .requestMatchers("/api/orders", "/api/orders/**").hasRole("CUSTOMER")
