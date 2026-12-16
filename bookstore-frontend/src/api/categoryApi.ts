@@ -20,7 +20,6 @@ export interface PagedCategoryResponse {
 export interface CategoryRequest {
     name: string;
     description?: string;
-    status?: 'ACTIVE' | 'INACTIVE';
 }
 
 export const categoryApi = {
@@ -46,9 +45,9 @@ export const categoryApi = {
 
     updateCategory: async (
         id: number,
-        payload: CategoryRequest
-    ): Promise<CategoryResponse> => {
-        const response = await axiosClient.put<CategoryResponse>(`/categories/${id}`, payload);
+        payload: { name: string; description?: string }
+    ) => {
+        const response = await axiosClient.put(`/categories/${id}`, payload);
         return response.data;
     },
 

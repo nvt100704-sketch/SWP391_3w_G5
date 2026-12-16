@@ -1,8 +1,6 @@
 package com.bookstore.category;
 
 import com.bookstore.common.exception.BusinessException;
-import com.bookstore.product.ProductRepository;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -13,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class CategoryService {
@@ -21,11 +18,9 @@ public class CategoryService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final CategoryRepository categoryRepository;
-    private final ProductRepository productRepository;
 
-    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository) {
+    public CategoryService(CategoryRepository categoryRepository) {
         this.categoryRepository = categoryRepository;
-        this.productRepository = productRepository;
     }
 
     @Transactional(readOnly = true)
@@ -62,16 +57,8 @@ public class CategoryService {
     public CategoryResponse create(CategoryRequest req) {
         String normalizedName = req.getName().trim();
 
-        Optional<Category> existingOpt = categoryRepository.findByNameIgnoreCase(normalizedName);
-        if (existingOpt.isPresent()) {
-            Category existing = existingOpt.get();
-            if (existing.getDeletedAt() == null) {
-                throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
-            }
-            existing.setDeletedAt(null);
-            existing.setStatus("ACTIVE");
-            existing.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
-            return toResponse(categoryRepository.save(existing));
+        if (categoryRepository.findByNameIgnoreCaseAndDeletedAtIsNull(normalizedName).isPresent()) {
+            throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
         }
 
         Category category = new Category();
@@ -89,32 +76,16 @@ public class CategoryService {
                 .filter(c -> c.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
 
-        String normalizedName = request.getName().trim();
-        categoryRepository.findByNameIgnoreCase(normalizedName)
-                .filter(existing -> !existing.getCategoryId().equals(id))
-                .ifPresent(existing -> {
-                    throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
-                });
-
-        if (request.getStatus() != null && !request.getStatus().isBlank()) {
-            String newStatus = request.getStatus().trim().toUpperCase();
-            if (!newStatus.equalsIgnoreCase(category.getStatus())) {
-                long productCount = productRepository.countByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
-                        id,
-                        List.of("ACTIVE", "INACTIVE"));
-                if (productCount > 0) {
-                    throw new BusinessException(
-                            "Không thể thay đổi trạng thái vì danh mục vẫn còn " + productCount + " sản phẩm.",
-                            HttpStatus.CONFLICT);
-                }
-                category.setStatus(newStatus);
-            }
+        String trimmedName = request.getName().trim();
+        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(trimmedName, id)) {
+            throw new BusinessException("Danh mục '" + trimmedName + "' đã tồn tại.", HttpStatus.CONFLICT);
         }
 
-        category.setName(normalizedName);
+        category.setName(trimmedName);
         category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
 
-        return toResponse(categoryRepository.save(category));
+        Category updated = categoryRepository.save(category);
+        return toResponse(updated);
     }
 
     @Transactional

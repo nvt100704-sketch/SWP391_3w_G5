@@ -22,6 +22,4 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     boolean existsByNameIgnoreCaseAndCategoryIdNot(String name, Long id);
 
     boolean existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(String name, Long categoryId);
-
-    Optional<Category> findByNameIgnoreCase(String name);
 }
