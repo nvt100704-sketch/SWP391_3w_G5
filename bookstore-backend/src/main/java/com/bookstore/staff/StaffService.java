@@ -21,22 +21,27 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
-    public PagedStaffResponse getStaffAccounts(int page, int size) {
+    public PagedStaffResponse getStaffAccounts(String keyword, String status, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        String safeKeyword = keyword == null ? "" : keyword.strip();
+        String safeStatus = status == null ? "" : status.strip().toUpperCase(java.util.Locale.ROOT);
+
         Pageable pageable = PageRequest.of(
                 safePage,
                 safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
 
-        Page<Staff> staffPage = staffRepository.findByDeletedAtIsNull(pageable);
+        Page<Staff> staffPage = staffRepository.searchStaffAccounts(safeKeyword, safeStatus, pageable);
 
         return new PagedStaffResponse(
                 staffPage.getContent().stream().map(this::toResponse).toList(),
                 staffPage.getNumber(),
                 staffPage.getSize(),
                 staffPage.getTotalElements(),
-                staffPage.getTotalPages());
+                staffPage.getTotalPages()
+        );
     }
 
     @Transactional(readOnly = true)

@@ -27,8 +27,9 @@ export const AdminStaffPage: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState<string>('');
 
-  // Placeholder states ready for UC-27.3 (Search), UC-27.4 (Create)
+  // UC-27.3: Search & Filter state
   const [keyword, setKeyword] = useState<string>('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
 
   // UC-27.2: View Staff Details modal state
@@ -37,11 +38,21 @@ export const AdminStaffPage: React.FC = () => {
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
   const [detailError, setDetailError] = useState<string>('');
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedKeyword(keyword.trim());
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
+
   const loadStaffAccounts = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const response = await staffApi.getStaffAccounts({
+        keyword: debouncedKeyword,
+        status: statusFilter,
         page,
         size: PAGE_SIZE,
       });
@@ -55,7 +66,7 @@ export const AdminStaffPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [debouncedKeyword, statusFilter, page]);
 
   useEffect(() => {
     loadStaffAccounts();
@@ -87,14 +98,22 @@ export const AdminStaffPage: React.FC = () => {
     setDetailLoading(false);
   };
 
+  const handleResetFilters = () => {
+    setKeyword('');
+    setDebouncedKeyword('');
+    setStatusFilter('');
+    setPage(0);
+  };
+
   const staffList = data?.items ?? [];
+  const hasActiveFilters = Boolean(keyword.trim() || statusFilter);
 
   return (
     <AdminLayout title="Quản lý nhân viên">
       {notice && <Alert type="success" message={notice} />}
       {error && <Alert type="error" message={error} />}
 
-      {/* Toolbar: Search, Status Filter, Create (Ready for UC-27.3 & UC-27.4) */}
+      {/* Toolbar: Search, Status Filter (UC-27.3), Create (Ready for UC-27.4) */}
       <section
         style={{
           backgroundColor: '#FFFFFF',
@@ -126,7 +145,10 @@ export const AdminStaffPage: React.FC = () => {
           />
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(0);
+            }}
             style={{
               height: '40px',
               padding: '0 12px',
@@ -141,6 +163,16 @@ export const AdminStaffPage: React.FC = () => {
             <option value="ACTIVE">Hoạt động (ACTIVE)</option>
             <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
           </select>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="btn btn-sm btn-outline-neutral"
+              style={{ height: '40px', padding: '0 14px' }}
+            >
+              Xóa bộ lọc
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -159,7 +191,7 @@ export const AdminStaffPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Staff Table (UC-27.1) */}
+      {/* Staff Table (UC-27.1 & UC-27.3) */}
       <section
         style={{
           backgroundColor: '#FFFFFF',
@@ -174,7 +206,9 @@ export const AdminStaffPage: React.FC = () => {
           </div>
         ) : staffList.length === 0 ? (
           <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
-            Chưa có tài khoản nhân viên nào phù hợp.
+            {hasActiveFilters
+              ? 'Không tìm thấy tài khoản nhân viên nào khớp với bộ lọc hiện tại.'
+              : 'Chưa có tài khoản nhân viên nào phù hợp.'}
           </div>
         ) : (
           <>

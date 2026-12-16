@@ -19,15 +19,17 @@ public class StaffController {
         this.staffService = staffService;
     }
 
-    @GetMapping
-    public ResponseEntity<PagedStaffResponse> getStaffAccounts(
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        return ResponseEntity.ok(staffService.getStaffAccounts(page, size));
-    }
-
     @GetMapping("/{id}")
     public ResponseEntity<StaffDetailResponse> getStaffDetail(@PathVariable("id") Long id) {
         return ResponseEntity.ok(staffService.getStaffDetail(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<PagedStaffResponse> getStaffAccounts(
+            @RequestParam(name = "keyword", defaultValue = "") String keyword,
+            @RequestParam(name = "status", defaultValue = "") String status,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        return ResponseEntity.ok(staffService.getStaffAccounts(keyword, status, page, size));
     }
 }

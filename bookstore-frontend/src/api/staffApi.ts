@@ -29,7 +29,7 @@ export interface StaffListParams {
 export interface StaffDetail {
   staffId: number;
   email: string;
-  status: string;
+  status: StaffStatus;
   emailVerifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
