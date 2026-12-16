@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
-import { PagedStaffResponse, StaffResponse, staffApi } from '../../api/staffApi';
+import { PagedStaffResponse, StaffDetail, staffApi } from '../../api/staffApi';
 import { ApiErrorResponse } from '../../api/axiosClient';
 
 const PAGE_SIZE = 10;
@@ -27,10 +27,15 @@ export const AdminStaffPage: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState<string>('');
 
-  // Placeholder states ready for UC-27.2 (Detail), UC-27.3 (Search), UC-27.4 (Create)
+  // Placeholder states ready for UC-27.3 (Search), UC-27.4 (Create)
   const [keyword, setKeyword] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [detailStaff, setDetailStaff] = useState<StaffResponse | null>(null);
+
+  // UC-27.2: View Staff Details modal state
+  const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
+  const [detailStaff, setDetailStaff] = useState<StaffDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState<boolean>(false);
+  const [detailError, setDetailError] = useState<string>('');
 
   const loadStaffAccounts = useCallback(async () => {
     setLoading(true);
@@ -55,6 +60,32 @@ export const AdminStaffPage: React.FC = () => {
   useEffect(() => {
     loadStaffAccounts();
   }, [loadStaffAccounts]);
+
+  const handleOpenStaffDetail = async (staffId: number) => {
+    setSelectedStaffId(staffId);
+    setDetailStaff(null);
+    setDetailError('');
+    setDetailLoading(true);
+    try {
+      const detail = await staffApi.getStaffDetail(staffId);
+      setDetailStaff(detail);
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+        setDetailError(err.response.data.message);
+      } else {
+        setDetailError('Không thể tải chi tiết tài khoản nhân viên.');
+      }
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleCloseStaffDetail = () => {
+    setSelectedStaffId(null);
+    setDetailStaff(null);
+    setDetailError('');
+    setDetailLoading(false);
+  };
 
   const staffList = data?.items ?? [];
 
@@ -249,7 +280,7 @@ export const AdminStaffPage: React.FC = () => {
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                           <button
                             type="button"
-                            onClick={() => setDetailStaff(staff)}
+                            onClick={() => handleOpenStaffDetail(staff.staffId)}
                             className="btn btn-sm btn-outline-brand"
                           >
                             Chi tiết
@@ -302,11 +333,12 @@ export const AdminStaffPage: React.FC = () => {
         )}
       </section>
 
-      {/* Quick Detail Preview Modal (foundation for UC-27.2) */}
-      {detailStaff && (
+      {/* UC-27.2: View Staff Details Modal */}
+      {selectedStaffId !== null && (
         <div
           role="dialog"
           aria-modal="true"
+          onClick={handleCloseStaffDetail}
           style={{
             position: 'fixed',
             inset: 0,
@@ -319,49 +351,105 @@ export const AdminStaffPage: React.FC = () => {
           }}
         >
           <div
+            onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '480px',
+              maxWidth: '520px',
               backgroundColor: '#FFFFFF',
               borderRadius: '10px',
-              padding: '20px 22px',
+              padding: '22px 24px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '14px',
+              gap: '16px',
+              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F3F4F6', paddingBottom: '12px' }}>
               <h2 style={{ margin: 0, fontSize: '17px', color: 'var(--color-brand-teal)' }}>
-                Chi tiết nhân viên #{detailStaff.staffId}
+                Chi tiết tài khoản nhân viên #{selectedStaffId}
               </h2>
               <button
                 type="button"
-                onClick={() => setDetailStaff(null)}
+                onClick={handleCloseStaffDetail}
+                aria-label="Đóng"
                 style={{ border: 'none', background: 'none', fontSize: '20px', cursor: 'pointer', color: '#6B7280' }}
               >
                 ×
               </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '8px 12px', fontSize: '13px' }}>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Mã nhân viên:</span>
-              <strong>#{detailStaff.staffId}</strong>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Email:</span>
-              <strong>{detailStaff.email}</strong>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái:</span>
-              <span>
-                {detailStaff.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Ngừng hoạt động (INACTIVE)'}
-              </span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Xác thực email:</span>
-              <span>{detailStaff.emailVerifiedAt ? formatDateTimeVi(detailStaff.emailVerifiedAt) : 'Chưa xác thực'}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Ngày tạo:</span>
-              <span>{formatDateTimeVi(detailStaff.createdAt)}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Cập nhật lần cuối:</span>
-              <span>{formatDateTimeVi(detailStaff.updatedAt)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+
+            {detailLoading ? (
+              <div style={{ padding: '24px 0', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                Đang tải thông tin chi tiết nhân viên...
+              </div>
+            ) : detailError ? (
+              <Alert type="error" message={detailError} />
+            ) : detailStaff ? (
+              <div style={{ display: 'grid', gridTemplateColumns: '165px 1fr', gap: '12px 14px', fontSize: '13px', alignItems: 'center' }}>
+                <span style={{ color: 'var(--color-text-secondary)' }}>Mã nhân viên:</span>
+                <strong style={{ color: 'var(--color-brand-teal)' }}>#{detailStaff.staffId}</strong>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Email đăng nhập:</span>
+                <strong style={{ color: 'var(--color-text-primary)', wordBreak: 'break-all' }}>
+                  {detailStaff.email}
+                </strong>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái tài khoản:</span>
+                <div>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      border: detailStaff.status === 'ACTIVE' ? '1px solid #A7F3D0' : '1px solid #FECACA',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      backgroundColor: detailStaff.status === 'ACTIVE' ? '#ECFDF5' : '#FEF2F2',
+                      color: detailStaff.status === 'ACTIVE' ? '#047857' : '#DC2626',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '50%',
+                        backgroundColor: detailStaff.status === 'ACTIVE' ? '#10B981' : '#EF4444',
+                      }}
+                    />
+                    {detailStaff.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Ngừng hoạt động (INACTIVE)'}
+                  </span>
+                </div>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Xác thực email:</span>
+                <span>
+                  {detailStaff.emailVerifiedAt
+                    ? `Đã xác thực (${formatDateTimeVi(detailStaff.emailVerifiedAt)})`
+                    : 'Chưa xác thực'}
+                </span>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Quản trị viên quản lý:</span>
+                <span>
+                  {detailStaff.managedByAdminEmail
+                    ? `${detailStaff.managedByAdminEmail} (#${detailStaff.managedByAdminId})`
+                    : detailStaff.managedByAdminId
+                      ? `Admin #${detailStaff.managedByAdminId}`
+                      : '—'}
+                </span>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Ngày tạo tài khoản:</span>
+                <span>{formatDateTimeVi(detailStaff.createdAt)}</span>
+
+                <span style={{ color: 'var(--color-text-secondary)' }}>Cập nhật lần cuối:</span>
+                <span>{formatDateTimeVi(detailStaff.updatedAt)}</span>
+              </div>
+            ) : null}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #F3F4F6', paddingTop: '12px' }}>
               <button
                 type="button"
-                onClick={() => setDetailStaff(null)}
+                onClick={handleCloseStaffDetail}
                 className="btn btn-md btn-outline-neutral"
               >
                 Đóng
