@@ -4,8 +4,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.bookstore.common.exception.BusinessException;
 
 @Service
 public class StaffService {
@@ -24,8 +27,7 @@ public class StaffService {
         Pageable pageable = PageRequest.of(
                 safePage,
                 safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+                Sort.by(Sort.Direction.DESC, "createdAt"));
 
         Page<Staff> staffPage = staffRepository.findByDeletedAtIsNull(pageable);
 
@@ -34,8 +36,24 @@ public class StaffService {
                 staffPage.getNumber(),
                 staffPage.getSize(),
                 staffPage.getTotalElements(),
-                staffPage.getTotalPages()
-        );
+                staffPage.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public StaffDetailResponse getStaffDetail(Long staffId) {
+        Staff staff = staffRepository.findByStaffIdAndDeletedAtIsNull(staffId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản nhân viên", HttpStatus.NOT_FOUND));
+
+        Admin admin = staff.getManagedByAdmin();
+        return new StaffDetailResponse(
+                staff.getStaffId(),
+                staff.getEmail(),
+                staff.getStatus(),
+                staff.getEmailVerifiedAt(),
+                staff.getCreatedAt(),
+                staff.getUpdatedAt(),
+                admin != null ? admin.getAdminId() : null,
+                admin != null ? admin.getEmail() : null);
     }
 
     private StaffResponse toResponse(Staff staff) {
@@ -45,7 +63,6 @@ public class StaffService {
                 staff.getStatus(),
                 staff.getEmailVerifiedAt(),
                 staff.getCreatedAt(),
-                staff.getUpdatedAt()
-        );
+                staff.getUpdatedAt());
     }
 }
