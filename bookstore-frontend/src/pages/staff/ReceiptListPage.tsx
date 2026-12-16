@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { dateTime, inventoryApi, money, Page, Receipt, receiptLabels } from '../../api/inventoryApi';
+import { AdminLayout } from '../../components/AdminLayout';
+import { Button } from '../../components/Button';
+import { Alert } from '../../components/Alert';
+import { StockPager } from './InventoryPage';
+import { productManagementError } from '../../api/productManagementApi';
+
+export function ReceiptListPage() {
+  const [params, setParams] = useSearchParams();
+  const keyword = params.get('keyword') || '';
+  const status = params.get('status') || '';
+  const page = Math.max(0, parseInt(params.get('page') || '0', 10) || 0);
+  const [result, setResult] = useState<Page<Receipt>>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult(undefined);
+    setError('');
+    inventoryApi.receipts(keyword, status, page, controller.signal).then(setResult).catch(e => {
+      if (!controller.signal.aborted) setError(productManagementError(e, 'Không tải được phiếu nhập.'));
+    });
+    return () => controller.abort();
+  }, [keyword, status, page]);
+  return <AdminLayout title="Phiếu nhập kho">
+    <div className="bs-management"><section className="bs-management-card">
+      <div className="bs-management-heading"><h2>Danh sách phiếu</h2>
+        <Link className="btn btn-primary btn-md" to="new">Tạo phiếu nhập</Link></div>
+      <form className="bs-management-toolbar" key={keyword + status} onSubmit={e => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        setParams({ keyword: String(data.get('keyword')).trim(), status: String(data.get('status')) });
+      }}>
+        <label className="bs-management-field">Tìm phiếu<input className="bs-input" name="keyword" defaultValue={keyword} placeholder="Số phiếu, hóa đơn, nhà cung cấp" /></label>
+        <label className="bs-management-field">Trạng thái<select className="bs-input" name="status" defaultValue={status}>
+          <option value="">Tất cả</option>{Object.entries(receiptLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+        </select></label>
+        <Button>Tìm kiếm</Button>
+      </form>
+      {error && <Alert type="error" message={error} />}
+      {result && !result.totalElements && <p>Không tìm thấy phiếu nhập.</p>}
+      {result && result.totalElements > 0 && <>
+        <div className="bs-management-table"><table>
+          <thead><tr><th>Phiếu</th><th>Ngày lập</th><th>Người tạo</th><th>Dự kiến</th><th>Thực nhận</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+          <tbody>{result.content.map(row => <tr key={row.id}>
+            <td>PN{row.id}</td><td>{dateTime(row.createdAt)}</td><td>{row.creator}</td>
+            <td>{money(row.expectedTotal)}</td><td>{money(row.acceptedTotal)}</td><td>{receiptLabels[row.status]}</td>
+            <td><Link className="btn btn-outline-brand btn-sm" to={String(row.id)}>Xem</Link></td>
+          </tr>)}</tbody>
+        </table></div>
+        <StockPager page={page} pages={result.totalPages} change={n => setParams({ keyword, status, page: String(n) })} />
+      </>}
+    </section></div>
+  </AdminLayout>;
+}

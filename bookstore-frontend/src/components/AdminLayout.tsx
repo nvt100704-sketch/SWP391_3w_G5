@@ -72,6 +72,11 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
+    to: `${basePath}/inventory/receipts`,
+    label: 'Phiếu nhập kho',
+    icon: <span aria-hidden="true">▤</span>,
+  },
+  {
     to: `${basePath}/vouchers`,
     label: 'Mã giảm giá',
     adminOnly: true,
@@ -185,7 +190,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
         >
           {navItems.map((item) => {
             const isActive =
-              location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+              location.pathname === item.to || (!item.to.endsWith('/inventory') && location.pathname.startsWith(`${item.to}/`));
             return (
               <Link
                 key={item.to}
