@@ -1,5 +1,6 @@
 package com.bookstore.common.security;
 
+import com.bookstore.customer.CustomerRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,9 +21,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
 
-    public JwtAuthenticationFilter(JwtService jwtService, TokenBlacklistService tokenBlacklistService) {
+    private final CustomerRepository customers;
+
+    public JwtAuthenticationFilter(JwtService jwtService, TokenBlacklistService tokenBlacklistService,
+                                   CustomerRepository customers) {
         this.jwtService = jwtService;
         this.tokenBlacklistService = tokenBlacklistService;
+        this.customers = customers;
+    }
+
+    private boolean isCurrentCustomerSession(JwtService.JwtClaims claims) {
+        if (!"CUSTOMER".equals(claims.role())) return true;
+        return customers.findByCustomerIdAndDeletedAtIsNull(claims.userId())
+                .filter(c -> "ACTIVE".equals(c.getStatus()))
+                .filter(c -> c.getEmail().equalsIgnoreCase(claims.email()))
+                .filter(c -> c.getAuthVersion() == claims.authVersion())
+                .isPresent();
     }
 
     @Override
@@ -36,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             if (!tokenBlacklistService.isRevoked(token)) {
                 JwtService.JwtClaims claims = jwtService.parseAndValidate(token);
-                if (claims != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                if (claims != null && isCurrentCustomerSession(claims) && SecurityContextHolder.getContext().getAuthentication() == null) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     claims.email(),

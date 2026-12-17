@@ -37,6 +37,14 @@ public class Customer {
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 
+    // Existing rows without a value are version 0. Increment on account-status changes
+    // so previously issued JWTs cannot become usable again after reactivation.
+    @Column(name = "auth_version")
+    private Long authVersion = 0L;
+
+    public long getAuthVersion() { return authVersion == null ? 0L : authVersion; }
+    public void advanceAuthVersion() { authVersion = Math.addExact(getAuthVersion(), 1L); }
+
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
 

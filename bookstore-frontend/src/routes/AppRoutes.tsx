@@ -35,6 +35,7 @@ import { StaffOrdersPage } from '../pages/staff/StaffOrdersPage';
 import { StaffOrderDetailPage } from '../pages/staff/StaffOrderDetailPage';
 import { StaffNotificationsPage } from '../pages/staff/StaffNotificationsPage';
 import { CustomerNotificationsPage } from '../pages/customer/CustomerNotificationsPage';
+import { CustomerListPage, CustomerDetailPage } from '../pages/customer-management/CustomerManagementPages';
 import { VoucherPage } from '../pages/VoucherPage';
 import { authStorage, AuthUser } from '../utils/authStorage';
 
@@ -111,6 +112,8 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/customers" element={<CustomerListPage role="admin" />} />
+          <Route path="/admin/customers/:id" element={<CustomerDetailPage role="admin" />} />
           <Route path="/admin/orders" element={<StaffOrdersPage role="admin" />} />
           <Route path="/admin/orders/:id" element={<StaffOrderDetailPage role="admin" />} />
           <Route path="/admin/products" element={<AdminProductsPage />} />
@@ -130,6 +133,8 @@ export const AppRoutes: React.FC = () => {
         {/* STAFF-only Subsystem */}
         <Route element={<StaffRoute />}>
           <Route path="/staff" element={<Navigate to="/staff/orders" replace />} />
+          <Route path="/staff/customers" element={<CustomerListPage role="staff" />} />
+          <Route path="/staff/customers/:id" element={<CustomerDetailPage role="staff" />} />
           <Route path="/staff/orders" element={<StaffOrdersPage role="staff" />} />
           <Route path="/staff/orders/:id" element={<StaffOrderDetailPage role="staff" />} />
           <Route path="/staff/products" element={<StaffProductsPage />} />
