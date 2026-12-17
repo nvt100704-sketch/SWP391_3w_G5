@@ -38,7 +38,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
     {!current&&<p role="status">Đang tải chi tiết khách hàng...</p>}
     {c&&<>
       <section className="cm-card cm-profile"><div className="cm-profile-name"><Avatar name={c.fullName} id={c.customerId} large/>
-        <div><h1>{c.fullName}</h1><p>Mã khách hàng #{c.customerId}</p></div></div>
+        <div><h1>{c.fullName}</h1><p>Mã khách hàng {c.customerCode}</p></div></div>
         {role==='admin'?<StatusControl customer={c} orderPage={orderPage} onSaved={data=>{setResult({key,data});setSuccess('Đã cập nhật trạng thái tài khoản thành công.')}}/>:<Badge status={c.status}/>}
       </section>
       <div className="cm-info-grid">
@@ -57,7 +57,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
         <div className="cm-table-wrap"><table className="cm-table cm-orders-table"><thead><tr>
           <th scope="col">Mã đơn</th><th scope="col">Ngày đặt</th><th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th>
         </tr></thead><tbody>{c.orders.items.map(o=><tr key={o.orderId}>
-          <td><Link className="cm-link" to={`/${role}/orders/${o.orderId}`}>#{o.orderId}</Link></td><td>{orderDate(o.createdAt)}</td><td>{o.paymentMethod==='VNPAY'?'VNPay':'COD'}</td>
+          <td><Link className="cm-link" to={`/${role}/orders/${o.orderId}`}>{o.orderCode}</Link></td><td>{orderDate(o.createdAt)}</td><td>{o.paymentMethod==='VNPAY'?'VNPay':'COD'}</td>
           <td><strong>{orderMoney(o.totalAmount)}</strong></td><td><Badge status={o.status} label={orderStatusLabels[o.status]}/></td>
         </tr>)}</tbody></table></div>
         {!c.orders.items.length&&<div className="cm-empty">Khách hàng chưa có đơn hàng.</div>}

@@ -46,9 +46,9 @@ export function MovementPage() {
         <label className="bs-management-field">Hoạt động<select className="bs-input" name="type" defaultValue={params.get('type') || ''}>
           <option value="">Tất cả</option>{Object.entries(types).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </select></label>
-        {[['start','Từ ngày','date'],['end','Đến ngày','date'],['receiptId','Số phiếu','number'],['orderId','Mã đơn','number']].filter(([, , type]) => admin || type === 'date').map(([name,label,type]) =>
+        {[['start','Từ ngày','date'],['end','Đến ngày','date'],['receiptId','Số phiếu','number'],['orderCode','Mã đơn','text']].filter(([, , type]) => admin || type === 'date').map(([name,label,type]) =>
           <label key={name} className="bs-management-field">{label}
-            <input className="bs-input" name={name} type={type} min={type === 'number' ? 1 : undefined} defaultValue={params.get(name) || ''} />
+            <input className="bs-input" name={name} type={type} min={type === 'number' ? 1 : undefined} inputMode={name === 'orderCode' ? 'numeric' : undefined} defaultValue={params.get(name) || ''} />
           </label>)}
         <Button>Lọc</Button>
       </form>
@@ -61,7 +61,7 @@ export function MovementPage() {
           <tbody>{result.content.map(row => <tr key={row.id}>
             <td>{dateTime(row.createdAt)}</td><td>#{row.productId} {row.name}</td><td>{types[row.movementType]}</td>
             {admin && <td>{row.receiptId ? <Link className="bs-management-link" to={'/admin/inventory/receipts/' + row.receiptId}>PN{row.receiptId}</Link>
-              : row.orderId ? 'Đơn #' + row.orderId : '—'}</td>}
+              : row.orderCode ? 'Đơn ' + row.orderCode : '—'}</td>}
             <td>{quantity(row)}</td>
             <td>{row.onHandAfter}</td><td>{row.reservedAfter}</td><td>{row.onHandAfter - row.reservedAfter}</td>
           </tr>)}</tbody>

@@ -6,6 +6,7 @@ export type OrderManagementRole = 'staff' | 'admin';
 export interface ManagedOrderRow {
   order: OrderSummary;
   customerId: number;
+  customerCode: string;
   customerName: string;
   recipientName: string;
   recipientPhone: string;
@@ -22,6 +23,7 @@ export interface ManagedOrderPage {
 export interface ManagedOrderDetail {
   detail: OrderDetail;
   customerId: number;
+  customerCode: string;
   customerName: string;
   customerEmail: string;
   staffId: number | null;

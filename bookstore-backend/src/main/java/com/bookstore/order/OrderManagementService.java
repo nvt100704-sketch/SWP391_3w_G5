@@ -1,5 +1,7 @@
 package com.bookstore.order;
 
+import com.bookstore.common.util.PublicRecordCode;
+
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
@@ -51,11 +53,14 @@ public class OrderManagementService {
         // Escape LIKE wildcards so user input is treated literally.
         String pattern = "%" + term.toLowerCase(Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        Long orderId = parseOrderId(term);
+        boolean publicCode = PublicRecordCode.isPublicCode(term);
+        Long orderId = publicCode ? PublicRecordCode.orderId(term) : PublicRecordCode.legacyId(term);
         return (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
             if (filter != null) predicates.add(cb.equal(root.get("status"), filter));
-            if (!term.isEmpty()) {
+            if (publicCode) {
+                predicates.add(orderId == null ? cb.disjunction() : cb.equal(root.get("id"), orderId));
+            } else if (!term.isEmpty()) {
                 var matches = new ArrayList<Predicate>();
                 matches.add(cb.like(cb.lower(root.get("recipientName")), pattern, '!'));
                 matches.add(cb.like(cb.lower(root.get("recipientPhone")), pattern, '!'));
@@ -73,15 +78,6 @@ public class OrderManagementService {
             return ShopOrder.Status.valueOf(status);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái đơn hàng không hợp lệ.");
-        }
-    }
-
-    private Long parseOrderId(String term) {
-        try {
-            long id = Long.parseLong(term.startsWith("#") ? term.substring(1) : term);
-            return id > 0 ? id : null;
-        } catch (NumberFormatException ex) {
-            return null;
         }
     }
 

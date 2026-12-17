@@ -117,14 +117,14 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
                       const destination = { pathname: `/${role}/orders/${order.orderId}`, search };
                       return <tr key={order.orderId} className="order-click-row"
                         onClick={() => navigate(destination)}>
-                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderId}`}>#{order.orderId}</Link></td>
+                        <td><Link className="order-link" to={destination} onClick={event => event.stopPropagation()} aria-label={`Chi tiết đơn hàng ${order.orderCode}`}>{order.orderCode}</Link></td>
                         <td><strong>{customerName}</strong><small>{recipientName} · {recipientPhone}</small></td>
                         <td>{orderDate(order.createdAt)}</td>
                         <td>{paymentName(order.paymentMethod)}<small>{paymentLabels[order.paymentStatus]}</small></td>
                         <td><strong>{orderMoney(order.totalAmount)}</strong></td>
                         <td><div className="order-status-actions"><OrderStatusBadge order={order} />
                           {!!row.allowedStatuses.length && <Button type="button" size="sm" variant="outline-brand"
-                            aria-label={`Sửa trạng thái đơn ${order.orderId}`} onClick={event => { event.stopPropagation(); setEditing(row); setSuccess(''); }}>Sửa</Button>}
+                            aria-label={`Sửa trạng thái đơn ${order.orderCode}`} onClick={event => { event.stopPropagation(); setEditing(row); setSuccess(''); }}>Sửa</Button>}
                         </div></td>
                       </tr>;
                     })}

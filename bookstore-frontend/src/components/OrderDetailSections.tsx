@@ -50,14 +50,14 @@ type Props = {
   detail: OrderDetail;
   actions?: React.ReactNode;
   statusAction?: React.ReactNode;
-  internal?: { customerId: number; customerName: string; customerEmail: string; staffEmail: string | null };
+  internal?: { customerCode: string; customerName: string; customerEmail: string; staffEmail: string | null };
 };
 export function OrderDetailSections({ detail, actions, statusAction, internal }: Props) {
   const { order, items } = detail;
   return <div className="order-detail-shared">
     <section className="order-card order-overview">
       <div className="order-heading">
-        <div><h1>Chi tiết đơn hàng #{order.orderId}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
+        <div><h1>Chi tiết đơn hàng {order.orderCode}</h1><p className="order-muted">Ngày đặt: {orderDate(order.createdAt)}</p></div>
         <div className="order-status-actions"><OrderStatusBadge order={order} />{statusAction}</div>
       </div>
       <OrderProgress detail={detail}/>
@@ -85,7 +85,7 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
     {internal && <section className="order-card">
       <h2>Thông tin quản lý</h2>
       <dl className="order-info order-internal">
-        <dt>Khách hàng</dt><dd>{internal.customerName} (#{internal.customerId})</dd>
+        <dt>Khách hàng</dt><dd>{internal.customerName} ({internal.customerCode})</dd>
         <dt>Email</dt><dd>{internal.customerEmail}</dd>
         <dt>Nhân viên phụ trách</dt><dd>{internal.staffEmail ?? 'Chưa phân công'}</dd>
       </dl>

@@ -6,10 +6,10 @@ export type CustomerRole = 'admin' | 'staff';
 export type EditableStatus = 'ACTIVE' | 'LOCKED';
 export type CustomerStatus = EditableStatus;
 export interface CustomerSummary {
-  customerId: number; fullName: string; email: string | null; phone: string | null; status: string;
+  customerId: number; customerCode: string; fullName: string; email: string | null; phone: string | null; status: string;
 }
 export interface CustomerOrderSummary {
-  orderId: number; status: OrderStatus; paymentMethod: PaymentMethod;
+  orderId: number; orderCode: string; status: OrderStatus; paymentMethod: PaymentMethod;
   totalAmount: number; createdAt: string;
 }
 export interface CustomerPage<T> {

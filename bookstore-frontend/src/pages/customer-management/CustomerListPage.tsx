@@ -61,7 +61,7 @@ export const CustomerListPage = ({ role }: { role: CustomerRole }) => {
           <th scope="col">Mã KH</th><th scope="col">Họ và tên</th><th scope="col">Email</th>
           <th scope="col">Số điện thoại</th><th scope="col">Trạng thái</th>
         </tr></thead><tbody>{data.items.map(c=><tr key={c.customerId} className="cm-customer-row" onClick={()=>navigate({pathname:`/${role}/customers/${c.customerId}`,search:params.toString()})}>
-          <td className="cm-customer-id">#{c.customerId}</td>
+          <td className="cm-customer-id">{c.customerCode}</td>
           <td><div className="cm-name-cell"><Avatar name={c.fullName} id={c.customerId}/><Link className="cm-name-link" to={{pathname:`/${role}/customers/${c.customerId}`,search:params.toString()}} onClick={e=>e.stopPropagation()}>{c.fullName}</Link></div></td>
           <td>{c.email||'—'}</td><td>{c.phone||'—'}</td><td>{role==='admin'?<StatusControl customer={c} onSaved={()=>{setSuccess('Đã cập nhật trạng thái tài khoản.');setRetry(v=>v+1)}}/>:<Badge status={c.status}/>}</td>
         </tr>)}</tbody></table></div>
