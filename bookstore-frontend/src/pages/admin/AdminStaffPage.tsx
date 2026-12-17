@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
-import { PagedStaffResponse, StaffDetail, staffApi } from '../../api/staffApi';
+import { PagedStaffResponse, StaffDetail, StaffResponse, staffApi } from '../../api/staffApi';
 import { ApiErrorResponse } from '../../api/axiosClient';
 
 const PAGE_SIZE = 10;
@@ -20,6 +20,28 @@ const formatDateTimeVi = (value: string | null): string => {
   });
 };
 
+const fieldLabelStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+  fontSize: '12px',
+  fontWeight: 600,
+  color: 'var(--color-text-primary)',
+  minWidth: 0,
+};
+
+const fieldInputStyle: React.CSSProperties = {
+  width: '100%',
+  minWidth: 0,
+  boxSizing: 'border-box',
+  height: '36px',
+  padding: '0 10px',
+  borderRadius: '6px',
+  border: '1px solid var(--color-border-subtle)',
+  fontSize: '13px',
+  backgroundColor: '#FFFFFF',
+};
+
 export const AdminStaffPage: React.FC = () => {
   const [data, setData] = useState<PagedStaffResponse | null>(null);
   const [page, setPage] = useState<number>(0);
@@ -32,11 +54,21 @@ export const AdminStaffPage: React.FC = () => {
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
 
-  // UC-27.2: View Staff Details modal state
-  const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
+  // UC-27.5: Direct status toggle loading tracker
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  // UC-27.2: Detail modal
   const [detailStaff, setDetailStaff] = useState<StaffDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
-  const [detailError, setDetailError] = useState<string>('');
+
+  // UC-27.4: Create modal
+  const [createOpen, setCreateOpen] = useState<boolean>(false);
+  const [createEmail, setCreateEmail] = useState<string>('');
+  const [createPassword, setCreatePassword] = useState<string>('');
+  const [createConfirmPassword, setCreateConfirmPassword] = useState<string>('');
+  const [showCreatePassword, setShowCreatePassword] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -72,30 +104,52 @@ export const AdminStaffPage: React.FC = () => {
     loadStaffAccounts();
   }, [loadStaffAccounts]);
 
-  const handleOpenStaffDetail = async (staffId: number) => {
-    setSelectedStaffId(staffId);
-    setDetailStaff(null);
-    setDetailError('');
+  const handleToggleStatus = async (staff: StaffResponse) => {
+    if (togglingId === staff.staffId) return;
+    const nextStatus = staff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    setTogglingId(staff.staffId);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await staffApi.updateStaffStatus(staff.staffId, {
+        status: nextStatus,
+      });
+      setNotice(
+        `Đã chuyển tài khoản ${updated.email} (#${updated.staffId}) sang trạng thái ${
+          updated.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'
+        }.`
+      );
+      if (detailStaff?.staffId === updated.staffId) {
+        const freshDetail = await staffApi.getStaffDetail(updated.staffId);
+        setDetailStaff(freshDetail);
+      }
+      await loadStaffAccounts();
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else {
+        setError('Không thể cập nhật trạng thái tài khoản nhân viên.');
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleViewDetail = async (staffId: number) => {
     setDetailLoading(true);
+    setError('');
     try {
       const detail = await staffApi.getStaffDetail(staffId);
       setDetailStaff(detail);
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
-        setDetailError(err.response.data.message);
+        setError(err.response.data.message);
       } else {
-        setDetailError('Không thể tải chi tiết tài khoản nhân viên.');
+        setError('Không thể tải chi tiết tài khoản nhân viên.');
       }
     } finally {
       setDetailLoading(false);
     }
-  };
-
-  const handleCloseStaffDetail = () => {
-    setSelectedStaffId(null);
-    setDetailStaff(null);
-    setDetailError('');
-    setDetailLoading(false);
   };
 
   const handleResetFilters = () => {
@@ -103,6 +157,60 @@ export const AdminStaffPage: React.FC = () => {
     setDebouncedKeyword('');
     setStatusFilter('');
     setPage(0);
+  };
+
+  const handleOpenCreate = () => {
+    setNotice('');
+    setCreateEmail('');
+    setCreatePassword('');
+    setCreateConfirmPassword('');
+    setShowCreatePassword(false);
+    setFormError('');
+    setCreateOpen(true);
+  };
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    const trimmedEmail = createEmail.trim();
+    if (!trimmedEmail) {
+      setFormError('Vui lòng nhập email nhân viên.');
+      return;
+    }
+    if (createPassword.length < 6) {
+      setFormError('Mật khẩu phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (createPassword !== createConfirmPassword) {
+      setFormError('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await staffApi.createStaff({
+        email: trimmedEmail,
+        password: createPassword,
+      });
+      setCreateOpen(false);
+      setNotice(`Đã tạo tài khoản nhân viên ${created.email} (#${created.staffId}) thành công.`);
+      if (page === 0) {
+        await loadStaffAccounts();
+      } else {
+        setPage(0);
+      }
+    } catch (err) {
+      if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
+        const fieldErrs = err.response.data.errors;
+        const firstFieldErr = fieldErrs ? Object.values(fieldErrs)[0] : '';
+        setFormError(firstFieldErr || err.response.data.message || 'Không thể tạo tài khoản nhân viên.');
+      } else {
+        setFormError('Không thể tạo tài khoản nhân viên. Vui lòng thử lại.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const staffList = data?.items ?? [];
@@ -113,7 +221,7 @@ export const AdminStaffPage: React.FC = () => {
       {notice && <Alert type="success" message={notice} />}
       {error && <Alert type="error" message={error} />}
 
-      {/* Toolbar: Search, Status Filter (UC-27.3), Create (Ready for UC-27.4) */}
+      {/* Toolbar: Search, Status Filter (UC-27.3), Create (UC-27.4) */}
       <section
         style={{
           backgroundColor: '#FFFFFF',
@@ -160,7 +268,7 @@ export const AdminStaffPage: React.FC = () => {
             }}
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động (ACTIVE)</option>
+            <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
             <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
           </select>
           {hasActiveFilters && (
@@ -175,23 +283,16 @@ export const AdminStaffPage: React.FC = () => {
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {data && (
-            <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              Tổng cộng: <strong>{data.totalElements}</strong> nhân viên
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setNotice('Tính năng tạo tài khoản nhân viên sẽ được kích hoạt ở UC-27.4.')}
-            className="btn btn-md btn-primary"
-          >
-            + Tạo tài khoản nhân viên
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleOpenCreate}
+          className="btn btn-md btn-primary"
+        >
+          + Tạo tài khoản nhân viên
+        </button>
       </section>
 
-      {/* Staff Table (UC-27.1 & UC-27.3) */}
+      {/* Staff Table (UC-27.1, UC-27.2, UC-27.3, UC-27.5) */}
       <section
         style={{
           backgroundColor: '#FFFFFF',
@@ -206,42 +307,20 @@ export const AdminStaffPage: React.FC = () => {
           </div>
         ) : staffList.length === 0 ? (
           <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
-            {hasActiveFilters
-              ? 'Không tìm thấy tài khoản nhân viên nào khớp với bộ lọc hiện tại.'
-              : 'Chưa có tài khoản nhân viên nào phù hợp.'}
+            Chưa có tài khoản nhân viên nào phù hợp.
           </div>
         ) : (
           <>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', textAlign: 'left' }}>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    ID
-                  </th>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    Email nhân viên
-                  </th>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    Xác thực email
-                  </th>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    Ngày tạo
-                  </th>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    Cập nhật lần cuối
-                  </th>
-                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                    Trạng thái
-                  </th>
-                  <th
-                    style={{
-                      padding: '12px 16px',
-                      color: 'var(--color-text-secondary)',
-                      fontWeight: 600,
-                      textAlign: 'right',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>ID</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Email nhân viên</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Xác thực email</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Ngày tạo</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Cập nhật</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Trạng thái</th>
+                  <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, textAlign: 'right' }}>
                     Thao tác
                   </th>
                 </tr>
@@ -250,15 +329,16 @@ export const AdminStaffPage: React.FC = () => {
                 {staffList.map((staff) => {
                   const isActive = staff.status === 'ACTIVE';
                   const isVerified = Boolean(staff.emailVerifiedAt);
+                  const isToggling = togglingId === staff.staffId;
                   return (
                     <tr key={staff.staffId} style={{ borderBottom: '1px solid #F3F4F6' }}>
-                      <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--color-brand-teal)', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
                         #{staff.staffId}
                       </td>
-                      <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                      <td style={{ padding: '12px 16px', color: 'var(--color-brand-teal)', fontWeight: 600 }}>
                         {staff.email}
                       </td>
-                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '12px 16px' }}>
                         <span
                           style={{
                             display: 'inline-flex',
@@ -283,19 +363,25 @@ export const AdminStaffPage: React.FC = () => {
                       <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontSize: '12px', whiteSpace: 'nowrap' }}>
                         {formatDateTimeVi(staff.updatedAt)}
                       </td>
-                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                        <span
+                      <td style={{ padding: '12px 16px' }}>
+                        <button
+                          type="button"
+                          disabled={isToggling}
+                          onClick={() => handleToggleStatus(staff)}
+                          title={isActive ? 'Bấm để chuyển sang Ngừng hoạt động (INACTIVE)' : 'Bấm để kích hoạt lại (ACTIVE)'}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
                             padding: '4px 10px',
                             borderRadius: '999px',
-                            border: isActive ? '1px solid #A7F3D0' : '1px solid #FECACA',
+                            border: isActive ? '1px solid #A7F3D0' : '1px solid #D1D5DB',
                             fontSize: '11px',
                             fontWeight: 700,
-                            backgroundColor: isActive ? '#ECFDF5' : '#FEF2F2',
-                            color: isActive ? '#047857' : '#DC2626',
+                            backgroundColor: isActive ? '#ECFDF5' : '#F3F4F6',
+                            color: isActive ? '#047857' : '#4B5563',
+                            cursor: isToggling ? 'wait' : 'pointer',
+                            opacity: isToggling ? 0.65 : 1,
                             whiteSpace: 'nowrap',
                           }}
                         >
@@ -304,17 +390,18 @@ export const AdminStaffPage: React.FC = () => {
                               width: '7px',
                               height: '7px',
                               borderRadius: '50%',
-                              backgroundColor: isActive ? '#10B981' : '#EF4444',
+                              backgroundColor: isActive ? '#10B981' : '#9CA3AF',
                             }}
                           />
-                          {isActive ? 'Hoạt động' : 'Ngừng hoạt động'}
-                        </span>
+                          {isToggling ? 'Đang đổi...' : isActive ? 'Hoạt động' : 'Ngừng hoạt động'}
+                        </button>
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                           <button
                             type="button"
-                            onClick={() => handleOpenStaffDetail(staff.staffId)}
+                            disabled={detailLoading}
+                            onClick={() => handleViewDetail(staff.staffId)}
                             className="btn btn-sm btn-outline-brand"
                           >
                             Chi tiết
@@ -327,7 +414,6 @@ export const AdminStaffPage: React.FC = () => {
               </tbody>
             </table>
 
-            {/* Pagination Footer */}
             {data && data.totalPages > 1 && (
               <div
                 style={{
@@ -341,7 +427,7 @@ export const AdminStaffPage: React.FC = () => {
                 }}
               >
                 <span>
-                  Trang <strong>{data.page + 1}</strong> / {data.totalPages}
+                  Trang <strong>{data.page + 1}</strong> / {data.totalPages} ({data.totalElements} nhân viên)
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button
@@ -367,12 +453,11 @@ export const AdminStaffPage: React.FC = () => {
         )}
       </section>
 
-      {/* UC-27.2: View Staff Details Modal */}
-      {selectedStaffId !== null && (
+      {/* UC-27.2: Detail Modal */}
+      {detailStaff && (
         <div
           role="dialog"
           aria-modal="true"
-          onClick={handleCloseStaffDetail}
           style={{
             position: 'fixed',
             inset: 0,
@@ -385,111 +470,191 @@ export const AdminStaffPage: React.FC = () => {
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '520px',
+              maxWidth: '500px',
               backgroundColor: '#FFFFFF',
               borderRadius: '10px',
-              padding: '22px 24px',
+              padding: '20px 22px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
-              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
+              gap: '14px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F3F4F6', paddingBottom: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ margin: 0, fontSize: '17px', color: 'var(--color-brand-teal)' }}>
-                Chi tiết tài khoản nhân viên #{selectedStaffId}
+                Chi tiết tài khoản nhân viên: #{detailStaff.staffId}
               </h2>
               <button
                 type="button"
-                onClick={handleCloseStaffDetail}
-                aria-label="Đóng"
+                onClick={() => setDetailStaff(null)}
                 style={{ border: 'none', background: 'none', fontSize: '20px', cursor: 'pointer', color: '#6B7280' }}
               >
                 ×
               </button>
             </div>
-
-            {detailLoading ? (
-              <div style={{ padding: '24px 0', textAlign: 'center', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                Đang tải thông tin chi tiết nhân viên...
-              </div>
-            ) : detailError ? (
-              <Alert type="error" message={detailError} />
-            ) : detailStaff ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '165px 1fr', gap: '12px 14px', fontSize: '13px', alignItems: 'center' }}>
-                <span style={{ color: 'var(--color-text-secondary)' }}>Mã nhân viên:</span>
-                <strong style={{ color: 'var(--color-brand-teal)' }}>#{detailStaff.staffId}</strong>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Email đăng nhập:</span>
-                <strong style={{ color: 'var(--color-text-primary)', wordBreak: 'break-all' }}>
-                  {detailStaff.email}
-                </strong>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái tài khoản:</span>
-                <div>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 10px',
-                      borderRadius: '999px',
-                      border: detailStaff.status === 'ACTIVE' ? '1px solid #A7F3D0' : '1px solid #FECACA',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      backgroundColor: detailStaff.status === 'ACTIVE' ? '#ECFDF5' : '#FEF2F2',
-                      color: detailStaff.status === 'ACTIVE' ? '#047857' : '#DC2626',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        backgroundColor: detailStaff.status === 'ACTIVE' ? '#10B981' : '#EF4444',
-                      }}
-                    />
-                    {detailStaff.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Ngừng hoạt động (INACTIVE)'}
-                  </span>
-                </div>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Xác thực email:</span>
-                <span>
-                  {detailStaff.emailVerifiedAt
-                    ? `Đã xác thực (${formatDateTimeVi(detailStaff.emailVerifiedAt)})`
-                    : 'Chưa xác thực'}
-                </span>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Quản trị viên quản lý:</span>
-                <span>
-                  {detailStaff.managedByAdminEmail
-                    ? `${detailStaff.managedByAdminEmail} (#${detailStaff.managedByAdminId})`
-                    : detailStaff.managedByAdminId
-                      ? `Admin #${detailStaff.managedByAdminId}`
-                      : '—'}
-                </span>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Ngày tạo tài khoản:</span>
-                <span>{formatDateTimeVi(detailStaff.createdAt)}</span>
-
-                <span style={{ color: 'var(--color-text-secondary)' }}>Cập nhật lần cuối:</span>
-                <span>{formatDateTimeVi(detailStaff.updatedAt)}</span>
-              </div>
-            ) : null}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #F3F4F6', paddingTop: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '8px 12px', fontSize: '13px' }}>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Email đăng nhập:</span>
+              <strong style={{ wordBreak: 'break-all' }}>{detailStaff.email}</strong>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái:</span>
+              <span>
+                {detailStaff.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Ngừng hoạt động (INACTIVE)'}
+              </span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Xác thực email:</span>
+              <span>
+                {detailStaff.emailVerifiedAt
+                  ? `Đã xác thực (${formatDateTimeVi(detailStaff.emailVerifiedAt)})`
+                  : 'Chưa xác thực'}
+              </span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Quản trị viên quản lý:</span>
+              <span>
+                {detailStaff.managedByAdminEmail || (detailStaff.managedByAdminId ? `#${detailStaff.managedByAdminId}` : '—')}
+              </span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Ngày tạo:</span>
+              <span>{formatDateTimeVi(detailStaff.createdAt)}</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Cập nhật lần cuối:</span>
+              <span>{formatDateTimeVi(detailStaff.updatedAt)}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
               <button
                 type="button"
-                onClick={handleCloseStaffDetail}
+                onClick={() => setDetailStaff(null)}
                 className="btn btn-md btn-outline-neutral"
               >
                 Đóng
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* UC-27.4: Compact Create Modal */}
+      {createOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 50,
+          }}
+        >
+          <form
+            onSubmit={handleCreateSubmit}
+            style={{
+              width: '100%',
+              maxWidth: '520px',
+              boxSizing: 'border-box',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '10px',
+              padding: '20px 22px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '16px', color: 'var(--color-brand-teal)' }}>
+                Tạo tài khoản nhân viên mới
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                style={{ border: 'none', background: 'none', fontSize: '20px', lineHeight: 1, cursor: 'pointer', color: '#6B7280' }}
+              >
+                ×
+              </button>
+            </div>
+
+            {formError && <Alert type="error" message={formError} />}
+
+            <label style={fieldLabelStyle}>
+              <span>Email nhân viên *</span>
+              <input
+                type="email"
+                required
+                maxLength={254}
+                placeholder="VD: staff@bookstore.vn"
+                value={createEmail}
+                onChange={(e) => setCreateEmail(e.target.value)}
+                disabled={submitting}
+                style={fieldInputStyle}
+              />
+            </label>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={fieldLabelStyle}>
+                <span>Mật khẩu khởi tạo *</span>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    type={showCreatePassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    maxLength={100}
+                    placeholder="Tối thiểu 6 ký tự"
+                    value={createPassword}
+                    onChange={(e) => setCreatePassword(e.target.value)}
+                    disabled={submitting}
+                    style={{ ...fieldInputStyle, paddingRight: '52px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCreatePassword((v) => !v)}
+                    style={{
+                      position: 'absolute',
+                      right: '8px',
+                      border: 'none',
+                      background: 'none',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: 'var(--color-brand-teal)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {showCreatePassword ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </label>
+
+              <label style={fieldLabelStyle}>
+                <span>Xác nhận mật khẩu *</span>
+                <input
+                  type={showCreatePassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  maxLength={100}
+                  placeholder="Nhập lại mật khẩu"
+                  value={createConfirmPassword}
+                  onChange={(e) => setCreateConfirmPassword(e.target.value)}
+                  disabled={submitting}
+                  style={fieldInputStyle}
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                disabled={submitting}
+                className="btn btn-md btn-outline-neutral"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn btn-md btn-primary"
+              >
+                {submitting ? 'Đang lưu...' : 'Tạo tài khoản'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </AdminLayout>
