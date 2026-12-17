@@ -201,3 +201,10 @@
   .order-filter-toolbar label { flex-basis: 100%; }
   .order-management-table table { min-width: 740px; }
 }
+
+/* Direct order actions: preserve the status badge and keep buttons beside it. */
+.order-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.order-inline-actions .order-cancel-button { color: #a32b26; border-color: #c78b87; }
+.order-management-table .order-status-actions { min-width: 238px; }
+.order-management-table .order-link { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order-edit-dialog .order-fields { text-align: left; }

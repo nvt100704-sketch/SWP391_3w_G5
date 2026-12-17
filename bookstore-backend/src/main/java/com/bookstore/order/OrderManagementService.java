@@ -1,5 +1,7 @@
 package com.bookstore.order;
 
+import com.bookstore.common.util.PublicRecordCode;
+
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
@@ -51,11 +53,17 @@ public class OrderManagementService {
         // Escape LIKE wildcards so user input is treated literally.
         String pattern = "%" + term.toLowerCase(Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        Long orderId = parseOrderId(term);
+        boolean publicCode = PublicRecordCode.isPublicCode(term);
+        Long orderId = publicCode ? PublicRecordCode.orderId(term) : PublicRecordCode.legacyId(term);
         return (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
-            if (filter != null) predicates.add(cb.equal(root.get("status"), filter));
-            if (!term.isEmpty()) {
+            // The two gateway-only states share the five visible order-status filters.
+            if (filter == Status.PENDING_CONFIRMATION) predicates.add(root.get("status").in(Status.PENDING_CONFIRMATION, Status.PENDING_PAYMENT));
+            else if (filter == Status.CANCELED) predicates.add(root.get("status").in(Status.CANCELED, Status.PAYMENT_EXPIRED));
+            else if (filter != null) predicates.add(cb.equal(root.get("status"), filter));
+            if (publicCode) {
+                predicates.add(orderId == null ? cb.disjunction() : cb.equal(root.get("id"), orderId));
+            } else if (!term.isEmpty()) {
                 var matches = new ArrayList<Predicate>();
                 matches.add(cb.like(cb.lower(root.get("recipientName")), pattern, '!'));
                 matches.add(cb.like(cb.lower(root.get("recipientPhone")), pattern, '!'));
@@ -73,15 +81,6 @@ public class OrderManagementService {
             return ShopOrder.Status.valueOf(status);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái đơn hàng không hợp lệ.");
-        }
-    }
-
-    private Long parseOrderId(String term) {
-        try {
-            long id = Long.parseLong(term.startsWith("#") ? term.substring(1) : term);
-            return id > 0 ? id : null;
-        } catch (NumberFormatException ex) {
-            return null;
         }
     }
 
@@ -124,6 +123,9 @@ public class OrderManagementService {
             }
             case SHIPPING -> orderService.markShipped(order); // consumes reserved + on-hand once
             case DELIVERED -> {
+                // Direct CONFIRMED -> DELIVERED must export reserved stock exactly once.
+                // The existing order lock and markShipped overload keep this atomic.
+                if (order.status == Status.CONFIRMED) orderService.markShipped(order);
                 order.status = Status.DELIVERED;
                 order.deliveredAt = now;
                 if (order.paymentMethod == ShopOrder.Method.COD && payment.status == OrderPayment.Status.PENDING) {
@@ -142,7 +144,7 @@ public class OrderManagementService {
     }
 
     // VNPay confirmation/expiry belong to the existing gateway; no manual payment or refund.
-    // Staff can cancel unpaid COD orders only before stock is shipped.
+    // Admin/Staff can cancel unpaid COD orders only while awaiting confirmation.
     private List<Status> allowedStatuses(ShopOrder order, OrderPayment payment) {
         if (payment == null || payment.method != order.paymentMethod) return List.of();
         boolean cod = order.paymentMethod == ShopOrder.Method.COD;
@@ -150,8 +152,7 @@ public class OrderManagementService {
         boolean paid = payment.status == OrderPayment.Status.PAID;
         return switch (order.status) {
             case PENDING_CONFIRMATION -> unpaidCod ? List.of(Status.CONFIRMED, Status.CANCELED) : List.of();
-            case CONFIRMED -> unpaidCod ? List.of(Status.SHIPPING, Status.CANCELED)
-                    : !cod && paid ? List.of(Status.SHIPPING) : List.of();
+            case CONFIRMED -> unpaidCod || paid ? List.of(Status.SHIPPING, Status.DELIVERED) : List.of();
             case SHIPPING -> unpaidCod || paid ? List.of(Status.DELIVERED) : List.of();
             default -> List.of();
         };

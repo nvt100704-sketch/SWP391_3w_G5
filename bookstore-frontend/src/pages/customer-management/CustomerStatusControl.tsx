@@ -33,7 +33,7 @@ function StatusDialog({customer,target,orderPage,onClose,onSaved}:{
       catch(err){setError(customerError(err,'Không thể cập nhật trạng thái.'))}
       finally{inFlight.current=false;setBusy(false)}
     }}>
-      <div className="cm-dialog-heading"><div><h2 id="cm-dialog-title">{target==='LOCKED'?'Xác nhận khóa tài khoản':'Xác nhận mở khóa tài khoản'}</h2><p>{customer.fullName} · #{customer.customerId}</p></div><button className="cm-close" type="button" onClick={close} disabled={busy} aria-label="Đóng">×</button></div>
+      <div className="cm-dialog-heading"><div><h2 id="cm-dialog-title">{target==='LOCKED'?'Xác nhận khóa tài khoản':'Xác nhận mở khóa tài khoản'}</h2><p>{customer.fullName} · {customer.customerCode}</p></div><button className="cm-close" type="button" onClick={close} disabled={busy} aria-label="Đóng">×</button></div>
       <div className="cm-dialog-body">
         {error&&<Alert type="error" message={error}/>}
         <div className="cm-field">Thay đổi trạng thái<div><Badge status={customer.status}/> → <Badge status={target}/></div></div>

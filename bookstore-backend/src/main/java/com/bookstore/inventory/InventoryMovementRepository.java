@@ -1,5 +1,8 @@
 package com.bookstore.inventory;
 
+import com.bookstore.common.util.PublicRecordCode;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +16,11 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
         String getName();
         Long getReceiptId();
         Long getOrderId();
+        @JsonProperty("orderCode")
+        default String getOrderCode() {
+            Long id = getOrderId();
+            return id == null ? null : PublicRecordCode.order(id);
+        }
         InventoryMovement.Type getMovementType();
         int getOnHandChange();
         int getReservedChange();

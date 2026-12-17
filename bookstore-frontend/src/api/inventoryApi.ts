@@ -58,6 +58,7 @@ export interface Movement {
   reservedAfter: number;
   receiptId: number | null;
   orderId: number | null;
+  orderCode: string | null;
 }
 
 export const inventoryApi = {
