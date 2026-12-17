@@ -61,6 +61,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn", "/api/payments/vnpay/return").permitAll()
                         .requestMatchers("/api/orders", "/api/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/customer/notifications", "/api/customer/notifications/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/staff/notifications", "/api/staff/notifications/**").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/staff/orders", "/api/staff/orders/**").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/orders", "/api/admin/orders/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/staff/orders/*/status").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/orders/*/status").hasRole("ADMIN")
+                        .requestMatchers("/api/staff/orders", "/api/staff/orders/**",
+                                "/api/admin/orders", "/api/admin/orders/**").denyAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
@@ -75,6 +83,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/staff/products", "/api/staff/products/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory/receipts/*/review").hasRole("ADMIN")
                         .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/reviews", "/api/reviews/**").hasRole("CUSTOMER")

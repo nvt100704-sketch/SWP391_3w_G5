@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class ProductManagementService {
@@ -30,8 +30,7 @@ public class ProductManagementService {
             ProductRepository productRepository, ProductService productService,
             CategoryRepository categoryRepository, AdminRepository adminRepository,
             InventoryRepository inventoryRepository, BookRepository bookRepository,
-            StationeryRepository stationeryRepository
-    ) {
+            StationeryRepository stationeryRepository) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.categoryRepository = categoryRepository;
@@ -42,21 +41,25 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
-    public PagedProductResponse getProducts(String keyword, String status, int page, int size) {
+    public PagedProductResponse getProducts(String keyword, String status, Long categoryId, int page, int size) {
         PageRequest pageable = PageRequest.of(
                 Math.max(0, page),
                 Math.min(48, Math.max(1, size)),
-                Sort.by(Sort.Direction.DESC, "createdAt", "productId")
-        );
-        return productService.toPagedResponse(productRepository.searchManagedProducts(keyword.strip(), status.strip(), pageable));
+                Sort.by(Sort.Direction.DESC, "createdAt", "productId"));
+        return productService.toPagedResponse(
+                productRepository.searchManagedProducts(keyword.strip(), status.strip(), categoryId, pageable));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductCategoryOption> getProductCategories() {
+        return productRepository.findManagedProductCategories();
     }
 
     @Transactional(readOnly = true)
     public ProductDetailResponse getProduct(Long id) {
         return productService.toDetailResponse(
                 productRepository.findByProductIdAndDeletedAtIsNull(id)
-                        .orElseThrow(this::productNotFound)
-        );
+                        .orElseThrow(this::productNotFound));
     }
 
     @Transactional
@@ -65,7 +68,7 @@ public class ProductManagementService {
                 .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
         Product product = new Product();
         product.setManagedByAdmin(admin);
-        product.setStatus("OUT_OF_STOCK");
+        product.setStatus("INACTIVE");
         applyDetails(product, request);
         productRepository.save(product);
         saveTypeDetails(product, request);
@@ -100,12 +103,6 @@ public class ProductManagementService {
         Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
         product.setStatus(request.status());
         return productService.toDetailResponse(product);
-    }
-
-    @Transactional
-    public void delete(Long id) {
-        Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
-        product.setDeletedAt(LocalDateTime.now());
     }
 
     private void applyDetails(Product product, SaveProductRequest request) {

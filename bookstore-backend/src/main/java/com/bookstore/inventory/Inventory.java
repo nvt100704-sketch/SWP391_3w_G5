@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
+@org.hibernate.annotations.Check(constraints = "on_hand_quantity >= reserved_quantity and reserved_quantity >= 0")
 @Table(name = "inventory")
 public class Inventory {
 

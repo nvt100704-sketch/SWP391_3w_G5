@@ -10,7 +10,7 @@ public record OrderResponse(
         BigDecimal totalAmount, Instant createdAt, Instant paymentExpiresAt, boolean canRetryPayment,
         boolean cancelPending, boolean canCancel, String cancelDisabledReason
 ) {
-    public record Line(Long productId, String name, int quantity, BigDecimal unitPrice) {}
+    public record Line(Long productId, String name, int quantity, BigDecimal unitPrice, String imageUrl) {}
     public record Checkout(List<Line> items, BigDecimal subtotal, String voucherCode, BigDecimal voucherDiscount,
                            BigDecimal shippingFee, BigDecimal totalAmount) {}
     public record Detail(

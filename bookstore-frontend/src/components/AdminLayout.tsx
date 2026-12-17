@@ -12,6 +12,7 @@ interface NavItem {
   to: string;
   label: string;
   adminOnly?: boolean;
+  staffOnly?: boolean;
   icon: React.ReactNode;
 }
 
@@ -72,6 +73,16 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
+    to: `${basePath}/inventory/receipts`,
+    label: basePath === '/staff' ? 'Danh sách phiếu nhập' : 'Danh sách tất cả phiếu nhập',
+    icon: <span aria-hidden="true">▤</span>,
+  },
+  {
+    to: `${basePath}/inventory/history`,
+    label: 'Lịch sử kho',
+    icon: <span aria-hidden="true">↕</span>,
+  },
+  {
     to: `${basePath}/vouchers`,
     label: 'Mã giảm giá',
     adminOnly: true,
@@ -98,6 +109,17 @@ const buildNavItems = (basePath: '/admin' | '/staff'): NavItem[] => [
     ),
   },
   {
+    to: `${basePath}/notifications`,
+    label: 'Thông báo khách hàng',
+    staffOnly: true,
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+        <path d="M10 21a2 2 0 0 0 4 0" />
+      </svg>
+    ),
+  },
+  {
     to: `${basePath}/reviews`,
     label: 'Đánh giá',
     icon: (
@@ -117,7 +139,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
   const isStaff = user?.role === 'STAFF';
   const basePath: '/admin' | '/staff' = isStaff ? '/staff' : '/admin';
   const homePath = isStaff ? '/staff/orders' : '/admin/dashboard';
-  const navItems = buildNavItems(basePath).filter((item) => !(isStaff && item.adminOnly));
+  const navItems = buildNavItems(basePath).filter((item) => isStaff ? !item.adminOnly : !item.staffOnly);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -185,7 +207,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ title, children }) => 
         >
           {navItems.map((item) => {
             const isActive =
-              location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+              location.pathname === item.to || (!item.to.endsWith('/inventory') && location.pathname.startsWith(`${item.to}/`));
             return (
               <Link
                 key={item.to}

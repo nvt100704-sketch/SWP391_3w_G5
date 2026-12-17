@@ -5,6 +5,8 @@ import com.bookstore.category.CategoryRepository;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
 import com.bookstore.inventory.Inventory;
+import com.bookstore.inventory.InventoryMovement;
+import com.bookstore.inventory.InventoryMovementRepository;
 import com.bookstore.inventory.InventoryRepository;
 import com.bookstore.product.Book;
 import com.bookstore.product.BookRepository;
@@ -42,6 +44,7 @@ public class DataSeeder implements CommandLineRunner {
     private final CustomerRepository customerRepository;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final InventoryMovementRepository movements;
     private final InventoryRepository inventoryRepository;
     private final BookRepository bookRepository;
     private final StationeryRepository stationeryRepository;
@@ -54,6 +57,7 @@ public class DataSeeder implements CommandLineRunner {
             CustomerRepository customerRepository,
             CategoryRepository categoryRepository,
             ProductRepository productRepository,
+            InventoryMovementRepository movements,
             InventoryRepository inventoryRepository,
             BookRepository bookRepository,
             StationeryRepository stationeryRepository,
@@ -64,6 +68,7 @@ public class DataSeeder implements CommandLineRunner {
         this.customerRepository = customerRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.movements = movements;
         this.inventoryRepository = inventoryRepository;
         this.bookRepository = bookRepository;
         this.stationeryRepository = stationeryRepository;
@@ -178,7 +183,7 @@ public class DataSeeder implements CommandLineRunner {
                 new SeedProduct("Dế Mèn Phiêu Lưu Ký", "BOOK", thieuNhi, 55000, 50, "ACTIVE", "#15803D",
                         "Tô Hoài", "NXB Kim Đồng", null,
                         "Tác phẩm văn học thiếu nhi kinh điển của Việt Nam về chuyến phiêu lưu trưởng thành của chú Dế Mèn."),
-                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "OUT_OF_STOCK", "#0369A1",
+                new SeedProduct("Hoàng Tử Bé (Bìa Cứng)", "BOOK", thieuNhi, 98000, 0, "ACTIVE", "#0369A1",
                         "Antoine de Saint-Exupéry", "NXB Kim Đồng", null,
                         "Kiệt tác văn học thế giới dành cho thiếu nhi và người lớn về tình bạn, tình yêu và ý nghĩa cuộc sống."),
                 new SeedProduct("Cha Giàu Cha Nghèo (Tập 1)", "BOOK", kinhTe, 125000, 24, "ACTIVE", "#991B1B",
@@ -254,6 +259,7 @@ public class DataSeeder implements CommandLineRunner {
                     inventory.setOnHandQuantity(item.stock());
                     inventory.setReservedQuantity(0);
                     inventoryRepository.save(inventory);
+                    movements.save(new InventoryMovement(inventory, InventoryMovement.Type.OPENING, 0, 0, null, null));
                     return created;
                 });
 

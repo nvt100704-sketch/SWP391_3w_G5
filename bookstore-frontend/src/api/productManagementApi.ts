@@ -2,9 +2,13 @@ import axios from 'axios';
 import axiosClient, { ApiErrorResponse } from './axiosClient';
 import { PagedProductResponse, ProductDetail } from './productApi';
 
+export interface ProductCategoryOption {
+  categoryId: number;
+  name: string;
+}
+
 export const productStatuses = [
   { value: 'ACTIVE', label: 'Đang bán' },
-  { value: 'OUT_OF_STOCK', label: 'Hết hàng' },
   { value: 'INACTIVE', label: 'Ngừng bán' },
 ];
 
@@ -40,8 +44,15 @@ export const productManagementError = (error: unknown, fallback: string) => {
 };
 
 export const productManagementApi = {
-  list: async (role: 'admin' | 'staff', params: { keyword: string; status: string; page: number }, signal: AbortSignal) =>
+  list: async (
+    role: 'admin' | 'staff',
+    params: { keyword: string; status: string; categoryId?: number; page: number },
+    signal: AbortSignal,
+  ) =>
     (await axiosClient.get<PagedProductResponse>(`/${role}/products`, { params, signal })).data,
+
+  listCategories: async (role: 'admin' | 'staff', signal: AbortSignal) =>
+    (await axiosClient.get<ProductCategoryOption[]>(`/${role}/products/categories`, { signal })).data,
 
   detail: async (id: string, signal: AbortSignal) =>
     (await axiosClient.get<ProductDetail>(`/staff/products/${id}`, { signal })).data,
@@ -55,7 +66,4 @@ export const productManagementApi = {
   create: async (request: SaveProductRequest) =>
     (await axiosClient.post<ProductDetail>('/admin/products', request)).data,
 
-  remove: async (id: number) => {
-    await axiosClient.delete(`/admin/products/${id}`);
-  },
 };

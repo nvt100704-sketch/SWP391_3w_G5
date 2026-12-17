@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useLocation } from 'react-router-dom';
 import { orderApi, OrderDetail } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
-import { Header } from '../components/Header';
-import { orderDate, orderMoney, orderStatusLabel, paymentName } from './orderFormatting';
+import { OrderDetailSections } from '../components/OrderDetailSections';
 import './OrderPages.css';
-
-const paymentLabels = { PENDING: 'Chưa thanh toán', PAID: 'Đã thanh toán', FAILED: 'Thanh toán chưa thành công', EXPIRED: 'Hết hạn' };
 
 export function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -16,6 +13,7 @@ export function OrderDetailPage() {
 }
 
 function OrderDetailContent({ id }: { id: string }) {
+  const { search } = useLocation();
   const [detail, setDetail] = useState<OrderDetail>();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -73,26 +71,16 @@ function OrderDetailContent({ id }: { id: string }) {
     });
   };
 
-  return <><Header /><main className="order-page">
-    <Link className="order-link" to="/orders">← Đơn hàng của tôi</Link>
-    <h1>{order ? `Chi tiết đơn #${order.orderId}` : 'Chi tiết đơn hàng'}</h1>
+  return <div className="order-page">
+    <div className="order-heading">
+      <Link className="order-link" to={{ pathname: '/customer/orders', search }}>← Đơn hàng của tôi</Link>
+      <Link className="order-link" to="/products">Tiếp tục mua sắm →</Link>
+    </div>
     {error && <Alert type="error" message={error} />}
     {success && <Alert type="success" message={success} />}
     {!detail && !error && <p role="status">Đang tải đơn hàng...</p>}
     {detail && order && <>
-      <section className="order-card">
-        <div className="order-heading"><h2>Trạng thái đơn hàng</h2>
-          <span className="order-status" data-status={order.status}>{orderStatusLabel(order)}</span>
-        </div>
-        <dl className="order-totals">
-          <dt>Ngày đặt</dt><dd>{orderDate(order.createdAt)}</dd>
-          <dt>Thanh toán</dt><dd>{paymentName(order.paymentMethod)} · {paymentLabels[order.paymentStatus]}</dd>
-          {pending && order.paymentExpiresAt && <><dt>Hạn thanh toán</dt><dd>{orderDate(order.paymentExpiresAt)}</dd></>}
-          {detail.confirmedAt && <><dt>Xác nhận lúc</dt><dd>{orderDate(detail.confirmedAt)}</dd></>}
-          {detail.deliveredAt && <><dt>Giao lúc</dt><dd>{orderDate(detail.deliveredAt)}</dd></>}
-          {detail.canceledAt && <><dt>Hủy lúc</dt><dd>{orderDate(detail.canceledAt)}</dd></>}
-          {detail.cancelReason && <><dt>Lý do hủy</dt><dd>{detail.cancelReason}</dd></>}
-        </dl>
+      <OrderDetailSections detail={detail} actions={<>
         {order.cancelPending && <p role="status">Bạn có thể bấm Hủy đơn hàng để hoàn tất yêu cầu hủy trước đó.</p>}
         {order.status === 'CANCELED' && order.paymentMethod === 'VNPAY' && order.paymentStatus === 'PAID' &&
           <Alert type="error" message="VNPay đã ghi nhận thanh toán cho đơn đã hủy. Vui lòng liên hệ cửa hàng để đối soát." />}
@@ -123,35 +111,7 @@ function OrderDetailContent({ id }: { id: string }) {
               onClick={() => setCancelOpen(false)}>Quay lại</Button>
           </div>
         </form>}
-      </section>
-      <div className="order-layout">
-        <section className="order-card">
-          <h2>Sản phẩm</h2>
-          <ul className="order-lines">{detail.items.map(item => <li key={item.productId}>
-            <span>{item.name} <small>× {item.quantity}</small></span>
-            <strong>{orderMoney(item.unitPrice * item.quantity)}</strong>
-          </li>)}</ul>
-          <dl className="order-totals">
-            <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
-            {detail.voucherDiscount > 0 && (
-              <>
-                <dt style={{ color: '#047857' }}>Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}</dt>
-                <dd style={{ color: '#047857' }}>−{orderMoney(detail.voucherDiscount)}</dd>
-              </>
-            )}
-            <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
-            <dt>Tổng thanh toán</dt><dd>{orderMoney(order.totalAmount)}</dd>
-          </dl>
-        </section>
-        <section className="order-card">
-          <h2>Người nhận</h2>
-          <dl className="order-totals">
-            <dt>Họ tên</dt><dd>{detail.recipientName}</dd>
-            <dt>Điện thoại</dt><dd>{detail.recipientPhone}</dd>
-            <dt>Địa chỉ</dt><dd>{detail.shippingAddress}</dd>
-          </dl>
-        </section>
-      </div>
+      </>} />
     </>}
-  </main></>;
+  </div>;
 }

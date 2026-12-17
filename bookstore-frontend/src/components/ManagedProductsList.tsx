@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { productManagementApi, productManagementError, productStatuses, productStatusLabel, productTypeLabel } from '../api/productManagementApi';
+import { ProductCategoryOption, productManagementApi, productManagementError, productStatuses, productStatusLabel } from '../api/productManagementApi';
 import { PagedProductResponse, ProductListItem } from '../api/productApi';
 import { Alert } from './Alert';
 import { Button } from './Button';
@@ -19,14 +19,39 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
   const page = Math.min(2147483647, Math.max(0, Number.parseInt(params.get('page') ?? '0', 10) || 0));
   const keyword = params.get('keyword') ?? '';
   const status = params.get('status') ?? '';
+  const requestedCategory = Number(params.get('categoryId'));
+  const categoryId = Number.isSafeInteger(requestedCategory) && requestedCategory > 0 ? requestedCategory : undefined;
+  const categoryFilter = categoryId?.toString() ?? '';
+  const [categoryDraft, setCategoryDraft] = useState(categoryFilter);
+  const [categories, setCategories] = useState<ProductCategoryOption[]>([]);
+  const [categoryError, setCategoryError] = useState('');
   const [result, setResult] = useState<{ key: string; data?: PagedProductResponse; error?: string }>();
   const queryKey = JSON.stringify([role, revision, params.toString()]);
   const data = result?.key === queryKey ? result.data : undefined;
   const error = result?.key === queryKey ? result.error : undefined;
 
+  useEffect(() => setCategoryDraft(categoryFilter), [categoryFilter]);
+
   useEffect(() => {
     const controller = new AbortController();
-    productManagementApi.list(role, { keyword, status, page }, controller.signal).then(
+    productManagementApi.listCategories(role, controller.signal).then(
+      (response) => {
+        if (controller.signal.aborted) return;
+        setCategories(response);
+        setCategoryError('');
+      },
+      (err) => {
+        if (!controller.signal.aborted) {
+          setCategoryError(productManagementError(err, 'Không thể tải bộ lọc danh mục.'));
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [role, revision]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    productManagementApi.list(role, { keyword, status, categoryId, page }, controller.signal).then(
       (response) => {
         if (controller.signal.aborted) return;
         const lastPage = Math.max(0, response.totalPages - 1);
@@ -48,7 +73,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
       },
     );
     return () => controller.abort();
-  }, [role, keyword, status, page, queryKey, setParams]);
+  }, [role, keyword, status, categoryId, page, queryKey, setParams]);
 
   const search = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -58,6 +83,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
     const filter = String(fields.get('status') ?? '');
     if (term) next.set('keyword', term);
     if (filter) next.set('status', filter);
+    if (categoryDraft) next.set('categoryId', categoryDraft);
     setParams(next);
   };
 
@@ -75,7 +101,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
           {listAction}
         </div>
       )}
-      <form className="bs-management-toolbar" onSubmit={search} key={JSON.stringify([keyword, status])}>
+      <form className="bs-management-toolbar" onSubmit={search} key={JSON.stringify([keyword, status, categoryFilter])}>
         <label className="bs-management-field">
           Tìm sản phẩm
           <input className="bs-input" name="keyword" type="search" placeholder="Nhập tên hoặc mã sản phẩm"
@@ -88,8 +114,21 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
             {productStatuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
+        <label className="bs-management-field" style={{ minWidth: 0, maxWidth: '100%' }}>
+          Danh mục
+          <select className="bs-input" value={categoryDraft} onChange={(event) => setCategoryDraft(event.target.value)}>
+            <option value="">Tất cả danh mục</option>
+            {categoryDraft && !categories.some((category) => String(category.categoryId) === categoryDraft) && (
+              <option value={categoryDraft}>Danh mục #{categoryDraft}</option>
+            )}
+            {categories.map((category) => (
+              <option key={category.categoryId} value={category.categoryId}>{category.name}</option>
+            ))}
+          </select>
+        </label>
         <Button type="submit">Tìm kiếm</Button>
       </form>
+      {categoryError && <Alert type="error" message={categoryError} />}
       {error && <Alert type="error" message={error} />}
       {!data && !error && <p role="status">Đang tải danh sách sản phẩm...</p>}
       {data && (
@@ -100,7 +139,7 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Mã</th><th scope="col">Sản phẩm</th><th scope="col">Danh mục</th>
+                    <th scope="col">Mã</th><th scope="col">Sản phẩm</th>
                     <th scope="col">Giá bán</th><th scope="col">Tồn khả dụng</th><th scope="col">Trạng thái</th>
                     {rowAction && <th scope="col">Thao tác</th>}
                   </tr>
@@ -116,9 +155,8 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
                             {product.name}
                           </Link>
                         )}
-                        <small>{productTypeLabel(product.productType)}</small>
+                        <small>{product.categoryName}</small>
                       </td>
-                      <td>{product.categoryName}</td>
                       <td>{price.format(product.sellingPrice)}</td>
                       <td>{product.availableStock}</td>
                       <td><span className="bs-management-status" data-status={product.status}>{productStatusLabel(product.status)}</span></td>
