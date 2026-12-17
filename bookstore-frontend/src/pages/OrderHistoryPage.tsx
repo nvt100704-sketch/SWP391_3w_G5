@@ -15,6 +15,19 @@ export function OrderHistoryPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const paymentResult = params.get('payment');
+    if (!paymentResult) return;
+    if (paymentResult === 'invalid') {
+      setError('Không thể xác thực kết quả thanh toán từ VNPay.');
+    } else if (paymentResult === 'error') {
+      setError('Có lỗi xảy ra khi xử lý kết quả thanh toán VNPay.');
+    }
+    const next = new URLSearchParams(params);
+    next.delete('payment');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+
+  useEffect(() => {
     const controller = new AbortController();
     orderApi.history(page, controller.signal).then(data => {
       if (!controller.signal.aborted) { setHistory(data); setError(''); }

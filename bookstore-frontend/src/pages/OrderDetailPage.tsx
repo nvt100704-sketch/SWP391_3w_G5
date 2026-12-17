@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { orderApi, OrderDetail } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
@@ -15,6 +15,7 @@ export function OrderDetailPage() {
 
 function OrderDetailContent({ id }: { id: string }) {
   const { search } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [detail, setDetail] = useState<OrderDetail>();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -23,6 +24,25 @@ function OrderDetailContent({ id }: { id: string }) {
   const [reason, setReason] = useState('');
   const order = detail?.order;
   const pending = order?.status === 'PENDING_PAYMENT';
+
+  useEffect(() => {
+    const paymentResult = searchParams.get('payment');
+    if (!paymentResult) return;
+    if (paymentResult === 'success') {
+      setSuccess('Thanh toán VNPay thành công. Đơn hàng của bạn đã được xác nhận.');
+    } else if (paymentResult === 'cancelled') {
+      setError('Bạn đã hủy thanh toán VNPay. Bạn có thể thử thanh toán lại trước khi hết hạn.');
+    } else if (paymentResult === 'failed') {
+      setError('Thanh toán VNPay không thành công. Vui lòng thử lại hoặc hủy đơn để chọn phương thức khác.');
+    } else if (paymentResult === 'invalid') {
+      setError('Không thể xác thực kết quả thanh toán từ VNPay.');
+    } else if (paymentResult === 'error') {
+      setError('Có lỗi xảy ra khi xử lý kết quả thanh toán VNPay.');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('payment');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!/^[1-9][0-9]*$/.test(id)) { setError('Mã đơn hàng không hợp lệ.'); return; }
