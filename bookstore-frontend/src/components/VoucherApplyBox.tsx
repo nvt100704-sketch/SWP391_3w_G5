@@ -266,8 +266,22 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-text-primary)', display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                       {v.code} · <span style={{ color: 'var(--color-action-orange)' }}>{formatShortDiscount(v)}</span>
+                      {v.remainingCustomerUses > 1 && (
+                        <span
+                          style={{
+                            padding: '1px 5px',
+                            borderRadius: '999px',
+                            backgroundColor: '#FFF1F2',
+                            color: '#E11D48',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          x{v.remainingCustomerUses}
+                        </span>
+                      )}
                     </span>
                     <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                       {eligible

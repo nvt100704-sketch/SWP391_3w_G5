@@ -65,7 +65,8 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse.Checkout checkout(String email, String voucherCode) {
-        var selected = selection(customer(email, false).getCustomerId());
+        Long customerId = customer(email, false).getCustomerId();
+        var selected = selection(customerId);
         var itemLines = selected.stream().map(item -> new OrderResponse.Line(
                 item.getProduct().getProductId(), item.getProduct().getName(),
                 item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList();
@@ -79,7 +80,8 @@ public class OrderService {
             if (voucher != null) {
                 try {
                     long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
-                    voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+                    long customerUsedCount = orders.countCustomerVoucherUsage(customerId, voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+                    voucherService.validateVoucherForOrder(voucher, subtotal, usedCount, customerUsedCount);
                     appliedCode = voucher.getCode();
                     voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
                 } catch (BusinessException ignored) {
@@ -125,7 +127,8 @@ public class OrderService {
             Voucher voucher = voucherRepository.findForUpdateByCode(normalizedCode)
                     .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.BAD_REQUEST));
             long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
-            voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+            long customerUsedCount = orders.countCustomerVoucherUsage(customerId, voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+            voucherService.validateVoucherForOrder(voucher, subtotal, usedCount, customerUsedCount);
             order.voucher = voucher;
             order.voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
         } else {
@@ -204,10 +207,34 @@ public class OrderService {
         return new OrderResponse.Placed(id, gateway.paymentUrl(id, payment, expiresAt(order), ip));
     }
 
-    @Transactional(readOnly = true)
-    public Long findReturnedOrder(Map<String, String> params) {
-        if (!gateway.validCallback(params) || params.get("vnp_TxnRef") == null) return null;
-        return payments.findOrderIdByMerchantRef(params.get("vnp_TxnRef")).orElse(null);
+    public record ReturnResult(Long orderId, String outcome) {}
+
+    @Transactional
+    public ReturnResult handleReturn(Map<String, String> params) {
+        if (!gateway.validCallback(params) || params.get("vnp_TxnRef") == null) {
+            return new ReturnResult(null, "invalid");
+        }
+        Long orderId = payments.findOrderIdByMerchantRef(params.get("vnp_TxnRef")).orElse(null);
+        if (orderId == null) {
+            return new ReturnResult(null, "invalid");
+        }
+        VnpayNotification notification = acknowledge(params);
+        String rspCode = notification.code();
+        if ("04".equals(rspCode) || "97".equals(rspCode)) {
+            return new ReturnResult(orderId, "invalid");
+        }
+        if ("00".equals(rspCode) || "02".equals(rspCode)) {
+            String responseCode = params.getOrDefault("vnp_ResponseCode", "");
+            String transactionStatus = params.getOrDefault("vnp_TransactionStatus", "");
+            if ("00".equals(responseCode) && "00".equals(transactionStatus)) {
+                return new ReturnResult(orderId, "success");
+            }
+            if ("24".equals(responseCode)) {
+                return new ReturnResult(orderId, "cancelled");
+            }
+            return new ReturnResult(orderId, "failed");
+        }
+        return new ReturnResult(orderId, "error");
     }
 
     @Transactional

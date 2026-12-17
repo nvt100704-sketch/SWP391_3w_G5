@@ -34,7 +34,7 @@ public class OrderController {
     public ResponseEntity<OrderResponse.Placed> place(Principal customer, @Valid @RequestBody CheckoutRequest request,
                                                       HttpServletRequest servletRequest) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(orders.place(customer.getName(), request, servletRequest.getRemoteAddr()));
+                .body(orders.place(customer.getName(), request, clientIp(servletRequest)));
     }
 
     @GetMapping("/orders")
@@ -56,7 +56,7 @@ public class OrderController {
     @PostMapping("/orders/{id}/payment")
     public ResponseEntity<OrderResponse.Placed> payment(Principal customer, @PathVariable Long id,
                                                          HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(orders.retryPayment(customer.getName(), id, servletRequest.getRemoteAddr()));
+        return ResponseEntity.ok(orders.retryPayment(customer.getName(), id, clientIp(servletRequest)));
     }
 
     @GetMapping("/payments/vnpay/ipn")
@@ -71,7 +71,25 @@ public class OrderController {
 
     @GetMapping("/payments/vnpay/return")
     public ResponseEntity<Void> paymentReturn(@RequestParam Map<String, String> params) {
-        return ResponseEntity.status(HttpStatus.SEE_OTHER)
-                .location(gateway.resultLocation(orders.findReturnedOrder(params))).build();
+        try {
+            var result = orders.handleReturn(params);
+            return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                    .location(gateway.resultLocation(result.orderId(), result.outcome())).build();
+        } catch (RuntimeException ex) {
+            log.error("Could not process VNPay return callback", ex);
+            return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                    .location(gateway.resultLocation(null, "error")).build();
+        }
+    }
+
+    private static String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        String ip = (forwarded != null && !forwarded.isBlank())
+                ? forwarded.split(",")[0].trim()
+                : request.getRemoteAddr();
+        if (ip == null || ip.isBlank() || "0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) {
+            return "127.0.0.1";
+        }
+        return ip;
     }
 }

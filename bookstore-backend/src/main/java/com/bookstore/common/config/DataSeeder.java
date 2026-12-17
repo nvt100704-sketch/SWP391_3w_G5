@@ -300,6 +300,7 @@ public class DataSeeder implements CommandLineRunner {
                 BigDecimal.valueOf(50000),
                 null,
                 200,
+                3,
                 now.minusDays(1),
                 now.plusDays(60)
         );
@@ -312,6 +313,7 @@ public class DataSeeder implements CommandLineRunner {
                 BigDecimal.valueOf(100000),
                 BigDecimal.valueOf(30000),
                 100,
+                2,
                 now.minusDays(1),
                 now.plusDays(45)
         );
@@ -324,6 +326,7 @@ public class DataSeeder implements CommandLineRunner {
                 BigDecimal.valueOf(150000),
                 null,
                 150,
+                1,
                 now.minusDays(1),
                 now.plusDays(90)
         );
@@ -338,6 +341,7 @@ public class DataSeeder implements CommandLineRunner {
             BigDecimal minOrderValue,
             BigDecimal maxDiscount,
             int usageLimit,
+            int usageLimitPerCustomer,
             LocalDateTime startsAt,
             LocalDateTime endsAt
     ) {
@@ -352,6 +356,7 @@ public class DataSeeder implements CommandLineRunner {
         voucher.setMinOrderValue(minOrderValue);
         voucher.setMaxDiscount(maxDiscount);
         voucher.setUsageLimit(usageLimit);
+        voucher.setUsageLimitPerCustomer(usageLimitPerCustomer);
         voucher.setStartsAt(startsAt);
         voucher.setEndsAt(endsAt);
         voucher.setStatus("ACTIVE");

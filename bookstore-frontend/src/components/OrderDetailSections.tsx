@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { OrderDetail, OrderLine, OrderSummary } from '../api/orderApi';
-import { orderDate, orderMoney, orderStatusLabel, paymentLabels, paymentName } from '../pages/orderFormatting';
+import { orderDate, orderMoney, orderStatusLabel, visibleOrderStatus, paymentLabels, paymentName } from '../pages/orderFormatting';
 import '../pages/OrderPages.css';
 
 export function OrderStatusBadge({ order }: { order: OrderSummary }) {
-  return <span className="order-status" data-status={order.status}>{orderStatusLabel(order)}</span>;
+  return <span className="order-status" data-status={visibleOrderStatus(order.status)}>{orderStatusLabel(order)}</span>;
 }
 
 export function OrderThumbnail({ item }: { item: OrderLine }) {
@@ -21,7 +21,7 @@ function OrderProgress({ detail }: { detail: OrderDetail }) {
   const steps = [
     { label: 'Đã đặt hàng', date: order.createdAt },
     { label: 'Xác nhận', date: confirmedAt },
-    { label: 'Vận chuyển', date: null },
+    { label: 'Đang giao', date: null },
     { label: 'Đã giao', date: deliveredAt },
   ];
   // No shipping timestamp in the current schema, so do not invent one.
@@ -50,9 +50,10 @@ type Props = {
   detail: OrderDetail;
   actions?: React.ReactNode;
   statusAction?: React.ReactNode;
+  footerLeft?: React.ReactNode;
   internal?: { customerCode: string; customerName: string; customerEmail: string; staffEmail: string | null };
 };
-export function OrderDetailSections({ detail, actions, statusAction, internal }: Props) {
+export function OrderDetailSections({ detail, actions, statusAction, footerLeft, internal }: Props) {
   const { order, items } = detail;
   return <div className="order-detail-shared">
     <section className="order-card order-overview">
@@ -103,17 +104,20 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
           <strong className="order-line-value"><small>Thành tiền</small>{orderMoney(item.unitPrice * item.quantity)}</strong>
         </div>)}
       </div>
-      <dl className="order-totals order-summary">
-        <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
-        <dt style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
-          Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
-        </dt>
-        <dd style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
-          {detail.voucherDiscount > 0 ? `−${orderMoney(detail.voucherDiscount)}` : orderMoney(0)}
-        </dd>
-        <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
-        <dt className="order-grand-total">Tổng thanh toán</dt><dd className="order-grand-total">{orderMoney(order.totalAmount)}</dd>
-      </dl>
+      <div className={footerLeft ? 'order-card-footer' : 'order-card-footer order-card-footer--summary-only'}>
+        {footerLeft && <div>{footerLeft}</div>}
+        <dl className="order-totals order-summary">
+          <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
+          <dt style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+            Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
+          </dt>
+          <dd style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+            {detail.voucherDiscount > 0 ? `−${orderMoney(detail.voucherDiscount)}` : orderMoney(0)}
+          </dd>
+          <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
+          <dt className="order-grand-total">Tổng thanh toán</dt><dd className="order-grand-total">{orderMoney(order.totalAmount)}</dd>
+        </dl>
+      </div>
     </section>
   </div>;
 }

@@ -33,6 +33,9 @@ public record CreateVoucherRequest(
         @Min(value = 1, message = "Giới hạn lượt dùng phải lớn hơn hoặc bằng 1")
         Integer usageLimit,
 
+        @Min(value = 1, message = "Giới hạn lượt dùng mỗi khách phải lớn hơn hoặc bằng 1")
+        Integer usageLimitPerCustomer,
+
         @NotNull(message = "Thời gian bắt đầu không được để trống")
         LocalDateTime startsAt,
 

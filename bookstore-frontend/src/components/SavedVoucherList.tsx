@@ -170,8 +170,25 @@ export const SavedVoucherList: React.FC<SavedVoucherListProps> = ({
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                  {v.name}
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                    {v.name}
+                  </div>
+                  {!v.used && v.remainingCustomerUses > 1 && (
+                    <span
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        backgroundColor: '#FFF1F2',
+                        color: '#E11D48',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      x{v.remainingCustomerUses}
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--color-action-orange)', fontWeight: 600 }}>
                   {formatDiscountLabel(v)}
@@ -196,14 +213,22 @@ export const SavedVoucherList: React.FC<SavedVoucherListProps> = ({
                     borderRadius: '999px',
                     fontSize: '11px',
                     fontWeight: 700,
-                    backgroundColor: v.usable ? '#ECFDF5' : '#F3F4F6',
-                    color: v.usable ? '#047857' : '#6B7280',
+                    backgroundColor: v.used ? '#FEF3C7' : v.usable ? '#ECFDF5' : '#F3F4F6',
+                    color: v.used ? '#B45309' : v.usable ? '#047857' : '#6B7280',
                   }}
                 >
-                  {v.usable ? 'Có thể dùng' : 'Hết hạn / Tạm ngưng'}
+                  {v.used
+                    ? v.usageLimitPerCustomer > 1
+                      ? 'Đã hết lượt'
+                      : 'Đã sử dụng'
+                    : v.usable
+                      ? v.usageLimitPerCustomer > 1
+                        ? `Còn ${v.remainingCustomerUses}/${v.usageLimitPerCustomer} lượt`
+                        : 'Có thể dùng'
+                      : 'Hết hạn / Tạm ngưng'}
                 </span>
 
-                {v.usable && (
+                {v.usable && !v.used && (
                   <button
                     type="button"
                     onClick={() => handleCopyCode(v)}
