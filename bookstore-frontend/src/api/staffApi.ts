@@ -37,6 +37,15 @@ export interface StaffDetail {
   managedByAdminEmail: string | null;
 }
 
+export interface CreateStaffRequest {
+  email: string;
+  password: string;
+}
+
+export interface UpdateStaffStatusRequest {
+  status: StaffStatus;
+}
+
 export const staffApi = {
   async getStaffAccounts(params: StaffListParams = {}): Promise<PagedStaffResponse> {
     const response = await axiosClient.get<PagedStaffResponse>('/admin/staff', {
@@ -52,6 +61,16 @@ export const staffApi = {
 
   async getStaffDetail(staffId: number): Promise<StaffDetail> {
     const response = await axiosClient.get<StaffDetail>(`/admin/staff/${staffId}`);
+    return response.data;
+  },
+
+  async createStaff(payload: CreateStaffRequest): Promise<StaffResponse> {
+    const response = await axiosClient.post<StaffResponse>('/admin/staff', payload);
+    return response.data;
+  },
+
+  async updateStaffStatus(staffId: number, payload: UpdateStaffStatusRequest): Promise<StaffResponse> {
+    const response = await axiosClient.patch<StaffResponse>(`/admin/staff/${staffId}/status`, payload);
     return response.data;
   },
 };
