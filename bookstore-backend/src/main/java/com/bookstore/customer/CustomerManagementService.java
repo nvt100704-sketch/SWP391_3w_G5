@@ -1,5 +1,7 @@
 package com.bookstore.customer;
 
+import com.bookstore.common.util.PublicRecordCode;
+
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.staff.Admin;
 import com.bookstore.staff.AdminRepository;
@@ -40,13 +42,16 @@ public class CustomerManagementService {
         if (query.length() > 150) throw bad("Từ khóa tối đa 150 ký tự.");
         String filter = status == null ? "" : status.strip();
         if (!filter.isEmpty() && !FILTER_STATUSES.contains(filter)) throw bad("Trạng thái lọc không hợp lệ.");
-        Long exactId = parseSearchId(query);
+        boolean publicCode = PublicRecordCode.isPublicCode(query);
+        Long exactId = publicCode ? PublicRecordCode.customerId(query) : PublicRecordCode.legacyId(query);
         Specification<Customer> spec = (root, criteria, cb) -> {
             var all = new ArrayList<Predicate>();
             all.add(cb.isNull(root.get("deletedAt")));
             all.add(root.get("status").in(FILTER_STATUSES));
             if (!filter.isEmpty()) all.add(cb.equal(root.get("status"), filter));
-            if (!query.isEmpty()) {
+            if (publicCode) {
+                all.add(exactId == null ? cb.disjunction() : cb.equal(root.get("customerId"), exactId));
+            } else if (!query.isEmpty()) {
                 String pattern = "%" + query.toLowerCase(Locale.ROOT).replace("\\", "\\\\")
                         .replace("%", "\\%").replace("_", "\\_") + "%";
                 var any = new ArrayList<Predicate>();
@@ -92,11 +97,6 @@ public class CustomerManagementService {
                 .stream().map(CustomerMapper::change).toList() : List.of();
         return CustomerMapper.detail(c, customers.findOrderHistory(c.getCustomerId(), PageRequest.of(orderPage, SIZE))
                 .map(CustomerMapper::order), changes);
-    }
-    private static Long parseSearchId(String value) {
-        String s = value.startsWith("#") ? value.substring(1) : value;
-        if (!s.matches("[0-9]{1,19}")) return null;
-        try { long id = Long.parseLong(s); return id > 0 ? id : null; } catch (NumberFormatException e) { return null; }
     }
     private void requireReader(Authentication actor) {
         if (hasRole(actor, "ADMIN")) { requireAdmin(actor); return; }

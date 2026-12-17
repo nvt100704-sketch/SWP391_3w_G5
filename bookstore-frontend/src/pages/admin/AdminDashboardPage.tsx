@@ -464,7 +464,7 @@ export const AdminDashboardPage: React.FC = () => {
               {orderPage?.items.slice(0, 5).map(({ order, customerName }) => (
                 <tr key={order.orderId} style={{ borderBottom: '1px solid #F3F4F6' }}>
                   <td style={{ padding: '12px 8px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                    #{order.orderId}
+                    {order.orderCode}
                   </td>
                   <td style={{ padding: '12px 8px' }}>{customerName}</td>
                   <td style={{ padding: '12px 8px', color: 'var(--color-text-secondary)' }}>

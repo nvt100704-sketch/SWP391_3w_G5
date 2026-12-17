@@ -1,5 +1,8 @@
 package com.bookstore.inventory;
 
+import com.bookstore.common.util.PublicRecordCode;
+import com.bookstore.common.exception.BusinessException;
+
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -60,8 +63,15 @@ public class InventoryController {
     public Page<InventoryMovementRepository.Entry> history(@RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) InventoryMovement.Type type,
             @RequestParam(required = false) Long receiptId, @RequestParam(required = false) Long orderId,
+            @RequestParam(required = false) String orderCode,
             @RequestParam(defaultValue = "1900-01-01") LocalDate start, @RequestParam(defaultValue = "9999-12-30") LocalDate end,
             @RequestParam(defaultValue = "0") int page, Authentication auth) {
+        if (orderCode != null && !orderCode.isBlank()) {
+            if (!admin(auth)) throw new BusinessException("Bạn không có quyền thực hiện thao tác này.", HttpStatus.FORBIDDEN);
+            if (orderId != null) throw new BusinessException("Chỉ sử dụng một mã đơn hàng để lọc.");
+            orderId = PublicRecordCode.orderId(orderCode.strip());
+            if (orderId == null) throw new BusinessException("Mã đơn hàng không hợp lệ.");
+        }
         return service.history(keyword, type, receiptId, orderId, start, end, page, auth.getName(), admin(auth));
     }
 }

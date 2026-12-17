@@ -1,5 +1,7 @@
 package com.bookstore.order;
 
+import com.bookstore.common.util.PublicRecordCode;
+
 import com.bookstore.common.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -71,7 +73,7 @@ public class VnpayGateway {
                 Map.entry("vnp_Version", "2.1.0"), Map.entry("vnp_Command", "pay"),
                 Map.entry("vnp_TmnCode", tmnCode), Map.entry("vnp_Amount", amount(payment.amount)),
                 Map.entry("vnp_CurrCode", "VND"), Map.entry("vnp_TxnRef", payment.merchantRef),
-                Map.entry("vnp_OrderInfo", "Thanh toan don hang " + orderId),
+                Map.entry("vnp_OrderInfo", "Thanh toan don hang " + PublicRecordCode.order(orderId)),
                 Map.entry("vnp_OrderType", "other"), Map.entry("vnp_Locale", "vn"),
                 Map.entry("vnp_ReturnUrl", returnUrl), Map.entry("vnp_IpAddr", ip),
                 Map.entry("vnp_CreateDate", TIME.format(payment.createdAt)),

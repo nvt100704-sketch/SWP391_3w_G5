@@ -39,7 +39,7 @@ export function OrderStatusEditor({ role, order, allowed, onClose, onSaved }: {
   return <dialog ref={dialog} className="order-edit-dialog" aria-labelledby="order-edit-title"
     onClick={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <form className="order-fields" onSubmit={save}>
-      <div className="order-heading"><h2 id="order-edit-title">Sửa trạng thái đơn #{order.orderId}</h2>
+      <div className="order-heading"><h2 id="order-edit-title">Sửa trạng thái đơn {order.orderCode}</h2>
         <button type="button" className="order-close" aria-label="Đóng" disabled={busy} onClick={onClose}>×</button></div>
       <p>Hiện tại: <strong>{orderStatusLabel(order)}</strong></p>
       {error && <Alert type="error" message={error} />}
