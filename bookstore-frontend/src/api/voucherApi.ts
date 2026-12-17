@@ -12,6 +12,7 @@ export interface VoucherItem {
   minOrderValue: number;
   maxDiscount: number | null;
   usageLimit: number;
+  usageLimitPerCustomer: number;
   startsAt: string;
   endsAt: string;
   status: VoucherStatus;
@@ -20,6 +21,9 @@ export interface VoucherItem {
   saved: boolean;
   savedAt: string | null;
   usable: boolean;
+  used: boolean;
+  customerUsedCount: number;
+  remainingCustomerUses: number;
 }
 
 export interface CreateVoucherPayload {
@@ -30,6 +34,7 @@ export interface CreateVoucherPayload {
   minOrderValue: number;
   maxDiscount: number | null;
   usageLimit: number;
+  usageLimitPerCustomer: number;
   startsAt: string;
   endsAt: string;
   status?: VoucherStatus;

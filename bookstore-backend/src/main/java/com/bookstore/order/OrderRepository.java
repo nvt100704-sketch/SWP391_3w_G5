@@ -24,4 +24,15 @@ public interface OrderRepository extends JpaRepository<ShopOrder, Long>, JpaSpec
 
     @Query("select count(o) from ShopOrder o where o.voucher.voucherId = :voucherId and o.status not in :excludedStatuses")
     long countActiveVoucherUsage(@Param("voucherId") Long voucherId, @Param("excludedStatuses") Collection<ShopOrder.Status> excludedStatuses);
+
+    @Query("select count(o) from ShopOrder o where o.customer.customerId = :customerId and o.voucher.voucherId = :voucherId and o.status not in :excludedStatuses")
+    long countCustomerVoucherUsage(
+            @Param("customerId") Long customerId,
+            @Param("voucherId") Long voucherId,
+            @Param("excludedStatuses") Collection<ShopOrder.Status> excludedStatuses);
+
+    @Query("select o.voucher.voucherId, count(o) from ShopOrder o where o.customer.customerId = :customerId and o.voucher is not null and o.status not in :excludedStatuses group by o.voucher.voucherId")
+    List<Object[]> countCustomerVoucherUsageGrouped(
+            @Param("customerId") Long customerId,
+            @Param("excludedStatuses") Collection<ShopOrder.Status> excludedStatuses);
 }

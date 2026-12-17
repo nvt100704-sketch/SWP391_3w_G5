@@ -232,6 +232,7 @@ Voucher codes, discount rules, validity, usage limit, and status.
   - `min_order_value DECIMAL(15,2)`
   - `max_discount DECIMAL(15,2)`
   - `usage_limit INT`
+  - `usage_limit_per_customer INT`
   - `starts_at TIMESTAMP`
   - `ends_at TIMESTAMP`
   - `status VARCHAR(20)`
