@@ -246,7 +246,7 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                 <Link to="/login" style={{ color: 'var(--color-action-orange)', fontWeight: 600 }}>
                   đăng nhập
                 </Link>{' '}
-                và đặt mua sản phẩm để gửi đánh giá.
+                và mua sản phẩm (đơn hàng đã giao thành công) để gửi đánh giá.
               </div>
             ) : !isCustomer ? null : data.myReview ? (
               <div
@@ -464,7 +464,7 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                   color: 'var(--color-text-secondary)',
                 }}
               >
-                Bạn cần đặt mua sản phẩm này trước khi gửi đánh giá.
+                Bạn chỉ có thể gửi đánh giá sau khi đơn hàng chứa sản phẩm này đã được giao thành công.
               </div>
             )}
 
