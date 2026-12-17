@@ -195,44 +195,77 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCode(v)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '5px',
-                      border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
-                      backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
-                      color: isCopied ? '#047857' : 'var(--color-text-primary)',
-                      fontFamily: 'var(--font-brand)',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {isCopied ? '✓ Đã sao chép' : 'Sao chép'}
-                  </button>
+                  {!v.used && v.remainingCustomerUses > 1 && (
+                    <span
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: '999px',
+                        backgroundColor: '#FFF1F2',
+                        color: '#E11D48',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      x{v.remainingCustomerUses}
+                    </span>
+                  )}
+                  {v.used ? (
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        backgroundColor: '#FEF3C7',
+                        color: '#B45309',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {v.usageLimitPerCustomer > 1 ? 'Hết lượt' : 'Đã dùng'}
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(v)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '5px',
+                          border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
+                          backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
+                          color: isCopied ? '#047857' : 'var(--color-text-primary)',
+                          fontFamily: 'var(--font-brand)',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {isCopied ? '✓ Đã sao chép' : 'Sao chép'}
+                      </button>
 
-                  <button
-                    type="button"
-                    disabled={v.saved || isSaving}
-                    onClick={() => handleSaveVoucher(v)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '5px',
-                      border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
-                      backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
-                      color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
-                      fontFamily: 'var(--font-brand)',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      cursor: v.saved || isSaving ? 'default' : 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {v.saved ? '✓ Đã lưu' : isSaving ? '...' : 'Lưu'}
-                  </button>
+                      <button
+                        type="button"
+                        disabled={v.saved || isSaving}
+                        onClick={() => handleSaveVoucher(v)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '5px',
+                          border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
+                          backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
+                          color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
+                          fontFamily: 'var(--font-brand)',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: v.saved || isSaving ? 'default' : 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {v.saved ? '✓ Đã lưu' : isSaving ? '...' : 'Lưu'}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );

@@ -30,6 +30,7 @@ const getDefaultForm = () => {
     minOrderValue: '50000',
     maxDiscount: '',
     usageLimit: '100',
+    usageLimitPerCustomer: '1',
     startsAt: toDateTimeLocalValue(now),
     endsAt: toDateTimeLocalValue(nextMonth),
     status: 'ACTIVE' as VoucherStatus,
@@ -167,6 +168,7 @@ export const AdminVoucherPage: React.FC = () => {
         ? Number(form.maxDiscount)
         : null;
     const usageLimit = Number(form.usageLimit);
+    const usageLimitPerCustomer = Number(form.usageLimitPerCustomer);
 
     if (!form.code.trim() || !form.name.trim()) {
       setFormError('Vui lòng nhập mã và tên voucher.');
@@ -185,7 +187,15 @@ export const AdminVoucherPage: React.FC = () => {
       return;
     }
     if (Number.isNaN(usageLimit) || usageLimit < 1) {
-      setFormError('Giới hạn lượt dùng phải lớn hơn hoặc bằng 1.');
+      setFormError('Giới hạn tổng lượt dùng phải lớn hơn hoặc bằng 1.');
+      return;
+    }
+    if (Number.isNaN(usageLimitPerCustomer) || usageLimitPerCustomer < 1) {
+      setFormError('Lượt dùng mỗi khách hàng phải lớn hơn hoặc bằng 1.');
+      return;
+    }
+    if (usageLimitPerCustomer > usageLimit) {
+      setFormError('Lượt dùng mỗi khách không được vượt quá tổng lượt dùng.');
       return;
     }
     if (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt)) {
@@ -201,6 +211,7 @@ export const AdminVoucherPage: React.FC = () => {
       minOrderValue,
       maxDiscount,
       usageLimit,
+      usageLimitPerCustomer,
       startsAt: form.startsAt.length === 16 ? `${form.startsAt}:00` : form.startsAt,
       endsAt: form.endsAt.length === 16 ? `${form.endsAt}:00` : form.endsAt,
       status: form.status,
@@ -363,7 +374,10 @@ export const AdminVoucherPage: React.FC = () => {
                       {formatVnd(v.minOrderValue)}
                     </td>
                     <td style={{ padding: '12px 16px', color: 'var(--color-text-primary)' }}>
-                      {v.usageLimit}
+                      <div style={{ fontWeight: 600 }}>{v.usageLimit} tổng</div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                        {v.usageLimitPerCustomer} / khách
+                      </div>
                     </td>
                     <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontSize: '12px' }}>
                       <div>{formatDateTimeVi(v.startsAt)}</div>
@@ -477,8 +491,10 @@ export const AdminVoucherPage: React.FC = () => {
               <strong style={{ color: 'var(--color-action-orange)' }}>{formatDiscountLabel(detailVoucher)}</strong>
               <span style={{ color: 'var(--color-text-secondary)' }}>Đơn tối thiểu:</span>
               <span>{formatVnd(detailVoucher.minOrderValue)}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Giới hạn lượt dùng:</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Tổng giới hạn lượt dùng:</span>
               <span>{detailVoucher.usageLimit} lượt</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Giới hạn mỗi khách:</span>
+              <span>{detailVoucher.usageLimitPerCustomer} lượt / khách</span>
               <span style={{ color: 'var(--color-text-secondary)' }}>Bắt đầu:</span>
               <span>{formatDateTimeVi(detailVoucher.startsAt)}</span>
               <span style={{ color: 'var(--color-text-secondary)' }}>Kết thúc:</span>
@@ -613,7 +629,7 @@ export const AdminVoucherPage: React.FC = () => {
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
               <label style={fieldLabelStyle}>
                 <span>Đơn tối thiểu (₫) *</span>
                 <input
@@ -628,13 +644,25 @@ export const AdminVoucherPage: React.FC = () => {
               </label>
 
               <label style={fieldLabelStyle}>
-                <span>Giới hạn lượt *</span>
+                <span>Tổng lượt *</span>
                 <input
                   type="number"
                   required
                   min="1"
                   value={form.usageLimit}
                   onChange={(e) => setForm({ ...form, usageLimit: e.target.value })}
+                  style={fieldInputStyle}
+                />
+              </label>
+
+              <label style={fieldLabelStyle}>
+                <span>Lượt / khách *</span>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={form.usageLimitPerCustomer}
+                  onChange={(e) => setForm({ ...form, usageLimitPerCustomer: e.target.value })}
                   style={fieldInputStyle}
                 />
               </label>

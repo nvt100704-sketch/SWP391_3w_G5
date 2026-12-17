@@ -65,7 +65,8 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse.Checkout checkout(String email, String voucherCode) {
-        var selected = selection(customer(email, false).getCustomerId());
+        Long customerId = customer(email, false).getCustomerId();
+        var selected = selection(customerId);
         var itemLines = selected.stream().map(item -> new OrderResponse.Line(
                 item.getProduct().getProductId(), item.getProduct().getName(),
                 item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList();
@@ -79,7 +80,8 @@ public class OrderService {
             if (voucher != null) {
                 try {
                     long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
-                    voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+                    long customerUsedCount = orders.countCustomerVoucherUsage(customerId, voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+                    voucherService.validateVoucherForOrder(voucher, subtotal, usedCount, customerUsedCount);
                     appliedCode = voucher.getCode();
                     voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
                 } catch (BusinessException ignored) {
@@ -125,7 +127,8 @@ public class OrderService {
             Voucher voucher = voucherRepository.findForUpdateByCode(normalizedCode)
                     .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.BAD_REQUEST));
             long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
-            voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+            long customerUsedCount = orders.countCustomerVoucherUsage(customerId, voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+            voucherService.validateVoucherForOrder(voucher, subtotal, usedCount, customerUsedCount);
             order.voucher = voucher;
             order.voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
         } else {

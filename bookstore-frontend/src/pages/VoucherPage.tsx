@@ -231,12 +231,13 @@ export const VoucherPage: React.FC = () => {
                       display: 'flex',
                       overflow: 'hidden',
                       backgroundColor: '#FFFFFF',
+                      opacity: v.used ? 0.65 : 1,
                     }}
                   >
                     <div
                       style={{
                         width: '108px',
-                        backgroundColor: 'var(--color-brand-teal)',
+                        backgroundColor: v.used ? '#6B7280' : 'var(--color-brand-teal)',
                         color: '#FFFFFF',
                         padding: '14px 10px',
                         display: 'flex',
@@ -248,7 +249,7 @@ export const VoucherPage: React.FC = () => {
                         borderRight: '2px dashed #FFFFFF',
                       }}
                     >
-                      <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-accent-lime)' }}>
+                      <span style={{ fontSize: '15px', fontWeight: 700, color: v.used ? '#E5E7EB' : 'var(--color-accent-lime)' }}>
                         {formatShortDiscount(v)}
                       </span>
                       <span style={{ fontSize: '11px', opacity: 0.9, wordBreak: 'break-all' }}>{v.code}</span>
@@ -265,8 +266,25 @@ export const VoucherPage: React.FC = () => {
                       }}
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                          {v.name}
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                          <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                            {v.name}
+                          </div>
+                          {!v.used && v.remainingCustomerUses > 1 && (
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                backgroundColor: '#FFF1F2',
+                                color: '#E11D48',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              x{v.remainingCustomerUses}
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--color-action-orange)', fontWeight: 600 }}>
                           {formatDiscountLabel(v)}
@@ -280,46 +298,63 @@ export const VoucherPage: React.FC = () => {
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyCode(v)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '5px 12px',
-                            borderRadius: '6px',
-                            border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
-                            backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
-                            color: isCopied ? '#047857' : 'var(--color-text-primary)',
-                            fontFamily: 'var(--font-brand)',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {isCopied ? '✓ Đã sao chép' : 'Sao chép mã'}
-                        </button>
+                        {v.used ? (
+                          <span
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              backgroundColor: '#FEF3C7',
+                              color: '#B45309',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {v.usageLimitPerCustomer > 1 ? 'Đã hết lượt' : 'Đã sử dụng'}
+                          </span>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCode(v)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '5px 12px',
+                                borderRadius: '6px',
+                                border: isCopied ? '1px solid #10B981' : '1px solid var(--color-border-subtle)',
+                                backgroundColor: isCopied ? '#ECFDF5' : '#FFFFFF',
+                                color: isCopied ? '#047857' : 'var(--color-text-primary)',
+                                fontFamily: 'var(--font-brand)',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isCopied ? '✓ Đã sao chép' : 'Sao chép mã'}
+                            </button>
 
-                        <button
-                          type="button"
-                          disabled={v.saved || isSaving}
-                          onClick={() => handleSaveVoucher(v)}
-                          style={{
-                            padding: '5px 14px',
-                            borderRadius: '6px',
-                            border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
-                            backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
-                            color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
-                            fontFamily: 'var(--font-brand)',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: v.saved || isSaving ? 'default' : 'pointer',
-                            opacity: isSaving ? 0.65 : 1,
-                          }}
-                        >
-                          {v.saved ? '✓ Đã lưu' : isSaving ? 'Đang lưu...' : 'Lưu mã'}
-                        </button>
+                            <button
+                              type="button"
+                              disabled={v.saved || isSaving}
+                              onClick={() => handleSaveVoucher(v)}
+                              style={{
+                                padding: '5px 14px',
+                                borderRadius: '6px',
+                                border: v.saved ? '1px solid var(--color-brand-teal)' : 'none',
+                                backgroundColor: v.saved ? '#ECFDF5' : 'var(--color-action-orange)',
+                                color: v.saved ? 'var(--color-brand-teal)' : '#FFFFFF',
+                                fontFamily: 'var(--font-brand)',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: v.saved || isSaving ? 'default' : 'pointer',
+                                opacity: isSaving ? 0.65 : 1,
+                              }}
+                            >
+                              {v.saved ? '✓ Đã lưu' : isSaving ? 'Đang lưu...' : 'Lưu mã'}
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

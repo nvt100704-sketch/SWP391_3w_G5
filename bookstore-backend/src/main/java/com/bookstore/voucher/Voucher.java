@@ -36,6 +36,9 @@ public class Voucher {
     @Column(name = "usage_limit", nullable = false)
     private Integer usageLimit;
 
+    @Column(name = "usage_limit_per_customer", columnDefinition = "integer default 1")
+    private Integer usageLimitPerCustomer = 1;
+
     @Column(name = "starts_at", nullable = false)
     private LocalDateTime startsAt;
 
@@ -110,6 +113,16 @@ public class Voucher {
 
     public void setUsageLimit(Integer usageLimit) {
         this.usageLimit = usageLimit;
+    }
+
+    public Integer getUsageLimitPerCustomer() {
+        return usageLimitPerCustomer != null && usageLimitPerCustomer > 0 ? usageLimitPerCustomer : 1;
+    }
+
+    public void setUsageLimitPerCustomer(Integer usageLimitPerCustomer) {
+        this.usageLimitPerCustomer = usageLimitPerCustomer != null && usageLimitPerCustomer > 0
+                ? usageLimitPerCustomer
+                : 1;
     }
 
     public LocalDateTime getStartsAt() {

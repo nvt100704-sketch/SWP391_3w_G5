@@ -12,6 +12,7 @@ public record VoucherResponse(
         BigDecimal minOrderValue,
         BigDecimal maxDiscount,
         Integer usageLimit,
+        Integer usageLimitPerCustomer,
         LocalDateTime startsAt,
         LocalDateTime endsAt,
         String status,
@@ -19,6 +20,9 @@ public record VoucherResponse(
         String createdByEmail,
         boolean saved,
         LocalDateTime savedAt,
-        boolean usable
+        boolean usable,
+        boolean used,
+        long customerUsedCount,
+        int remainingCustomerUses
 ) {
 }

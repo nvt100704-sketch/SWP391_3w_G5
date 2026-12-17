@@ -50,9 +50,10 @@ type Props = {
   detail: OrderDetail;
   actions?: React.ReactNode;
   statusAction?: React.ReactNode;
+  footerLeft?: React.ReactNode;
   internal?: { customerCode: string; customerName: string; customerEmail: string; staffEmail: string | null };
 };
-export function OrderDetailSections({ detail, actions, statusAction, internal }: Props) {
+export function OrderDetailSections({ detail, actions, statusAction, footerLeft, internal }: Props) {
   const { order, items } = detail;
   return <div className="order-detail-shared">
     <section className="order-card order-overview">
@@ -103,17 +104,20 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
           <strong className="order-line-value"><small>Thành tiền</small>{orderMoney(item.unitPrice * item.quantity)}</strong>
         </div>)}
       </div>
-      <dl className="order-totals order-summary">
-        <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
-        <dt style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
-          Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
-        </dt>
-        <dd style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
-          {detail.voucherDiscount > 0 ? `−${orderMoney(detail.voucherDiscount)}` : orderMoney(0)}
-        </dd>
-        <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
-        <dt className="order-grand-total">Tổng thanh toán</dt><dd className="order-grand-total">{orderMoney(order.totalAmount)}</dd>
-      </dl>
+      <div className={footerLeft ? 'order-card-footer' : 'order-card-footer order-card-footer--summary-only'}>
+        {footerLeft && <div>{footerLeft}</div>}
+        <dl className="order-totals order-summary">
+          <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
+          <dt style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+            Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
+          </dt>
+          <dd style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+            {detail.voucherDiscount > 0 ? `−${orderMoney(detail.voucherDiscount)}` : orderMoney(0)}
+          </dd>
+          <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
+          <dt className="order-grand-total">Tổng thanh toán</dt><dd className="order-grand-total">{orderMoney(order.totalAmount)}</dd>
+        </dl>
+      </div>
     </section>
   </div>;
 }

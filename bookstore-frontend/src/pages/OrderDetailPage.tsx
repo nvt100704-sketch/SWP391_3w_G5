@@ -5,6 +5,7 @@ import { productManagementError } from '../api/productManagementApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { OrderDetailSections } from '../components/OrderDetailSections';
+import { OrderFeedbackBox } from '../components/OrderFeedbackBox';
 import './OrderPages.css';
 
 export function OrderDetailPage() {
@@ -80,7 +81,10 @@ function OrderDetailContent({ id }: { id: string }) {
     {success && <Alert type="success" message={success} />}
     {!detail && !error && <p role="status">Đang tải đơn hàng...</p>}
     {detail && order && <>
-      <OrderDetailSections detail={detail} actions={<>
+      <OrderDetailSections
+        detail={detail}
+        footerLeft={order.status === 'DELIVERED' ? <OrderFeedbackBox items={detail.items} /> : undefined}
+        actions={<>
         {order.cancelPending && <p role="status">Bạn có thể bấm Hủy đơn hàng để hoàn tất yêu cầu hủy trước đó.</p>}
         {order.status === 'CANCELED' && order.paymentMethod === 'VNPAY' && order.paymentStatus === 'PAID' &&
           <Alert type="error" message="VNPay đã ghi nhận thanh toán cho đơn đã hủy. Vui lòng liên hệ cửa hàng để đối soát." />}
