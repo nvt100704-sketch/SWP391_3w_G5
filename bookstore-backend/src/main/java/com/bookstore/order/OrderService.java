@@ -8,6 +8,9 @@ import com.bookstore.customer.CustomerRepository;
 import com.bookstore.inventory.InventoryService;
 import com.bookstore.product.ProductRepository;
 import com.bookstore.order.ShopOrder.Status;
+import com.bookstore.voucher.Voucher;
+import com.bookstore.voucher.VoucherRepository;
+import com.bookstore.voucher.VoucherService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +33,7 @@ public class OrderService {
     private static final BigDecimal SHIPPING_FEE = BigDecimal.valueOf(30_000);
     private static final BigDecimal MAX_ORDER_TOTAL = new BigDecimal("9999999999999.99");
     static final Duration PAYMENT_WINDOW = Duration.ofMinutes(10);
+    private static final Set<Status> INACTIVE_VOUCHER_ORDER_STATUSES = Set.of(Status.CANCELED, Status.PAYMENT_EXPIRED);
     private static final Set<String> FAILED_GATEWAY_CODES = Set.of("09", "10", "11", "12", "13", "24", "51", "65", "75", "79");
 
     private final CustomerRepository customers;
@@ -40,10 +44,13 @@ public class OrderService {
     private final OrderItemRepository lines;
     private final OrderPaymentRepository payments;
     private final VnpayGateway gateway;
+    private final VoucherRepository voucherRepository;
+    private final VoucherService voucherService;
 
     public OrderService(CustomerRepository customers, CartItemRepository cartItems, ProductRepository products,
                         InventoryService inventory, OrderRepository orders, OrderItemRepository lines,
-                        OrderPaymentRepository payments, VnpayGateway gateway) {
+                        OrderPaymentRepository payments, VnpayGateway gateway,
+                        VoucherRepository voucherRepository, VoucherService voucherService) {
         this.customers = customers;
         this.cartItems = cartItems;
         this.products = products;
@@ -52,14 +59,35 @@ public class OrderService {
         this.lines = lines;
         this.payments = payments;
         this.gateway = gateway;
+        this.voucherRepository = voucherRepository;
+        this.voucherService = voucherService;
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse.Checkout checkout(String email) {
+    public OrderResponse.Checkout checkout(String email, String voucherCode) {
         var selected = selection(customer(email, false).getCustomerId());
-        return quote(selected.stream().map(item -> new OrderResponse.Line(
+        var itemLines = selected.stream().map(item -> new OrderResponse.Line(
                 item.getProduct().getProductId(), item.getProduct().getName(),
-                item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList());
+                item.getQuantity(), item.getProduct().getSellingPrice(), item.getProduct().getImageUrl())).toList();
+
+        String appliedCode = null;
+        BigDecimal voucherDiscount = BigDecimal.ZERO;
+        if (voucherCode != null && !voucherCode.isBlank() && !itemLines.isEmpty()) {
+            BigDecimal subtotal = computeSubtotal(itemLines);
+            String normalizedCode = voucherCode.trim().toUpperCase(Locale.ROOT);
+            Voucher voucher = voucherRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(normalizedCode).orElse(null);
+            if (voucher != null) {
+                try {
+                    long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+                    voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+                    appliedCode = voucher.getCode();
+                    voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
+                } catch (BusinessException ignored) {
+                    // Gracefully omit voucher if cart subtotal/status no longer satisfies voucher conditions
+                }
+            }
+        }
+        return quote(itemLines, appliedCode, voucherDiscount);
     }
 
     @Transactional
@@ -90,12 +118,31 @@ public class OrderService {
             orderLines.add(new OrderItem(order, product, item.getQuantity()));
         }
 
-        var quote = quote(orderLines.stream().map(this::toLine).toList());
+        var lineDtos = orderLines.stream().map(this::toLine).toList();
+        BigDecimal subtotal = computeSubtotal(lineDtos);
+        if (request.voucherCode() != null && !request.voucherCode().isBlank()) {
+            String normalizedCode = request.voucherCode().trim().toUpperCase(Locale.ROOT);
+            Voucher voucher = voucherRepository.findForUpdateByCode(normalizedCode)
+                    .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.BAD_REQUEST));
+            long usedCount = orders.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+            voucherService.validateVoucherForOrder(voucher, subtotal, usedCount);
+            order.voucher = voucher;
+            order.voucherDiscount = voucherService.calculateDiscount(voucher, subtotal);
+        } else {
+            order.voucher = null;
+            order.voucherDiscount = BigDecimal.ZERO;
+        }
+
+        var quote = quote(lineDtos, order.voucher != null ? order.voucher.getCode() : null, order.voucherDiscount);
         order.subtotal = quote.subtotal();
+        order.voucherDiscount = quote.voucherDiscount();
         order.shippingFee = quote.shippingFee();
         order.totalAmount = quote.totalAmount();
         if (order.totalAmount.compareTo(request.expectedTotal()) != 0) {
-            throw conflict("Giá trị giỏ hàng đã thay đổi. Vui lòng tải lại trang thanh toán.");
+            throw conflict("Giá trị giỏ hàng hoặc mã giảm giá đã thay đổi. Vui lòng tải lại trang thanh toán.");
+        }
+        if (online && order.totalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Đơn hàng 0₫ vui lòng chọn thanh toán khi nhận hàng (COD).", HttpStatus.BAD_REQUEST);
         }
         if (order.totalAmount.compareTo(MAX_ORDER_TOTAL) > 0
                 || (online && VnpayGateway.amount(order.totalAmount).length() > 12)) {
@@ -306,12 +353,18 @@ public class OrderService {
         }
     }
 
-    private OrderResponse.Checkout quote(List<OrderResponse.Line> items) {
-        BigDecimal subtotal = items.stream().map(i -> i.unitPrice().multiply(BigDecimal.valueOf(i.quantity())))
+    private BigDecimal computeSubtotal(List<OrderResponse.Line> items) {
+        return items.stream().map(i -> i.unitPrice().multiply(BigDecimal.valueOf(i.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private OrderResponse.Checkout quote(List<OrderResponse.Line> items, String voucherCode, BigDecimal voucherDiscount) {
+        BigDecimal subtotal = computeSubtotal(items);
+        BigDecimal discount = voucherDiscount == null ? BigDecimal.ZERO : voucherDiscount.min(subtotal).max(BigDecimal.ZERO);
         BigDecimal shippingFee = items.isEmpty() || subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
                 ? BigDecimal.ZERO : SHIPPING_FEE;
-        return new OrderResponse.Checkout(items, subtotal, shippingFee, subtotal.add(shippingFee));
+        BigDecimal totalAmount = subtotal.subtract(discount).add(shippingFee).max(BigDecimal.ZERO);
+        return new OrderResponse.Checkout(items, subtotal, voucherCode, discount, shippingFee, totalAmount);
     }
 
     private OrderResponse.Line toLine(OrderItem line) {
@@ -330,8 +383,11 @@ public class OrderService {
     }
 
     OrderResponse.Detail toDetail(ShopOrder order) {
+        String voucherCode = order.voucher != null ? order.voucher.getCode() : null;
+        BigDecimal voucherDiscount = order.voucherDiscount != null ? order.voucherDiscount : BigDecimal.ZERO;
         return new OrderResponse.Detail(summary(order), order.recipientName, order.recipientPhone, order.shippingAddress,
-                order.subtotal, order.shippingFee, order.voucherDiscount, order.confirmedAt, order.deliveredAt, order.canceledAt, order.cancelReason,
+                order.subtotal, voucherCode, voucherDiscount, order.shippingFee, order.confirmedAt, order.deliveredAt,
+                order.canceledAt, order.cancelReason,
                 lines.findByOrderIdOrderByProductProductIdAsc(order.id).stream().map(this::toLine).toList());
     }
 

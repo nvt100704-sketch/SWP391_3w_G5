@@ -105,7 +105,12 @@ export function OrderDetailSections({ detail, actions, statusAction, internal }:
       </div>
       <dl className="order-totals order-summary">
         <dt>Tạm tính</dt><dd>{orderMoney(detail.subtotal)}</dd>
-        <dt>Giảm giá</dt><dd>{orderMoney(detail.voucherDiscount ?? 0)}</dd>
+        <dt style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+          Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
+        </dt>
+        <dd style={detail.voucherDiscount > 0 ? { color: '#047857' } : undefined}>
+          {detail.voucherDiscount > 0 ? `−${orderMoney(detail.voucherDiscount)}` : orderMoney(0)}
+        </dd>
         <dt>Phí vận chuyển</dt><dd>{detail.shippingFee === 0 ? 'Miễn phí' : orderMoney(detail.shippingFee)}</dd>
         <dt className="order-grand-total">Tổng thanh toán</dt><dd className="order-grand-total">{orderMoney(order.totalAmount)}</dd>
       </dl>

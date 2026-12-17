@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,17 +55,17 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     List<Review> findAllForModeration();
 
-    // UC-14.2: Check whether customer has placed a non-canceled/non-expired order containing this product
+    // UC-14.2: Check whether customer has a DELIVERED order containing this product
     @Query("""
             SELECT CASE WHEN COUNT(oi) > 0 THEN true ELSE false END
             FROM OrderItem oi
             WHERE oi.order.customer.customerId = :customerId
               AND oi.product.productId = :productId
-              AND oi.order.status NOT IN :excludedStatuses
+              AND oi.order.status = :status
             """)
-    boolean hasCustomerOrderedProduct(
+    boolean hasCustomerDeliveredProduct(
             @Param("customerId") Long customerId,
             @Param("productId") Long productId,
-            @Param("excludedStatuses") Collection<ShopOrder.Status> excludedStatuses
+            @Param("status") ShopOrder.Status status
     );
 }

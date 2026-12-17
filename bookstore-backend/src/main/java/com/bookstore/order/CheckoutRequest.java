@@ -19,7 +19,8 @@ public record CheckoutRequest(
         @Pattern(regexp = "COD|VNPAY", message = "Phương thức thanh toán không hợp lệ")
         String paymentMethod,
         @NotNull @PositiveOrZero BigDecimal expectedTotal,
-        @NotEmpty List<@NotNull @Valid Selection> selectedItems
+        @NotEmpty List<@NotNull @Valid Selection> selectedItems,
+        @Size(max = 50, message = "Mã giảm giá tối đa 50 ký tự") String voucherCode
 ) {
     public record Selection(@NotNull @Positive Long productId, @Positive int quantity) {}
 }

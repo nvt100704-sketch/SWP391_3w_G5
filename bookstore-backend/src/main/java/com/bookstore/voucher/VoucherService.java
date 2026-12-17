@@ -3,6 +3,8 @@ package com.bookstore.voucher;
 import com.bookstore.common.exception.BusinessException;
 import com.bookstore.customer.Customer;
 import com.bookstore.customer.CustomerRepository;
+import com.bookstore.order.OrderRepository;
+import com.bookstore.order.ShopOrder;
 import com.bookstore.staff.Admin;
 import com.bookstore.staff.AdminRepository;
 import com.bookstore.staff.Staff;
@@ -27,24 +29,29 @@ public class VoucherService {
     private static final String TYPE_FIXED_AMOUNT = "FIXED_AMOUNT";
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_INACTIVE = "INACTIVE";
+    private static final Set<ShopOrder.Status> INACTIVE_VOUCHER_ORDER_STATUSES =
+            Set.of(ShopOrder.Status.CANCELED, ShopOrder.Status.PAYMENT_EXPIRED);
 
     private final VoucherRepository voucherRepository;
     private final SavedVoucherRepository savedVoucherRepository;
     private final CustomerRepository customerRepository;
     private final AdminRepository adminRepository;
     private final StaffRepository staffRepository;
+    private final OrderRepository orderRepository;
 
     public VoucherService(
             VoucherRepository voucherRepository,
             SavedVoucherRepository savedVoucherRepository,
             CustomerRepository customerRepository,
             AdminRepository adminRepository,
-            StaffRepository staffRepository) {
+            StaffRepository staffRepository,
+            OrderRepository orderRepository) {
         this.voucherRepository = voucherRepository;
         this.savedVoucherRepository = savedVoucherRepository;
         this.customerRepository = customerRepository;
         this.adminRepository = adminRepository;
         this.staffRepository = staffRepository;
+        this.orderRepository = orderRepository;
     }
 
     // ==================== CUSTOMER (UC-15, UC-16) ====================
@@ -124,24 +131,8 @@ public class VoucherService {
         Voucher voucher = voucherRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(normalizedCode)
                 .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
 
-        LocalDateTime now = LocalDateTime.now();
-        if (!STATUS_ACTIVE.equals(voucher.getStatus())) {
-            throw new BusinessException("Mã giảm giá hiện đang tạm ngưng áp dụng", HttpStatus.BAD_REQUEST);
-        }
-        if (now.isBefore(voucher.getStartsAt())) {
-            throw new BusinessException("Mã giảm giá chưa đến thời gian áp dụng", HttpStatus.BAD_REQUEST);
-        }
-        if (now.isAfter(voucher.getEndsAt())) {
-            throw new BusinessException("Mã giảm giá đã hết hạn sử dụng", HttpStatus.BAD_REQUEST);
-        }
-        if (request.orderSubtotal().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm để áp dụng mã giảm giá", HttpStatus.BAD_REQUEST);
-        }
-        if (request.orderSubtotal().compareTo(voucher.getMinOrderValue()) < 0) {
-            throw new BusinessException(
-                    "Đơn hàng cần tối thiểu " + formatVndPlain(voucher.getMinOrderValue()) + "₫ để dùng mã này",
-                    HttpStatus.BAD_REQUEST);
-        }
+        long usedCount = orderRepository.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+        validateVoucherForOrder(voucher, request.orderSubtotal(), usedCount);
 
         BigDecimal discountAmount = calculateDiscount(voucher, request.orderSubtotal());
         BigDecimal finalAmount = request.orderSubtotal().subtract(discountAmount).max(BigDecimal.ZERO);
@@ -156,6 +147,30 @@ public class VoucherService {
                 discountAmount,
                 finalAmount,
                 "Áp dụng mã " + voucher.getCode() + " thành công!");
+    }
+
+    public void validateVoucherForOrder(Voucher voucher, BigDecimal orderSubtotal, long usedCount) {
+        LocalDateTime now = LocalDateTime.now();
+        if (voucher.getDeletedAt() != null || !STATUS_ACTIVE.equals(voucher.getStatus())) {
+            throw new BusinessException("Mã giảm giá hiện đang tạm ngưng áp dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (now.isBefore(voucher.getStartsAt())) {
+            throw new BusinessException("Mã giảm giá chưa đến thời gian áp dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (now.isAfter(voucher.getEndsAt())) {
+            throw new BusinessException("Mã giảm giá đã hết hạn sử dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (voucher.getUsageLimit() != null && usedCount >= voucher.getUsageLimit()) {
+            throw new BusinessException("Mã giảm giá đã hết lượt sử dụng", HttpStatus.BAD_REQUEST);
+        }
+        if (orderSubtotal == null || orderSubtotal.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm để áp dụng mã giảm giá", HttpStatus.BAD_REQUEST);
+        }
+        if (orderSubtotal.compareTo(voucher.getMinOrderValue()) < 0) {
+            throw new BusinessException(
+                    "Đơn hàng cần tối thiểu " + formatVndPlain(voucher.getMinOrderValue()) + "₫ để dùng mã này",
+                    HttpStatus.BAD_REQUEST);
+        }
     }
 
     public BigDecimal calculateDiscount(Voucher voucher, BigDecimal orderSubtotal) {

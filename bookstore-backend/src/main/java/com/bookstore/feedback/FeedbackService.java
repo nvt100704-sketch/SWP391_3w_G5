@@ -28,13 +28,6 @@ public class FeedbackService {
     private static final String STATUS_VISIBLE = "VISIBLE";
     private static final String STATUS_HIDDEN = "HIDDEN";
 
-    // Currently allows any customer who has placed an order (excluding CANCELED & PAYMENT_EXPIRED)
-    // to submit feedback while the Staff delivery workflow (DELIVERED) is still in progress.
-    private static final List<ShopOrder.Status> EXCLUDED_ORDER_STATUSES = List.of(
-            ShopOrder.Status.CANCELED,
-            ShopOrder.Status.PAYMENT_EXPIRED
-    );
-
     private final ReviewRepository reviewRepository;
     private final ReviewReplyRepository reviewReplyRepository;
     private final CustomerRepository customerRepository;
@@ -94,8 +87,8 @@ public class FeedbackService {
         ReviewResponse myReview = null;
 
         if (currentCustomerId != null) {
-            hasOrdered = reviewRepository.hasCustomerOrderedProduct(
-                    currentCustomerId, productId, EXCLUDED_ORDER_STATUSES
+            hasOrdered = reviewRepository.hasCustomerDeliveredProduct(
+                    currentCustomerId, productId, ShopOrder.Status.DELIVERED
             );
             Optional<Review> existing = reviewRepository
                     .findByCustomerCustomerIdAndProductProductIdAndDeletedAtIsNull(currentCustomerId, productId);
@@ -140,12 +133,12 @@ public class FeedbackService {
         Product product = productRepository.findByProductIdAndDeletedAtIsNull(request.productId())
                 .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm để đánh giá", HttpStatus.NOT_FOUND));
 
-        boolean hasOrdered = reviewRepository.hasCustomerOrderedProduct(
-                customer.getCustomerId(), product.getProductId(), EXCLUDED_ORDER_STATUSES
+        boolean hasDeliveredOrder = reviewRepository.hasCustomerDeliveredProduct(
+                customer.getCustomerId(), product.getProductId(), ShopOrder.Status.DELIVERED
         );
-        if (!hasOrdered) {
+        if (!hasDeliveredOrder) {
             throw new BusinessException(
-                    "Bạn cần đặt mua sản phẩm này trước khi gửi đánh giá",
+                    "Bạn chỉ có thể gửi đánh giá sau khi đơn hàng chứa sản phẩm này đã được giao thành công",
                     HttpStatus.FORBIDDEN
             );
         }

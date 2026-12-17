@@ -8,6 +8,8 @@ export interface OrderLine { productId: number; name: string; quantity: number; 
 export interface CheckoutSummary {
   items: OrderLine[];
   subtotal: number;
+  voucherCode: string | null;
+  voucherDiscount: number;
   shippingFee: number;
   totalAmount: number;
 }
@@ -32,8 +34,9 @@ export interface OrderDetail {
   recipientPhone: string;
   shippingAddress: string;
   subtotal: number;
-  shippingFee: number;
+  voucherCode: string | null;
   voucherDiscount: number;
+  shippingFee: number;
   confirmedAt: string | null;
   deliveredAt: string | null;
   canceledAt: string | null;
@@ -48,14 +51,18 @@ export interface CheckoutRequest {
   paymentMethod: PaymentMethod;
   expectedTotal: number;
   selectedItems: Array<Pick<OrderLine, 'productId' | 'quantity'>>;
+  voucherCode?: string | null;
 }
 
 interface PlacedOrder { orderId: number; paymentUrl: string | null }
 interface OrderHistory { items: OrderSummary[]; page: number; totalPages: number }
 
 export const orderApi = {
-  checkout: async (signal: AbortSignal) =>
-    (await axiosClient.get<CheckoutSummary>('/orders/checkout', { signal })).data,
+  checkout: async (signal: AbortSignal, voucherCode?: string | null) =>
+    (await axiosClient.get<CheckoutSummary>('/orders/checkout', {
+      params: voucherCode ? { voucherCode } : undefined,
+      signal,
+    })).data,
   place: async (request: CheckoutRequest) =>
     (await axiosClient.post<PlacedOrder>('/orders', request)).data,
   history: async (page: number, signal: AbortSignal) =>

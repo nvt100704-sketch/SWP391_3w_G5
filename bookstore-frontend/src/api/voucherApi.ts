@@ -116,6 +116,37 @@ export const copyTextToClipboard = async (text: string): Promise<boolean> => {
   }
 };
 
+const APPLIED_VOUCHER_KEY = 'bookstore_applied_voucher_code';
+
+export const appliedVoucherStorage = {
+  get: (): string | null => {
+    try {
+      const code = sessionStorage.getItem(APPLIED_VOUCHER_KEY);
+      return code && code.trim() ? code.trim().toUpperCase() : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (code: string | null): void => {
+    try {
+      if (code && code.trim()) {
+        sessionStorage.setItem(APPLIED_VOUCHER_KEY, code.trim().toUpperCase());
+      } else {
+        sessionStorage.removeItem(APPLIED_VOUCHER_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  },
+  clear: (): void => {
+    try {
+      sessionStorage.removeItem(APPLIED_VOUCHER_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  },
+};
+
 export const voucherApi = {
   // UC-15: View Available Vouchers (optional filter by orderAmount)
   getAvailableVouchers: async (orderAmount?: number): Promise<VoucherItem[]> => {
