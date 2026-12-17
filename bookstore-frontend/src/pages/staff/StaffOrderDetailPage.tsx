@@ -21,7 +21,6 @@ function OrderDetailPanel({ id, role }: { id: string; role: OrderManagementRole 
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (!/^[1-9][0-9]*$/.test(id)) { setError('Mã đơn hàng không hợp lệ.'); setLoading(false); return; }
@@ -38,16 +37,15 @@ function OrderDetailPanel({ id, role }: { id: string; role: OrderManagementRole 
   return <div className="order-management order-detail-shared">
     <div className="order-heading">
       <Link className="order-link" to={{ pathname: `/${role}/orders`, search }}>← Danh sách đơn hàng</Link>
-      <Button variant="outline-neutral" size="sm" disabled={loading || editing} onClick={() => setRevision(v => v+1)}>Làm mới</Button>
+      <Button variant="outline-neutral" size="sm" disabled={loading} onClick={() => setRevision(v => v+1)}>Làm mới</Button>
     </div>
     {error && <Alert type="error" message={error}/>}
     {success && <Alert type="success" message={success}/>}
     {loading ? <p role="status">Đang tải chi tiết đơn hàng...</p> : data && <>
       <OrderDetailSections detail={data.detail} internal={data} statusAction={
-        data.allowedStatuses.length ? <Button variant="outline-brand" size="sm" onClick={() => setEditing(true)}>Sửa trạng thái</Button> : undefined
+        <OrderStatusEditor role={role} order={data.detail.order} allowed={data.allowedStatuses}
+          onSaved={result => { setData(result); setSuccess('Đã cập nhật trạng thái đơn hàng.'); }}/>
       } />
-      {editing && <OrderStatusEditor role={role} order={data.detail.order} allowed={data.allowedStatuses}
-        onClose={() => setEditing(false)} onSaved={result => { setData(result); setEditing(false); setSuccess('Đã cập nhật trạng thái đơn hàng.'); }}/>}
     </>}
   </div>;
 }
