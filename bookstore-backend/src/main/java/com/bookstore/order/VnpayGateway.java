@@ -3,6 +3,7 @@ package com.bookstore.order;
 import com.bookstore.common.util.PublicRecordCode;
 
 import com.bookstore.common.exception.BusinessException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -31,7 +32,7 @@ import java.util.stream.Collectors;
 
 @Component
 public class VnpayGateway {
-    private static final String PAYMENT_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+    private static final String DEFAULT_PAYMENT_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
     private static final String[] QUERY_RESPONSE_FIELDS = {
@@ -42,17 +43,25 @@ public class VnpayGateway {
 
     private final String tmnCode;
     private final String secret;
+    private final String paymentUrl;
     private final String returnUrl;
     private final String frontendUrl;
     private final RestClient client;
 
+    VnpayGateway(String tmnCode, String secret, String returnUrl, String frontendUrl, String queryUrl) {
+        this(tmnCode, secret, DEFAULT_PAYMENT_URL, returnUrl, frontendUrl, queryUrl);
+    }
+
+    @Autowired
     VnpayGateway(@Value("${app.vnpay.tmn-code}") String tmnCode,
                  @Value("${app.vnpay.hash-secret}") String secret,
+                 @Value("${app.vnpay.payment-url:" + DEFAULT_PAYMENT_URL + "}") String paymentUrl,
                  @Value("${app.vnpay.return-url}") String returnUrl,
                  @Value("${app.vnpay.frontend-url}") String frontendUrl,
                  @Value("${app.vnpay.query-url}") String queryUrl) {
         this.tmnCode = tmnCode.strip();
         this.secret = secret.strip();
+        this.paymentUrl = paymentUrl.strip();
         this.returnUrl = returnUrl;
         this.frontendUrl = frontendUrl.replaceAll("/+$", "");
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
@@ -80,7 +89,7 @@ public class VnpayGateway {
                 Map.entry("vnp_ExpireDate", TIME.format(expiresAt))
         );
         String query = encoded(params);
-        return PAYMENT_URL + "?" + query + "&vnp_SecureHash=" + sign(query);
+        return paymentUrl + "?" + query + "&vnp_SecureHash=" + sign(query);
     }
 
     boolean validCallback(Map<String, String> params) {
@@ -92,8 +101,9 @@ public class VnpayGateway {
         return validSignature(encoded(signed), signature);
     }
 
-    URI resultLocation(Long orderId) {
-        return URI.create(frontendUrl + (orderId == null ? "/orders" : "/orders/" + orderId + "?payment=return"));
+    URI resultLocation(Long orderId, String outcome) {
+        String query = (outcome != null && !outcome.isBlank()) ? "?payment=" + encode(outcome) : "";
+        return URI.create(frontendUrl + (orderId == null ? "/orders" : "/orders/" + orderId) + query);
     }
 
     enum Outcome { PAID, UNPAID, UNKNOWN }
@@ -164,12 +174,13 @@ public class VnpayGateway {
     }
 
     private static String encoded(Map<String, String> params) {
-        return new TreeMap<>(params).entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+        return new TreeMap<>(params).entrySet().stream()
+                .filter(entry -> entry.getValue() != null && !entry.getValue().isEmpty())
                 .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
     }
 
     private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.US_ASCII);
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

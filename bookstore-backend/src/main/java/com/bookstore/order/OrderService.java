@@ -204,10 +204,34 @@ public class OrderService {
         return new OrderResponse.Placed(id, gateway.paymentUrl(id, payment, expiresAt(order), ip));
     }
 
-    @Transactional(readOnly = true)
-    public Long findReturnedOrder(Map<String, String> params) {
-        if (!gateway.validCallback(params) || params.get("vnp_TxnRef") == null) return null;
-        return payments.findOrderIdByMerchantRef(params.get("vnp_TxnRef")).orElse(null);
+    public record ReturnResult(Long orderId, String outcome) {}
+
+    @Transactional
+    public ReturnResult handleReturn(Map<String, String> params) {
+        if (!gateway.validCallback(params) || params.get("vnp_TxnRef") == null) {
+            return new ReturnResult(null, "invalid");
+        }
+        Long orderId = payments.findOrderIdByMerchantRef(params.get("vnp_TxnRef")).orElse(null);
+        if (orderId == null) {
+            return new ReturnResult(null, "invalid");
+        }
+        VnpayNotification notification = acknowledge(params);
+        String rspCode = notification.code();
+        if ("04".equals(rspCode) || "97".equals(rspCode)) {
+            return new ReturnResult(orderId, "invalid");
+        }
+        if ("00".equals(rspCode) || "02".equals(rspCode)) {
+            String responseCode = params.getOrDefault("vnp_ResponseCode", "");
+            String transactionStatus = params.getOrDefault("vnp_TransactionStatus", "");
+            if ("00".equals(responseCode) && "00".equals(transactionStatus)) {
+                return new ReturnResult(orderId, "success");
+            }
+            if ("24".equals(responseCode)) {
+                return new ReturnResult(orderId, "cancelled");
+            }
+            return new ReturnResult(orderId, "failed");
+        }
+        return new ReturnResult(orderId, "error");
     }
 
     @Transactional
