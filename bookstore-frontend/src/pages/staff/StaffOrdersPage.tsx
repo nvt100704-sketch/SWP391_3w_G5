@@ -76,30 +76,23 @@ export const StaffOrdersPage: React.FC<{ role: OrderManagementRole }> = ({ role 
     <AdminLayout title="Quản lý đơn hàng">
       <div className="order-management order-detail-shared">
         <section className="order-card" aria-busy={loading}>
-          <div className="order-heading">
-            <div>
-              <h2>Danh sách đơn hàng</h2>
-              {!loading && data && <p>{data.totalElements} đơn hàng</p>}
-            </div>
-
-          </div>
-          <form className="order-filter-toolbar" onSubmit={event => {
+          <form className="bs-management-toolbar" onSubmit={event => {
             event.preventDefault();
             applyFilters(draftKeyword, draftStatus);
           }}>
-            <label className="order-field">Tìm đơn hàng
+            <label className="bs-management-field">Tìm đơn hàng
               <input className="bs-input" maxLength={150} placeholder="Mã đơn, tên, số điện thoại"
                 value={draftKeyword} onChange={event => setDraftKeyword(event.target.value)} />
             </label>
-            <label className="order-field">Trạng thái
+            <label className="bs-management-field">Trạng thái
               <select className="bs-input" value={draftStatus} onChange={event => setDraftStatus(event.target.value)}>
                 <option value="">Tất cả trạng thái</option>
                 {orderStatusFilters.map(value => <option key={value} value={value}>{orderStatusLabels[value]}</option>)}
               </select>
             </label>
-            <Button type="submit" style={{ width: 'auto' }}>Tìm kiếm</Button>
-
+            <Button type="submit">Tìm kiếm</Button>
           </form>
+          {!loading && data && <p className="bs-management-count">{data.totalElements} đơn hàng</p>}
           {error && <Alert type="error" message={error} />}
           {success && <Alert type="success" message={success} />}
           {loading ? <p role="status">Đang tải đơn hàng...</p> : data && (

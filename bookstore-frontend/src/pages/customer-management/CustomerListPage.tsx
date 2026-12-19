@@ -38,9 +38,6 @@ export const CustomerListPage = ({ role }: { role: CustomerRole }) => {
   };
   const data=current?.data;
   return <AdminLayout title="Quản lý khách hàng"><div className="cm-page">
-    <header className="cm-heading"><div><h1>Danh sách khách hàng</h1>
-      <p>{data ? `${data.totalElements} khách hàng${keyword||status?' phù hợp':''}` : ' '}</p></div>
-    </header>
     {success && <Alert type="success" message={success}/>}
     <section className="cm-card cm-list" aria-busy={!current}>
       <form className="cm-toolbar" onSubmit={e=>{e.preventDefault();apply(draftKeyword,draftStatus)}}>

@@ -1,23 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { productManagementApi, productManagementError, productStatuses, productStatusLabel, productTypeLabel } from '../../api/productManagementApi';
 import { ProductDetail } from '../../api/productApi';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { AdminLayout } from '../../components/AdminLayout';
 import { ProductDetailsForm } from '../../components/ProductDetailsForm';
-import { authStorage } from '../../utils/authStorage';
 
 const price = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 2 });
 
 export const StaffProductDetailPage: React.FC = () => {
   const { id } = useParams();
-  const { search } = useLocation();
-  const backPath = authStorage.getUser()?.role === 'STAFF' ? '/staff/products' : '/admin/products';
   return (
     <AdminLayout title="Chi tiết sản phẩm">
       <div className="bs-management bs-management-detail-page">
-        <Link className="bs-management-link" to={{ pathname: backPath, search }}>← Danh sách sản phẩm</Link>
         <ProductDetailPanel key={id} id={id ?? ''} />
       </div>
     </AdminLayout>

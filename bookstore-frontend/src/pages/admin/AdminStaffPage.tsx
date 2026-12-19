@@ -221,86 +221,59 @@ export const AdminStaffPage: React.FC = () => {
       {notice && <Alert type="success" message={notice} />}
       {error && <Alert type="error" message={error} />}
 
-      {/* Toolbar: Search, Status Filter (UC-27.3), Create (UC-27.4) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm theo email hoặc ID nhân viên..."
-            style={{
-              minWidth: '240px',
-              height: '40px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border-subtle)',
-              fontSize: '13px',
-              boxSizing: 'border-box',
-            }}
-          />
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(0);
-            }}
-            style={{
-              height: '40px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border-subtle)',
-              fontSize: '13px',
-              backgroundColor: '#FFFFFF',
-              boxSizing: 'border-box',
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-            <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
-          </select>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="btn btn-sm btn-outline-neutral"
-              style={{ height: '40px', padding: '0 14px' }}
-            >
-              Xóa bộ lọc
-            </button>
-          )}
-        </div>
+      <div className="bs-management">
+        <section className="bs-management-card">
+          <div className="bs-management-toolbar-row">
+            <div className="bs-management-toolbar">
+              <label className="bs-management-field">
+                Tìm nhân viên
+                <input
+                  type="text"
+                  className="bs-input"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Tìm theo email hoặc ID nhân viên..."
+                />
+              </label>
+              <label className="bs-management-field">
+                Trạng thái
+                <select
+                  className="bs-input"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
+                  <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
+                </select>
+              </label>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="btn btn-sm btn-outline-neutral"
+                  style={{ height: '40px', padding: '0 14px' }}
+                >
+                  Xóa bộ lọc
+                </button>
+              )}
+            </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="btn btn-md btn-primary"
-        >
-          + Tạo tài khoản nhân viên
-        </button>
-      </section>
+            <div className="bs-management-toolbar-action">
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="btn btn-md btn-primary"
+              >
+                + Tạo tài khoản nhân viên
+              </button>
+            </div>
+          </div>
 
-      {/* Staff Table (UC-27.1, UC-27.2, UC-27.3, UC-27.5) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          overflowX: 'auto',
-        }}
-      >
+          <div style={{ overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
             Đang tải danh sách tài khoản nhân viên...
@@ -451,7 +424,9 @@ export const AdminStaffPage: React.FC = () => {
             )}
           </>
         )}
-      </section>
+          </div>
+        </section>
+      </div>
 
       {/* UC-27.2: Detail Modal */}
       {detailStaff && (

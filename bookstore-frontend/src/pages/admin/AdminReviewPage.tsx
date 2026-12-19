@@ -134,78 +134,49 @@ export const AdminReviewPage: React.FC = () => {
       {notice && <Alert type="success" message={notice} />}
       {error && <Alert type="error" message={error} />}
 
-      {/* Toolbar: Search, Status, Rating (UC-24.1) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <input
-          type="text"
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          placeholder="Tìm theo sản phẩm, khách hàng hoặc nội dung..."
-          style={{
-            minWidth: '260px',
-            flex: 1,
-            maxWidth: '380px',
-            padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid var(--color-border-subtle)',
-            fontSize: '13px',
-          }}
-        />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          style={{
-            padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid var(--color-border-subtle)',
-            fontSize: '13px',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
-          <option value="">Tất cả trạng thái</option>
-          <option value="VISIBLE">Đang hiển thị (VISIBLE)</option>
-          <option value="HIDDEN">Đã ẩn (HIDDEN)</option>
-        </select>
-        <select
-          value={ratingFilter}
-          onChange={(e) => setRatingFilter(e.target.value)}
-          style={{
-            padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid var(--color-border-subtle)',
-            fontSize: '13px',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
-          <option value="">Tất cả số sao</option>
-          <option value="5">5 sao</option>
-          <option value="4">4 sao</option>
-          <option value="3">3 sao</option>
-          <option value="2">2 sao</option>
-          <option value="1">1 sao</option>
-        </select>
-      </section>
+      <div className="bs-management">
+        <section className="bs-management-card">
+          <div className="bs-management-toolbar">
+            <label className="bs-management-field">
+              Tìm đánh giá
+              <input
+                type="text"
+                className="bs-input"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Tìm theo sản phẩm, khách hàng hoặc nội dung..."
+              />
+            </label>
+            <label className="bs-management-field">
+              Trạng thái
+              <select
+                className="bs-input"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="VISIBLE">Đang hiển thị (VISIBLE)</option>
+                <option value="HIDDEN">Đã ẩn (HIDDEN)</option>
+              </select>
+            </label>
+            <label className="bs-management-field">
+              Số sao
+              <select
+                className="bs-input"
+                value={ratingFilter}
+                onChange={(e) => setRatingFilter(e.target.value)}
+              >
+                <option value="">Tất cả số sao</option>
+                <option value="5">5 sao</option>
+                <option value="4">4 sao</option>
+                <option value="3">3 sao</option>
+                <option value="2">2 sao</option>
+                <option value="1">1 sao</option>
+              </select>
+            </label>
+          </div>
 
-      {/* Reviews Table (UC-24.1, UC-24.2, UC-24.3) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          overflowX: 'auto',
-        }}
-      >
+          <div style={{ overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
             Đang tải danh sách đánh giá...
@@ -378,7 +349,9 @@ export const AdminReviewPage: React.FC = () => {
             </tbody>
           </table>
         )}
-      </section>
+          </div>
+        </section>
+      </div>
 
       {/* UC-24.2: Hide Confirmation Modal */}
       {hideTarget && (

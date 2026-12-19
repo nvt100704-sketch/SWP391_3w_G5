@@ -266,73 +266,46 @@ export const AdminCategoryPage: React.FC = () => {
             {successMsg && <Alert type="success" message={successMsg} />}
             {toggleError && <Alert type="error" message={toggleError} />}
 
-            {/* Block 1: Top Toolbar Card */}
-            <section
-                style={{
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: '8px',
-                    border: '1px solid #E5E7EB',
-                    padding: '16px 20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    flexWrap: 'wrap',
-                }}
-            >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
-                    <input
-                        type="text"
-                        value={keyword}
-                        onChange={(e) => setKeyword(e.target.value)}
-                        placeholder="Tìm theo tên hoặc mô tả danh mục..."
-                        style={{
-                            minWidth: '240px',
-                            height: '40px',
-                            padding: '0 12px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--color-border-subtle)',
-                            fontSize: '13px',
-                            boxSizing: 'border-box',
-                        }}
-                    />
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        style={{
-                            height: '40px',
-                            padding: '0 12px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--color-border-subtle)',
-                            fontSize: '13px',
-                            backgroundColor: '#FFFFFF',
-                            boxSizing: 'border-box',
-                        }}
-                    >
-                        <option value="">Tất cả trạng thái</option>
-                        <option value="ACTIVE">Hoạt động</option>
-                        <option value="INACTIVE">Tạm ngưng</option>
-                    </select>
-                </div>
+            <div className="bs-management">
+                <section className="bs-management-card">
+                    <div className="bs-management-toolbar-row">
+                        <div className="bs-management-toolbar">
+                            <label className="bs-management-field">
+                                Tìm danh mục
+                                <input
+                                    type="text"
+                                    className="bs-input"
+                                    value={keyword}
+                                    onChange={(e) => setKeyword(e.target.value)}
+                                    placeholder="Tìm theo tên hoặc mô tả danh mục..."
+                                />
+                            </label>
+                            <label className="bs-management-field">
+                                Trạng thái
+                                <select
+                                    className="bs-input"
+                                    value={statusFilter}
+                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                >
+                                    <option value="">Tất cả trạng thái</option>
+                                    <option value="ACTIVE">Hoạt động</option>
+                                    <option value="INACTIVE">Tạm ngưng</option>
+                                </select>
+                            </label>
+                        </div>
 
-                <button
-                    type="button"
-                    onClick={openCreateModal}
-                    className="btn btn-md btn-primary"
-                >
-                    + Tạo danh mục
-                </button>
-            </section>
+                        <div className="bs-management-toolbar-action">
+                            <button
+                                type="button"
+                                onClick={openCreateModal}
+                                className="btn btn-md btn-primary"
+                            >
+                                + Tạo danh mục
+                            </button>
+                        </div>
+                    </div>
 
-            {/* Block 2: Full-Width Category Table Card */}
-            <section
-                style={{
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: '8px',
-                    border: '1px solid #E5E7EB',
-                    overflowX: 'auto',
-                }}
-            >
+                    <div style={{ overflowX: 'auto' }}>
                 {listError ? (
                     <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
                         <Alert type="error" message={listError} />
@@ -507,7 +480,9 @@ export const AdminCategoryPage: React.FC = () => {
                         )}
                     </>
                 )}
-            </section>
+                    </div>
+                </section>
+            </div>
 
             {/* Category Products Modal */}
             {selectedCategory && (

@@ -147,9 +147,19 @@ body {
 }
 
 .bs-management-heading { justify-content: space-between; }
+.bs-management-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bs-management-toolbar-row > .bs-management-toolbar { flex: 1 1 auto; }
+.bs-management-toolbar-action { display: flex; align-items: center; flex: 0 0 auto; }
 .bs-management-toolbar { align-items: end; }
 .bs-management-toolbar .bs-input { height: 40px; }
 .bs-management-toolbar label:first-child { flex: 1 1 220px; max-width: 400px; }
+.bs-management-count { margin: 0; font-size: 14px; color: var(--color-text-secondary); }
 .bs-management-pagination { justify-content: flex-end; }
 
 .bs-management-table { overflow-x: auto; }

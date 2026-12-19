@@ -29,10 +29,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
     return ()=>controller.abort();
   },[role,id,orderPage,key,setParams]);
   const c=current?.data;
-  const back=new URLSearchParams(params);back.delete('orderPage');
   return <div className="cm-page cm-detail">
-    <div className="cm-back"><Link className="cm-link" to={{pathname:`/${role}/customers`,search:back.toString()}}>← Danh sách khách hàng</Link>
-    </div>
     {success&&<Alert type="success" message={success}/>}
     {current?.error&&<Alert type="error" message={current.error}/>}
     {!current&&<p role="status">Đang tải chi tiết khách hàng...</p>}

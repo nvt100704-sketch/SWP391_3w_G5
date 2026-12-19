@@ -26,6 +26,7 @@ export const ProductDetailPage: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [imgError, setImgError] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
+  const [quantityInput, setQuantityInput] = useState<string>('1');
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
   const [cartNotice, setCartNotice] = useState<string>('');
   const [cartError, setCartError] = useState('');
@@ -43,6 +44,7 @@ export const ProductDetailPage: React.FC = () => {
     setError('');
     setImgError(false);
     setQuantity(1);
+    setQuantityInput('1');
     setDescExpanded(false);
     setCartNotice('');
 
@@ -468,7 +470,11 @@ export const ProductDetailPage: React.FC = () => {
                       <button
                         type="button"
                         disabled={isOutOfStock || quantity <= 1}
-                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                        onClick={() => {
+                          const next = Math.max(1, quantity - 1);
+                          setQuantity(next);
+                          setQuantityInput(String(next));
+                        }}
                         aria-label="Giảm số lượng"
                         style={{
                           width: '34px',
@@ -481,22 +487,49 @@ export const ProductDetailPage: React.FC = () => {
                       >
                         −
                       </button>
-                      <span
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="Số lượng"
+                        disabled={isOutOfStock}
+                        value={isOutOfStock ? '0' : quantityInput}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '');
+                          if (!digits) {
+                            setQuantityInput('');
+                            return;
+                          }
+                          const clamped = Math.min(product.availableStock, Math.max(1, Number(digits)));
+                          setQuantity(clamped);
+                          setQuantityInput(String(clamped));
+                        }}
+                        onBlur={() => {
+                          if (!quantityInput) {
+                            setQuantityInput(String(quantity));
+                          }
+                        }}
                         style={{
-                          minWidth: '40px',
+                          width: '48px',
+                          height: '34px',
+                          border: 'none',
+                          borderLeft: '1px solid var(--color-border-subtle)',
+                          borderRight: '1px solid var(--color-border-subtle)',
                           textAlign: 'center',
                           fontSize: '14px',
                           fontWeight: 600,
+                          color: 'var(--color-text-primary)',
+                          backgroundColor: '#FFFFFF',
+                          outline: 'none',
                         }}
-                      >
-                        {isOutOfStock ? 0 : quantity}
-                      </span>
+                      />
                       <button
                         type="button"
                         disabled={isOutOfStock || quantity >= product.availableStock}
-                        onClick={() =>
-                          setQuantity((q) => Math.min(product.availableStock, q + 1))
-                        }
+                        onClick={() => {
+                          const next = Math.min(product.availableStock, quantity + 1);
+                          setQuantity(next);
+                          setQuantityInput(String(next));
+                        }}
                         aria-label="Tăng số lượng"
                         style={{
                           width: '34px',
