@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ManagedOrderDetail, OrderManagementRole, orderManagementApi } from '../../api/orderManagementApi';
 import { productManagementError } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
@@ -15,7 +15,6 @@ export function StaffOrderDetailPage({ role }: { role: OrderManagementRole }) {
 }
 
 function OrderDetailPanel({ id, role }: { id: string; role: OrderManagementRole }) {
-  const { search } = useLocation();
   const [data, setData] = useState<ManagedOrderDetail>();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -35,8 +34,7 @@ function OrderDetailPanel({ id, role }: { id: string; role: OrderManagementRole 
   }, [role, id, revision]);
 
   return <div className="order-management order-detail-shared">
-    <div className="order-heading">
-      <Link className="order-link" to={{ pathname: `/${role}/orders`, search }}>← Danh sách đơn hàng</Link>
+    <div className="order-heading" style={{ justifyContent: 'flex-end' }}>
       <Button variant="outline-neutral" size="sm" disabled={loading} onClick={() => setRevision(v => v+1)}>Làm mới</Button>
     </div>
     {error && <Alert type="error" message={error}/>}

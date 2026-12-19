@@ -54,7 +54,7 @@ export function MovementPage() {
       </form>
       {error && <Alert type="error" message={error} />}
       {result && <>
-        <p>{result.totalElements} hoạt động</p>
+        <p className="bs-management-count">{result.totalElements} hoạt động</p>
         <div className="bs-management-table"><table>
           <thead><tr><th>Thời điểm</th><th>Sản phẩm</th><th>Hoạt động</th>{admin && <th>Phiếu nhập / Đơn hàng</th>}
             <th>Số lượng</th><th>Tồn kho</th><th>Đang giữ lại cho đơn hàng</th><th>Có thể bán</th></tr></thead>

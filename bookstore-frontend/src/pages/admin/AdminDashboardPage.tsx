@@ -141,10 +141,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <AdminLayout title="Tổng quan hệ thống">
-      <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-        Toàn bộ chỉ số, biểu đồ doanh thu, sản phẩm bán chạy và đơn hàng đều dùng dữ liệu thực.
-      </p>
-
       {statsError && <Alert type="error" message={statsError} />}
 
       {/* Row 1: 4 KPI Summary Cards */}

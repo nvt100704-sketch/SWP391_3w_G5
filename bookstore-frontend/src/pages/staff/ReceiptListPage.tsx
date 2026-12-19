@@ -28,9 +28,8 @@ export function ReceiptListPage() {
   const title = admin ? 'Danh sách tất cả phiếu nhập' : 'Danh sách phiếu nhập';
   return <AdminLayout title={title}>
     <div className="bs-management"><section className="bs-management-card">
-      <div className="bs-management-heading"><h2>{title}</h2>
-        <Link className="btn btn-primary btn-md" to="new">+ Tạo phiếu nhập</Link></div>
-      <form className="bs-management-toolbar" key={keyword + status} onSubmit={e => {
+      <div className="bs-management-toolbar-row">
+        <form className="bs-management-toolbar" key={keyword + status} onSubmit={e => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         setParams({ keyword: String(data.get('keyword')).trim(), status: String(data.get('status')) });
@@ -41,6 +40,10 @@ export function ReceiptListPage() {
         </select></label>
         <Button>Tìm kiếm</Button>
       </form>
+      <div className="bs-management-toolbar-action">
+        <Link className="btn btn-primary btn-md" to="new">+ Tạo phiếu nhập</Link>
+      </div>
+      </div>
       {error && <Alert type="error" message={error} />}
       {result && !result.totalElements && <p>Không tìm thấy phiếu nhập.</p>}
       {result && result.totalElements > 0 && <>

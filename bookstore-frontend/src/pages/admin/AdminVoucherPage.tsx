@@ -264,73 +264,46 @@ export const AdminVoucherPage: React.FC = () => {
       {notice && <Alert type="success" message={notice} />}
       {error && <Alert type="error" message={error} />}
 
-      {/* Toolbar: Search, Status Filter, Create (UC-29.1 & UC-29.3) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm theo mã hoặc tên voucher..."
-            style={{
-              minWidth: '240px',
-              height: '40px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border-subtle)',
-              fontSize: '13px',
-              boxSizing: 'border-box',
-            }}
-          />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            style={{
-              height: '40px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border-subtle)',
-              fontSize: '13px',
-              backgroundColor: '#FFFFFF',
-              boxSizing: 'border-box',
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-            <option value="INACTIVE">Tạm ngưng (INACTIVE)</option>
-          </select>
-        </div>
+      <div className="bs-management">
+        <section className="bs-management-card">
+          <div className="bs-management-toolbar-row">
+            <div className="bs-management-toolbar">
+              <label className="bs-management-field">
+                Tìm mã giảm giá
+                <input
+                  type="text"
+                  className="bs-input"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Tìm theo mã hoặc tên voucher..."
+                />
+              </label>
+              <label className="bs-management-field">
+                Trạng thái
+                <select
+                  className="bs-input"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
+                  <option value="INACTIVE">Tạm ngưng (INACTIVE)</option>
+                </select>
+              </label>
+            </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="btn btn-md btn-primary"
-        >
-          + Tạo mã giảm giá
-        </button>
-      </section>
+            <div className="bs-management-toolbar-action">
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="btn btn-md btn-primary"
+              >
+                + Tạo mã giảm giá
+              </button>
+            </div>
+          </div>
 
-      {/* Voucher Table (UC-29.1, UC-29.2, UC-29.4 + Toggle Status) */}
-      <section
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          border: '1px solid #E5E7EB',
-          overflowX: 'auto',
-        }}
-      >
+          <div style={{ overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
             Đang tải danh sách mã giảm giá...
@@ -440,7 +413,9 @@ export const AdminVoucherPage: React.FC = () => {
             </tbody>
           </table>
         )}
-      </section>
+          </div>
+        </section>
+      </div>
 
       {/* UC-29.2: Detail Modal */}
       {detailVoucher && (

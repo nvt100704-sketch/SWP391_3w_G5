@@ -95,13 +95,8 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
 
   return (
     <section className="bs-management-card" aria-label="Danh sách sản phẩm">
-      {listAction && (
-        <div className="bs-management-heading">
-          <h2>Danh sách sản phẩm</h2>
-          {listAction}
-        </div>
-      )}
-      <form className="bs-management-toolbar" onSubmit={search} key={JSON.stringify([keyword, status, categoryFilter])}>
+      <div className="bs-management-toolbar-row">
+        <form className="bs-management-toolbar" onSubmit={search} key={JSON.stringify([keyword, status, categoryFilter])}>
         <label className="bs-management-field">
           Tìm sản phẩm
           <input className="bs-input" name="keyword" type="search" placeholder="Nhập tên hoặc mã sản phẩm"
@@ -128,12 +123,14 @@ export const ManagedProductsList: React.FC<ManagedProductsListProps> = ({ role, 
         </label>
         <Button type="submit">Tìm kiếm</Button>
       </form>
+      {listAction && <div className="bs-management-toolbar-action">{listAction}</div>}
+      </div>
       {categoryError && <Alert type="error" message={categoryError} />}
       {error && <Alert type="error" message={error} />}
       {!data && !error && <p role="status">Đang tải danh sách sản phẩm...</p>}
       {data && (
         <>
-          <p role="status">{data.totalElements} sản phẩm</p>
+          <p className="bs-management-count" role="status">{data.totalElements} sản phẩm</p>
           {data.items.length === 0 ? <p>Không tìm thấy sản phẩm trên trang này.</p> : (
             <div className="bs-management-table">
               <table>
