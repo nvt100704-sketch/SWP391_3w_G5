@@ -63,11 +63,12 @@ export function StaffNotificationsPage() {
         setSuccess(`Đã gửi thông báo cho ${count} khách hàng.`);
         reload(0);
       }} />}
-      <section className="bs-management-card" aria-labelledby="notification-list-title">
-        <div className="bs-management-heading">
-          <h2 id="notification-list-title">Danh sách thông báo</h2>
-          {!showForm && <Button type="button" onClick={() => { setSuccess(''); setShowForm(true); }}>Tạo thông báo</Button>}
-        </div>
+      <section className="bs-management-card" aria-label="Thông báo khách hàng">
+        {!showForm && (
+          <div className="bs-management-heading" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" onClick={() => { setSuccess(''); setShowForm(true); }}>Tạo thông báo</Button>
+          </div>
+        )}
         {success && <Alert type="success" message={success} />}
         {error && <Alert type="error" message={error} />}
         {!error && !data && <p role="status">Đang tải thông báo...</p>}
