@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { productManagementApi, productManagementError } from '../../api/productManagementApi';
-import { ProductListItem } from '../../api/productApi';
+import { productManagementApi } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
@@ -11,25 +10,7 @@ import { ProductDetailsForm } from '../../components/ProductDetailsForm';
 export const AdminProductsPage: React.FC = () => {
   const [, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [deletingId, setDeletingId] = useState<number>();
-  const [revision, setRevision] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string }>();
-
-  const remove = async (product: ProductListItem) => {
-    if (deletingId !== undefined || !window.confirm(`Xóa sản phẩm “${product.name}” (#${product.productId})?`)) return;
-
-    setFeedback(undefined);
-    setDeletingId(product.productId);
-    try {
-      await productManagementApi.remove(product.productId);
-      setFeedback({ type: 'success', message: `Đã xóa sản phẩm #${product.productId}.` });
-      setRevision((previous) => previous + 1);
-    } catch (err) {
-      setFeedback({ type: 'error', message: productManagementError(err, 'Không thể xóa sản phẩm.') });
-    } finally {
-      setDeletingId(undefined);
-    }
-  };
 
   return (
     <AdminLayout title="Quản lý sản phẩm">
@@ -48,20 +29,12 @@ export const AdminProductsPage: React.FC = () => {
         ) : (
           <ManagedProductsList
             role="admin"
-            revision={revision}
             listAction={
-              <Button style={{ width: 'auto' }} disabled={deletingId !== undefined}
+              <Button
                 onClick={() => { setFeedback(undefined); setCreating(true); }}>
-                Tạo sản phẩm
+                + Tạo sản phẩm
               </Button>
             }
-            rowAction={(product) => (
-              <Button variant="secondary" style={{ width: 'auto' }} aria-label={`Xóa ${product.name}`}
-                disabled={deletingId !== undefined} loading={deletingId === product.productId}
-                onClick={() => void remove(product)}>
-                Xóa
-              </Button>
-            )}
           />
         )}
       </div>

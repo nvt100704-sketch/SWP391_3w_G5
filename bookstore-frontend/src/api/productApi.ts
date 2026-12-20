@@ -4,6 +4,7 @@ export interface CategoryItem {
   categoryId: number;
   name: string;
   description: string | null;
+  status?: string;
   productCount: number;
 }
 
@@ -34,12 +35,20 @@ export interface PagedProductResponse {
   totalPages: number;
 }
 
-export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc';
+export interface CategoryProductItem {
+  productId: number;
+  name: string;
+  sellingPrice: number;
+  status: string;
+  availableStock: number;
+}
+
+export type ProductSortOption = 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
 
 export const productApi = {
   getCategories: async (): Promise<CategoryItem[]> => {
     const response = await axiosClient.get<CategoryItem[]>('/categories');
-    return response.data;
+    return response.data.filter((c) => !c.status || c.status === 'ACTIVE');
   },
 
   getProducts: async (params?: {
@@ -47,13 +56,22 @@ export const productApi = {
     size?: number;
     sort?: ProductSortOption;
     categoryId?: number;
+    keyword?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    inStock?: boolean;
   }): Promise<PagedProductResponse> => {
+    const trimmedKeyword = params?.keyword?.trim();
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
         size: params?.size ?? 12,
         sort: params?.sort ?? 'newest',
         ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
+        ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
+        ...(params?.minPrice !== undefined ? { minPrice: params.minPrice } : {}),
+        ...(params?.maxPrice !== undefined ? { maxPrice: params.maxPrice } : {}),
+        ...(params?.inStock ? { inStock: true } : {}),
       },
     });
     return response.data;
@@ -62,5 +80,13 @@ export const productApi = {
   getProductById: async (id: number | string): Promise<ProductDetail> => {
     const response = await axiosClient.get<ProductDetail>(`/products/${id}`);
     return response.data;
+  },
+
+  async getProductsByCategory(categoryId: number): Promise<CategoryProductItem[]> {
+    const response = await axiosClient.get('/admin/products', {
+      baseURL: 'http://localhost:8080/api',
+      params: { categoryId, page: 0, size: 48 },
+    });
+    return response.data.items ?? [];
   },
 };

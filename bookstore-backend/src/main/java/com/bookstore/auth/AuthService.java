@@ -79,10 +79,13 @@ public class AuthService {
     @Transactional
     public MessageResponse verifyEmail(VerifyEmailRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        Optional<Customer> existingOpt = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
+        Optional<Customer> existingOpt = customerRepository.findForProfileUpdate(normalizedEmail);
 
         if (existingOpt.isPresent()) {
             Customer existing = existingOpt.get();
+            if ("LOCKED".equals(existing.getStatus()) || "INACTIVE".equals(existing.getStatus())) {
+                throw new BusinessException("Tài khoản đang bị khóa hoặc ngừng hoạt động.", HttpStatus.FORBIDDEN);
+            }
             if (isAlreadyVerified(existing)) {
                 throw new BusinessException("Tài khoản đã được xác thực trước đó.", HttpStatus.BAD_REQUEST);
             }
@@ -125,6 +128,10 @@ public class AuthService {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         Optional<Customer> existingOpt = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
 
+        if (existingOpt.isPresent() && ("LOCKED".equals(existingOpt.get().getStatus()) ||
+                "INACTIVE".equals(existingOpt.get().getStatus()))) {
+            throw new BusinessException("Tài khoản đang bị khóa hoặc ngừng hoạt động.", HttpStatus.FORBIDDEN);
+        }
         if (existingOpt.isPresent() && isAlreadyVerified(existingOpt.get())) {
             throw new BusinessException("Tài khoản đã được xác thực trước đó.", HttpStatus.BAD_REQUEST);
         }
@@ -192,7 +199,7 @@ public class AuthService {
             );
         }
 
-        String token = jwtService.generateToken(account.userId(), account.email(), account.role());
+        String token = jwtService.generateToken(account.userId(), account.email(), account.role(), account.authVersion());
         return new LoginResponse(
                 token,
                 "Bearer",
@@ -313,17 +320,17 @@ public class AuthService {
         Optional<Admin> admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
         if (admin.isPresent()) {
             Admin a = admin.get();
-            return Optional.of(new AccountMatch(a.getAdminId(), a.getEmail(), null, a.getPasswordHash(), a.getStatus(), "ADMIN"));
+            return Optional.of(new AccountMatch(a.getAdminId(), a.getEmail(), null, a.getPasswordHash(), a.getStatus(), "ADMIN", 0L));
         }
 
         Optional<Staff> staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
         if (staff.isPresent()) {
             Staff s = staff.get();
-            return Optional.of(new AccountMatch(s.getStaffId(), s.getEmail(), null, s.getPasswordHash(), s.getStatus(), "STAFF"));
+            return Optional.of(new AccountMatch(s.getStaffId(), s.getEmail(), null, s.getPasswordHash(), s.getStatus(), "STAFF", 0L));
         }
 
         return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
-                .map(c -> new AccountMatch(c.getCustomerId(), c.getEmail(), c.getFullName(), c.getPasswordHash(), c.getStatus(), "CUSTOMER"));
+                .map(c -> new AccountMatch(c.getCustomerId(), c.getEmail(), c.getFullName(), c.getPasswordHash(), c.getStatus(), "CUSTOMER", c.getAuthVersion()));
     }
 
     private boolean isAlreadyVerified(Customer customer) {
@@ -336,7 +343,8 @@ public class AuthService {
             String fullName,
             String passwordHash,
             String status,
-            String role
+            String role,
+            long authVersion
     ) {
     }
 }

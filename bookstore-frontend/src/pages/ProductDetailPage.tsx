@@ -2,9 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { ProductDetail, ProductListItem, productApi } from '../api/productApi';
+import { cartApi } from '../api/cartApi';
+import { productManagementError } from '../api/productManagementApi';
+import { authStorage } from '../utils/authStorage';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
+import { ProductReviewSection } from '../components/ProductReviewSection';
+import { ProductVoucherSection } from '../components/ProductVoucherSection';
 import { Alert } from '../components/Alert';
 
 const formatVnd = (price: number): string =>
@@ -21,8 +26,11 @@ export const ProductDetailPage: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [imgError, setImgError] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
+  const [quantityInput, setQuantityInput] = useState<string>('1');
   const [descExpanded, setDescExpanded] = useState<boolean>(false);
   const [cartNotice, setCartNotice] = useState<string>('');
+  const [cartError, setCartError] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const fetchDetail = useCallback(async () => {
     if (!id || !/^\d+$/.test(id)) {
@@ -36,6 +44,7 @@ export const ProductDetailPage: React.FC = () => {
     setError('');
     setImgError(false);
     setQuantity(1);
+    setQuantityInput('1');
     setDescExpanded(false);
     setCartNotice('');
 
@@ -66,23 +75,35 @@ export const ProductDetailPage: React.FC = () => {
   }, [fetchDetail]);
 
   const isOutOfStock =
-    !product || product.status === 'OUT_OF_STOCK' || product.availableStock <= 0;
+    !product || product.status !== 'ACTIVE' || product.availableStock <= 0;
 
-  const handleActionPlaceholder = () => {
-    setCartNotice('Tính năng giỏ hàng đang được hoàn thiện.');
+  const addToCart = async (buyNow = false) => {
+    if (!authStorage.getToken()) { navigate('/login'); return; }
+    if (authStorage.getUser()?.role !== 'CUSTOMER') { setCartError('Chỉ khách hàng mới có thể thêm vào giỏ hàng.'); return; }
+    if (!product || adding) return;
+    setCartError('');
+    setCartNotice('');
+    setAdding(true);
+    try {
+      await cartApi.add(product.productId, quantity);
+      if (buyNow) navigate('/cart');
+      else setCartNotice('Đã thêm sản phẩm vào giỏ hàng.');
+    } catch (reason) {
+      setCartError(productManagementError(reason, 'Không thể thêm vào giỏ hàng.'));
+    } finally { setAdding(false); }
   };
 
   const specs: Array<{ label: string; value: string }> = product
     ? [
-        { label: 'Danh mục', value: product.categoryName },
-        {
-          label: 'Loại sản phẩm',
-          value: product.productType === 'BOOK' ? 'Sách' : 'Văn phòng phẩm',
-        },
-        ...(product.authorName ? [{ label: 'Tác giả', value: product.authorName }] : []),
-        ...(product.publisherName ? [{ label: 'Nhà xuất bản', value: product.publisherName }] : []),
-        ...(product.brandName ? [{ label: 'Thương hiệu', value: product.brandName }] : []),
-      ]
+      { label: 'Danh mục', value: product.categoryName },
+      {
+        label: 'Loại sản phẩm',
+        value: product.productType === 'BOOK' ? 'Sách' : 'Văn phòng phẩm',
+      },
+      ...(product.authorName ? [{ label: 'Tác giả', value: product.authorName }] : []),
+      ...(product.publisherName ? [{ label: 'Nhà xuất bản', value: product.publisherName }] : []),
+      ...(product.brandName ? [{ label: 'Thương hiệu', value: product.brandName }] : []),
+    ]
     : [];
 
   const descriptionText = product?.description?.trim() || '';
@@ -290,8 +311,8 @@ export const ProductDetailPage: React.FC = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <button
                       type="button"
-                      disabled={isOutOfStock}
-                      onClick={handleActionPlaceholder}
+                      disabled={isOutOfStock || adding}
+                      onClick={() => void addToCart()}
                       style={{
                         height: '44px',
                         borderRadius: '6px',
@@ -309,8 +330,8 @@ export const ProductDetailPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={isOutOfStock}
-                      onClick={handleActionPlaceholder}
+                      disabled={isOutOfStock || adding}
+                      onClick={() => void addToCart(true)}
                       style={{
                         height: '44px',
                         borderRadius: '6px',
@@ -328,6 +349,7 @@ export const ProductDetailPage: React.FC = () => {
                     </button>
                   </div>
 
+                  {cartError && <Alert type="error" message={cartError} />}
                   {cartNotice && <Alert type="success" message={cartNotice} />}
                 </div>
 
@@ -448,7 +470,11 @@ export const ProductDetailPage: React.FC = () => {
                       <button
                         type="button"
                         disabled={isOutOfStock || quantity <= 1}
-                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                        onClick={() => {
+                          const next = Math.max(1, quantity - 1);
+                          setQuantity(next);
+                          setQuantityInput(String(next));
+                        }}
                         aria-label="Giảm số lượng"
                         style={{
                           width: '34px',
@@ -461,22 +487,49 @@ export const ProductDetailPage: React.FC = () => {
                       >
                         −
                       </button>
-                      <span
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="Số lượng"
+                        disabled={isOutOfStock}
+                        value={isOutOfStock ? '0' : quantityInput}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '');
+                          if (!digits) {
+                            setQuantityInput('');
+                            return;
+                          }
+                          const clamped = Math.min(product.availableStock, Math.max(1, Number(digits)));
+                          setQuantity(clamped);
+                          setQuantityInput(String(clamped));
+                        }}
+                        onBlur={() => {
+                          if (!quantityInput) {
+                            setQuantityInput(String(quantity));
+                          }
+                        }}
                         style={{
-                          minWidth: '40px',
+                          width: '48px',
+                          height: '34px',
+                          border: 'none',
+                          borderLeft: '1px solid var(--color-border-subtle)',
+                          borderRight: '1px solid var(--color-border-subtle)',
                           textAlign: 'center',
                           fontSize: '14px',
                           fontWeight: 600,
+                          color: 'var(--color-text-primary)',
+                          backgroundColor: '#FFFFFF',
+                          outline: 'none',
                         }}
-                      >
-                        {isOutOfStock ? 0 : quantity}
-                      </span>
+                      />
                       <button
                         type="button"
                         disabled={isOutOfStock || quantity >= product.availableStock}
-                        onClick={() =>
-                          setQuantity((q) => Math.min(product.availableStock, q + 1))
-                        }
+                        onClick={() => {
+                          const next = Math.min(product.availableStock, quantity + 1);
+                          setQuantity(next);
+                          setQuantityInput(String(next));
+                        }}
                         aria-label="Tăng số lượng"
                         style={{
                           width: '34px',
@@ -494,6 +547,11 @@ export const ProductDetailPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
+
+                  {/* UC-15: Available Vouchers matching product price below Quantity */}
+                  <ProductVoucherSection
+                    orderAmount={product.sellingPrice * Math.max(1, quantity)}
+                  />
                 </div>
               </section>
 
@@ -597,6 +655,9 @@ export const ProductDetailPage: React.FC = () => {
                   )}
                 </section>
               )}
+
+              {/* UC-14: Product Reviews & Customer Feedback */}
+              <ProductReviewSection productId={product.productId} />
 
               {/* Related Products Section */}
               {related.length > 0 && (

@@ -197,7 +197,7 @@ export const ResetPasswordPage: React.FC = () => {
           {successMessage ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <Alert type="success" message={successMessage} />
-              <Button type="button" onClick={() => navigate('/login')}>
+              <Button type="button" fullWidth onClick={() => navigate('/login')}>
                 Đi tới đăng nhập
               </Button>
             </div>
@@ -279,13 +279,14 @@ export const ResetPasswordPage: React.FC = () => {
               />
 
               <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <Button type="submit" loading={loading}>
+                <Button type="submit" fullWidth loading={loading}>
                   Đặt lại mật khẩu
                 </Button>
 
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline-brand"
+                  fullWidth
                   disabled={cooldown > 0 || resending}
                   loading={resending}
                   onClick={handleResend}

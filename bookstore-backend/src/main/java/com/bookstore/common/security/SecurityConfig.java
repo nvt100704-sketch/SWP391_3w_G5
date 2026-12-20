@@ -58,17 +58,48 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/staff/customers", "/api/staff/customers/*").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/customers", "/api/admin/customers/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/customers/*/status").hasRole("ADMIN")
+                        .requestMatchers("/api/staff/customers", "/api/staff/customers/**",
+                                "/api/admin/customers", "/api/admin/customers/**").denyAll()
+                        .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn", "/api/payments/vnpay/return").permitAll()
+                        .requestMatchers("/api/orders", "/api/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/customer/notifications", "/api/customer/notifications/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/staff/notifications", "/api/staff/notifications/**").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/staff/orders", "/api/staff/orders/**").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/orders", "/api/admin/orders/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/staff/orders/*/status").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/orders/*/status").hasRole("ADMIN")
+                        .requestMatchers("/api/staff/orders", "/api/staff/orders/**",
+                                "/api/admin/orders", "/api/admin/orders/**").denyAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/**",
                                 "/api/categories",
-                                "/api/categories/**"
+                                "/api/categories/**",
+                                "/api/vouchers/available"
                         ).permitAll()
-                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasRole("STAFF")
+                        .requestMatchers("/api/admin/categories", "/api/admin/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.PUT, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.PATCH, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.DELETE, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers("/api/staff/products", "/api/staff/products/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/products", "/api/admin/products/**").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory/receipts/*/review").hasRole("ADMIN")
+                        .requestMatchers("/api/inventory", "/api/inventory/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/profile/**").hasRole("CUSTOMER")
-                        .anyRequest().authenticated()
-                )
+                        .requestMatchers("/api/reviews", "/api/reviews/**").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/vouchers/*/save").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/vouchers/saved").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/vouchers/apply").hasRole("CUSTOMER")
+                        .requestMatchers("/api/admin/vouchers", "/api/admin/vouchers/**")
+                        .hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers("/api/admin/reviews", "/api/admin/reviews/**")
+                        .hasAnyRole("ADMIN", "STAFF")
+                        .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

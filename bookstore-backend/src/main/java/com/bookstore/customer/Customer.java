@@ -25,6 +25,9 @@ public class Customer {
     @Column(name = "phone", length = 20)
     private String phone;
 
+    @Column(name = "address", length = 500)
+    private String address;
+
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
@@ -33,6 +36,14 @@ public class Customer {
 
     @Column(name = "status", nullable = false, length = 20)
     private String status;
+
+    // Existing rows without a value are version 0. Increment on account-status changes
+    // so previously issued JWTs cannot become usable again after reactivation.
+    @Column(name = "auth_version")
+    private Long authVersion = 0L;
+
+    public long getAuthVersion() { return authVersion == null ? 0L : authVersion; }
+    public void advanceAuthVersion() { authVersion = Math.addExact(getAuthVersion(), 1L); }
 
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
@@ -92,6 +103,14 @@ public class Customer {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
     }
 
     public LocalDate getDateOfBirth() {
