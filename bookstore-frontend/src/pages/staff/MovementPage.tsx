@@ -53,8 +53,10 @@ export function MovementPage() {
         <Button>Lọc</Button>
       </form>
       {error && <Alert type="error" message={error} />}
+      {!result && !error && <p role="status">Đang tải...</p>}
       {result && <>
         <p className="bs-management-count">{result.totalElements} hoạt động</p>
+        {result.content.length === 0 ? <p>Không tìm thấy hoạt động kho.</p> : <>
         <div className="bs-management-table"><table>
           <thead><tr><th>Thời điểm</th><th>Sản phẩm</th><th>Hoạt động</th>{admin && <th>Phiếu nhập / Đơn hàng</th>}
             <th>Số lượng</th><th>Tồn kho</th><th>Đang giữ lại cho đơn hàng</th><th>Có thể bán</th></tr></thead>
@@ -71,6 +73,7 @@ export function MovementPage() {
           next.set('page', String(n));
           setParams(next);
         }} />
+        </>}
       </>}
     </section></div>
   </AdminLayout>;

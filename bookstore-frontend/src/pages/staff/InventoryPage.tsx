@@ -56,6 +56,7 @@ export function InventoryPage() {
       {!result && !error && <p>Đang tải...</p>}
       {result && <>
         <p className="bs-management-count">{result.totalElements} sản phẩm</p>
+        {result.content.length === 0 ? <p>Không tìm thấy sản phẩm trong kho.</p> : <>
         <div className="bs-management-table"><table>
           <thead><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn kho</th><th>Đang giữ lại cho đơn hàng</th><th>Có thể bán</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
           <tbody>{result.content.map(item => {
@@ -68,6 +69,7 @@ export function InventoryPage() {
           })}</tbody>
         </table></div>
         <StockPager page={page} pages={result.totalPages} change={n => setParams({ keyword, filter, page: String(n) })} />
+        </>}
       </>}
     </section></div>
   </AdminLayout>;

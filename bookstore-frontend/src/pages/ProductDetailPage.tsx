@@ -47,6 +47,7 @@ export const ProductDetailPage: React.FC = () => {
     setQuantityInput('1');
     setDescExpanded(false);
     setCartNotice('');
+    setCartError('');
 
     try {
       const detail = await productApi.getProductById(id);
@@ -174,7 +175,9 @@ export const ProductDetailPage: React.FC = () => {
               padding: '24px',
               height: '420px',
             }}
-          />
+          >
+            <p role="status">Đang tải thông tin sản phẩm...</p>
+          </div>
         ) : notFound ? (
           <section
             style={{

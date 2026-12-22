@@ -23,11 +23,19 @@ export interface CategoryRequest {
 }
 
 export const categoryApi = {
-    getCategories: async (params?: { page?: number; size?: number }): Promise<PagedCategoryResponse> => {
+    getCategories: async (params?: {
+        page?: number;
+        size?: number;
+        keyword?: string;
+        status?: string;
+    }): Promise<PagedCategoryResponse> => {
+        const trimmedKeyword = params?.keyword?.trim();
         const response = await axiosClient.get<PagedCategoryResponse>('/categories/paged', {
             params: {
                 page: params?.page ?? 0,
                 size: params?.size ?? 10,
+                ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
+                ...(params?.status ? { status: params.status } : {}),
             },
         });
         return response.data;

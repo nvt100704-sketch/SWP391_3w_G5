@@ -23,6 +23,7 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
 
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -30,13 +31,20 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoadError('');
     voucherApi
       .getAvailableVouchers(orderAmount)
       .then((list) => {
         if (active) setVouchers(list);
       })
-      .catch(() => {
-        if (active) setVouchers([]);
+      .catch((err) => {
+        if (!active) return;
+        setVouchers([]);
+        if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+          setLoadError(err.response.data.message);
+        } else {
+          setLoadError('Không thể tải danh sách mã giảm giá.');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -146,6 +154,8 @@ export const ProductVoucherSection: React.FC<ProductVoucherSectionProps> = ({ or
 
       {loading ? (
         <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Đang tải mã giảm giá...</div>
+      ) : loadError ? (
+        <div style={{ fontSize: '12px', color: '#DC2626' }}>{loadError}</div>
       ) : vouchers.length === 0 ? (
         <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
           Chưa có mã giảm giá phù hợp cho mức giá {formatVnd(orderAmount)}.

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ManagedOrderDetail, OrderManagementRole, orderManagementApi } from '../../api/orderManagementApi';
 import { productManagementError } from '../../api/productManagementApi';
 import { AdminLayout } from '../../components/AdminLayout';
@@ -34,7 +34,8 @@ function OrderDetailPanel({ id, role }: { id: string; role: OrderManagementRole 
   }, [role, id, revision]);
 
   return <div className="order-management order-detail-shared">
-    <div className="order-heading" style={{ justifyContent: 'flex-end' }}>
+    <div className="order-heading" style={{ justifyContent: 'space-between' }}>
+      <Link className="order-link" to={`/${role}/orders`}>← Quay lại danh sách đơn hàng</Link>
       <Button variant="outline-neutral" size="sm" disabled={loading} onClick={() => setRevision(v => v+1)}>Làm mới</Button>
     </div>
     {error && <Alert type="error" message={error}/>}

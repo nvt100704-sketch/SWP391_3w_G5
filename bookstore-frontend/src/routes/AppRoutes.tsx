@@ -22,7 +22,6 @@ import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
-import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage';
 import { AdminCategoryPage } from '../pages/admin/AdminCategoryPage';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 import { AdminReviewPage } from '../pages/admin/AdminReviewPage';
@@ -99,8 +98,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/customer/orders/:id" element={<OrderDetailPage />} />
           <Route path="/orders" element={<OrderHistoryPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
-          <Route path="/customer/vouchers" element={<><h1>Ví voucher</h1><SavedVoucherList /></>} />
-          <Route path="/customer/reviews" element={<><h1>Nhận xét của tôi</h1><MyFeedbackList /></>} />
+          <Route path="/customer/vouchers" element={<div className="bs-management-content"><h1>Ví voucher</h1><SavedVoucherList /></div>} />
+          <Route path="/customer/reviews" element={<div className="bs-management-content"><h1>Nhận xét của tôi</h1><MyFeedbackList /></div>} />
           <Route path="/customer/notifications" element={<CustomerNotificationsPage />} />
         </Route>
         <Route path="/register" element={<RegisterPage />} />

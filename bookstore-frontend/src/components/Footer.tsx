@@ -37,7 +37,7 @@ export const Footer: React.FC = () => {
 
 
         <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-          © 2026 BookStore All Reversy
+          © 2026 BookStore. All rights reserved.
         </span>
       </div>
     </footer>

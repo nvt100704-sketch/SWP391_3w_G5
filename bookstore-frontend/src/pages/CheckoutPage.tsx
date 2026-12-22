@@ -3,17 +3,33 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckoutSummary, orderApi, PaymentMethod } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { profileApi } from '../api/profileApi';
-import { appliedVoucherStorage, ApplyVoucherResult, voucherApi } from '../api/voucherApi';
+import { appliedVoucherStorage, ApplyVoucherResult } from '../api/voucherApi';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
 import { Header } from '../components/Header';
+import { Footer } from '../components/Footer';
 import { VoucherApplyBox } from '../components/VoucherApplyBox';
 import { orderMoney } from './orderFormatting';
 import './OrderPages.css';
 
 interface CheckoutLocationState {
   voucherCode?: string | null;
+}
+
+function summaryToAppliedVoucher(result: CheckoutSummary): ApplyVoucherResult | null {
+  if (!result.voucherCode) return null;
+  return {
+    voucherId: 0,
+    code: result.voucherCode,
+    name: result.voucherCode,
+    discountType: 'FIXED_AMOUNT',
+    discountValue: result.voucherDiscount,
+    orderSubtotal: result.subtotal,
+    discountAmount: result.voucherDiscount,
+    finalAmount: result.totalAmount,
+    message: '',
+  };
 }
 
 export function CheckoutPage() {
@@ -27,8 +43,18 @@ export function CheckoutPage() {
   const [saving, setSaving] = useState(false);
 
   const handleVoucherChange = useCallback((next: ApplyVoucherResult | null) => {
+    const nextVoucherCode = next?.code ?? null;
     setAppliedVoucher(next);
-    appliedVoucherStorage.set(next?.code ?? null);
+    appliedVoucherStorage.set(nextVoucherCode);
+    orderApi.checkout(undefined, nextVoucherCode).then(result => {
+      setSummary(result);
+      if (!result.voucherCode) {
+        setAppliedVoucher(null);
+        appliedVoucherStorage.clear();
+      }
+    }).catch(err => {
+      setError(productManagementError(err, 'Không thể cập nhật tóm tắt đơn hàng.'));
+    });
   }, []);
 
   useEffect(() => {
@@ -43,30 +69,17 @@ export function CheckoutPage() {
       appliedVoucherStorage.set(initialVoucherCode);
     }
 
-    orderApi.checkout(controller.signal, initialVoucherCode).then(async result => {
+    orderApi.checkout(controller.signal, initialVoucherCode).then(result => {
       if (controller.signal.aborted) return;
+      setSummary(result);
       if (result.items.length > 0 && result.voucherCode) {
-        try {
-          const applied = await voucherApi.applyVoucher({
-            code: result.voucherCode,
-            orderSubtotal: result.subtotal,
-          });
-          if (!controller.signal.aborted) {
-            setAppliedVoucher(applied);
-            appliedVoucherStorage.set(applied.code);
-          }
-        } catch {
-          if (!controller.signal.aborted) {
-            setAppliedVoucher(null);
-            appliedVoucherStorage.clear();
-          }
-        }
-      } else if (initialVoucherCode && !result.voucherCode) {
+        setAppliedVoucher(summaryToAppliedVoucher(result));
+        appliedVoucherStorage.set(result.voucherCode);
+      } else {
         setAppliedVoucher(null);
-        appliedVoucherStorage.clear();
-      }
-      if (!controller.signal.aborted) {
-        setSummary(result);
+        if (initialVoucherCode) {
+          appliedVoucherStorage.clear();
+        }
       }
     }).catch(err => {
       if (!controller.signal.aborted) setError(productManagementError(err, 'Không thể tải đơn hàng để thanh toán.'));
@@ -83,10 +96,8 @@ export function CheckoutPage() {
     return () => controller.abort();
   }, [location.state]);
 
-  const voucherDiscount = appliedVoucher ? appliedVoucher.discountAmount : 0;
-  const finalTotal = summary
-    ? Math.max(0, summary.subtotal - voucherDiscount + summary.shippingFee)
-    : 0;
+  const voucherDiscount = summary?.voucherDiscount ?? 0;
+  const finalTotal = summary?.totalAmount ?? 0;
 
   const place = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -101,7 +112,7 @@ export function CheckoutPage() {
         paymentMethod,
         expectedTotal: finalTotal,
         selectedItems: summary.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
-        voucherCode: appliedVoucher?.code ?? null,
+        voucherCode: summary.voucherCode ?? null,
       });
       appliedVoucherStorage.clear();
       if (order.paymentUrl) window.location.assign(order.paymentUrl);
@@ -112,7 +123,7 @@ export function CheckoutPage() {
     }
   };
 
-  return <><Header /><main className="order-page">
+  return <div className="storefront-page"><Header /><main className="order-page">
     <Link className="order-link" to="/cart">← Quay về giỏ hàng</Link>
     <h1>Thanh toán</h1>
     {error && <Alert type="error" message={error} />}
@@ -164,7 +175,7 @@ export function CheckoutPage() {
           <dt>Tạm tính</dt><dd>{orderMoney(summary.subtotal)}</dd>
           {voucherDiscount > 0 && (
             <>
-              <dt style={{ color: '#047857' }}>Giảm giá{appliedVoucher?.code ? ` (${appliedVoucher.code})` : ''}</dt>
+              <dt style={{ color: '#047857' }}>Giảm giá{(summary.voucherCode || appliedVoucher?.code) ? ` (${summary.voucherCode || appliedVoucher?.code})` : ''}</dt>
               <dd style={{ color: '#047857' }}>−{orderMoney(voucherDiscount)}</dd>
             </>
           )}
@@ -175,5 +186,5 @@ export function CheckoutPage() {
         <Link className="order-link" to="/orders">Xem đơn hàng của tôi</Link>
       </section>
     </form>}
-  </main></>;
+  </main><Footer /></div>;
 }

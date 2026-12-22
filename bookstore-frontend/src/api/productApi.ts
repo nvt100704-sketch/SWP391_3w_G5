@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient';
+import { authStorage } from '../utils/authStorage';
 
 export interface CategoryItem {
   categoryId: number;
@@ -83,8 +84,8 @@ export const productApi = {
   },
 
   async getProductsByCategory(categoryId: number): Promise<CategoryProductItem[]> {
-    const response = await axiosClient.get('/admin/products', {
-      baseURL: 'http://localhost:8080/api',
+    const endpoint = authStorage.getUser()?.role === 'STAFF' ? '/staff/products' : '/admin/products';
+    const response = await axiosClient.get(endpoint, {
       params: { categoryId, page: 0, size: 48 },
     });
     return response.data.items ?? [];

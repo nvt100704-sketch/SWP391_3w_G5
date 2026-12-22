@@ -59,7 +59,7 @@ interface PlacedOrder { orderId: number; orderCode: string; paymentUrl: string |
 interface OrderHistory { items: OrderSummary[]; page: number; totalPages: number }
 
 export const orderApi = {
-  checkout: async (signal: AbortSignal, voucherCode?: string | null) =>
+  checkout: async (signal?: AbortSignal, voucherCode?: string | null) =>
     (await axiosClient.get<CheckoutSummary>('/orders/checkout', {
       params: voucherCode ? { voucherCode } : undefined,
       signal,

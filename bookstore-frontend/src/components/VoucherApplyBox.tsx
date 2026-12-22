@@ -24,6 +24,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
   const [codeInput, setCodeInput] = useState(applied?.code ?? '');
   const [savedVouchers, setSavedVouchers] = useState<VoucherItem[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
+  const [savedError, setSavedError] = useState('');
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,13 +36,20 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
 
   useEffect(() => {
     let active = true;
+    setSavedError('');
     voucherApi
       .getSavedVouchers()
       .then((list) => {
         if (active) setSavedVouchers(list.filter((v) => v.usable));
       })
-      .catch(() => {
-        if (active) setSavedVouchers([]);
+      .catch((err) => {
+        if (!active) return;
+        setSavedVouchers([]);
+        if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
+          setSavedError(err.response.data.message);
+        } else {
+          setSavedError('Không thể tải danh sách voucher đã lưu.');
+        }
       })
       .finally(() => {
         if (active) setLoadingSaved(false);
@@ -240,6 +248,11 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
       )}
 
       {/* Quick pick from Saved Vouchers (UC-17 + UC-18 synergy) */}
+      {!loadingSaved && savedError && (
+        <div style={{ fontSize: '12px', color: '#DC2626', lineHeight: '17px' }}>
+          {savedError}
+        </div>
+      )}
       {!loadingSaved && savedVouchers.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>

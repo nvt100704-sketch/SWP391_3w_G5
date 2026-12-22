@@ -30,6 +30,7 @@ function DetailPanel({role,id}:{role:CustomerRole;id:string}) {
   },[role,id,orderPage,key,setParams]);
   const c=current?.data;
   return <div className="cm-page cm-detail">
+    <Link className="cm-link" to={`/${role}/customers`}>← Quay lại danh sách khách hàng</Link>
     {success&&<Alert type="success" message={success}/>}
     {current?.error&&<Alert type="error" message={current.error}/>}
     {!current&&<p role="status">Đang tải chi tiết khách hàng...</p>}

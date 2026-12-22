@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { categoryApi, PagedCategoryResponse } from '../../api/categoryApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
@@ -46,34 +46,25 @@ export const AdminCategoryPage: React.FC = () => {
         setLoading(true);
         setListError('');
         try {
-            const response = await categoryApi.getCategories({ page, size: PAGE_SIZE });
+            const response = await categoryApi.getCategories({
+                page,
+                size: PAGE_SIZE,
+                keyword: keyword.trim() || undefined,
+                status: statusFilter || undefined,
+            });
             setData(response);
         } catch {
             setListError('Không thể tải danh sách danh mục. Vui lòng thử lại.');
         } finally {
             setLoading(false);
         }
-    }, [page]);
+    }, [page, keyword, statusFilter]);
 
     useEffect(() => {
         fetchCategories();
     }, [fetchCategories]);
 
-    const filteredItems = useMemo(() => {
-        const items = data?.items ?? [];
-        const normalizedKeyword = keyword.trim().toLowerCase();
-        return items.filter((cat) => {
-            if (statusFilter && cat.status !== statusFilter) {
-                return false;
-            }
-            if (normalizedKeyword) {
-                const nameMatch = cat.name.toLowerCase().includes(normalizedKeyword);
-                const descMatch = (cat.description || '').toLowerCase().includes(normalizedKeyword);
-                return nameMatch || descMatch;
-            }
-            return true;
-        });
-    }, [data, keyword, statusFilter]);
+    const items = data?.items ?? [];
 
     const validateCategoryName = (rawName: string): string | null => {
         const trimmedName = rawName.trim();
@@ -276,7 +267,7 @@ export const AdminCategoryPage: React.FC = () => {
                                     type="text"
                                     className="bs-input"
                                     value={keyword}
-                                    onChange={(e) => setKeyword(e.target.value)}
+                                    onChange={(e) => { setKeyword(e.target.value); setPage(0); }}
                                     placeholder="Tìm theo tên hoặc mô tả danh mục..."
                                 />
                             </label>
@@ -285,7 +276,7 @@ export const AdminCategoryPage: React.FC = () => {
                                 <select
                                     className="bs-input"
                                     value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                    onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
                                 >
                                     <option value="">Tất cả trạng thái</option>
                                     <option value="ACTIVE">Hoạt động</option>
@@ -321,7 +312,7 @@ export const AdminCategoryPage: React.FC = () => {
                     <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
                         Đang tải danh sách danh mục...
                     </div>
-                ) : filteredItems.length === 0 ? (
+                ) : items.length === 0 ? (
                     <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
                         Chưa có danh mục nào phù hợp.
                     </div>
@@ -341,7 +332,7 @@ export const AdminCategoryPage: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredItems.map((cat) => {
+                                {items.map((cat) => {
                                     const isActive = cat.status === 'ACTIVE';
                                     const isToggling = togglingId === cat.categoryId;
                                     return (

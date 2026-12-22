@@ -199,7 +199,7 @@ export const Header: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '16px',
-            flexWrap: 'nowrap',
+            flexWrap: 'wrap',
           }}
         >
           {/* Logo + Category Dropdown */}

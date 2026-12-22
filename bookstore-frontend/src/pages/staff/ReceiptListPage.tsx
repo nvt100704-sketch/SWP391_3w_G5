@@ -45,6 +45,7 @@ export function ReceiptListPage() {
       </div>
       </div>
       {error && <Alert type="error" message={error} />}
+      {!result && !error && <p role="status">Đang tải...</p>}
       {result && !result.totalElements && <p>Không tìm thấy phiếu nhập.</p>}
       {result && result.totalElements > 0 && <>
         <div className="bs-management-table"><table>

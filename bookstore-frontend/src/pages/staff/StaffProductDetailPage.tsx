@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { authStorage } from '../../utils/authStorage';
 import { productManagementApi, productManagementError, productStatuses, productStatusLabel, productTypeLabel } from '../../api/productManagementApi';
 import { ProductDetail } from '../../api/productApi';
 import { Alert } from '../../components/Alert';
@@ -66,8 +67,11 @@ const ProductDetailPanel: React.FC<{ id: string }> = ({ id }) => {
     }
   };
 
+  const listPath = authStorage.getUser()?.role === 'ADMIN' ? '/admin/products' : '/staff/products';
+
   return (
     <section className="bs-management-card">
+      <Link className="bs-management-link" to={listPath}>← Quay lại danh sách sản phẩm</Link>
       {error && <Alert type="error" message={error} />}
       {success && <Alert type="success" message={success} />}
       {!product && !error && <p role="status">Đang tải chi tiết sản phẩm...</p>}
