@@ -66,7 +66,7 @@ public class FeedbackService {
     // Public product reviews + customer eligibility (for ProductDetailPage)
     @Transactional(readOnly = true)
     public ProductReviewsResponse getProductReviews(Long productId, String customerEmail) {
-        productRepository.findByProductIdAndDeletedAtIsNull(productId)
+        productRepository.findByProductIdAndDeletedAtIsNullAndStatusIn(productId, List.of("ACTIVE"))
                 .orElseThrow(() -> new BusinessException("Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND));
 
         Long currentCustomerId = null;
@@ -310,15 +310,28 @@ public class FeedbackService {
     }
 
     private Customer getActiveCustomer(String email) {
-        return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
+        if (!"ACTIVE".equals(customer.getStatus())) {
+            throw new BusinessException("Tài khoản hiện đang bị khóa hoặc ngừng hoạt động", HttpStatus.FORBIDDEN);
+        }
+        return customer;
     }
 
     private Staff resolveModeratorStaff(String actorEmail) {
         return staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
+                .map(s -> {
+                    if (!"ACTIVE".equals(s.getStatus())) {
+                        throw new BusinessException("Tài khoản nhân viên hiện không hoạt động", HttpStatus.FORBIDDEN);
+                    }
+                    return s;
+                })
                 .orElseGet(() -> {
-                    boolean isAdmin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail).isPresent();
-                    if (isAdmin) {
+                    var admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail).orElse(null);
+                    if (admin != null) {
+                        if (!"ACTIVE".equals(admin.getStatus())) {
+                            throw new BusinessException("Tài khoản quản trị viên hiện không hoạt động", HttpStatus.FORBIDDEN);
+                        }
                         return staffRepository.findFirstByDeletedAtIsNullOrderByStaffIdAsc()
                                 .orElseThrow(() -> new BusinessException(
                                         "Cần có ít nhất một tài khoản nhân viên hoạt động để ghi nhận kiểm duyệt",

@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { ApiErrorResponse } from '../../api/axiosClient';
 import { categoryApi, PagedCategoryResponse } from '../../api/categoryApi';
 import { AdminLayout } from '../../components/AdminLayout';
 import { Alert } from '../../components/Alert';
 import { productApi, CategoryProductItem } from '../../api/productApi';
 
 const PAGE_SIZE = 10;
-const VALID_CATEGORY_NAME_REGEX = /^[a-zA-ZÀ-ỹ\s&\-_,./()]{2,100}$/;
+const VALID_CATEGORY_NAME_REGEX = /^(?=.*\p{L})[\p{L}0-9\s&\-_,./()]{2,150}$/u;
 type CategoryRow = PagedCategoryResponse['items'][number];
+
+function getErrorMessage(err: unknown, fallback: string): string {
+    if (axios.isAxiosError<ApiErrorResponse>(err)) {
+        return err.response?.data?.message || fallback;
+    }
+    return fallback;
+}
 
 export const AdminCategoryPage: React.FC = () => {
     const [data, setData] = useState<PagedCategoryResponse | null>(null);
@@ -72,7 +81,7 @@ export const AdminCategoryPage: React.FC = () => {
             return 'Tên danh mục không được để trống.';
         }
         if (!VALID_CATEGORY_NAME_REGEX.test(trimmedName)) {
-            return 'Tên danh mục phải từ 2-100 ký tự, chỉ gồm chữ cái và ký tự hợp lệ (không chứa số hoặc ký tự đặc biệt).';
+            return 'Tên danh mục phải từ 2-150 ký tự, chứa chữ cái và không chứa ký tự đặc biệt không hợp lệ.';
         }
         return null;
     };
@@ -85,10 +94,10 @@ export const AdminCategoryPage: React.FC = () => {
         try {
             const items = await productApi.getProductsByCategory(cat.categoryId);
             setCategoryProducts(items);
-        } catch (err: any) {
-            const serverMsg =
-                err?.response?.data?.message || 'Không thể tải danh sách sản phẩm của danh mục này.';
-            setProductsError(serverMsg);
+        } catch (err: unknown) {
+            setProductsError(
+                getErrorMessage(err, 'Không thể tải danh sách sản phẩm của danh mục này.')
+            );
         } finally {
             setProductsLoading(false);
         }
@@ -161,12 +170,11 @@ export const AdminCategoryPage: React.FC = () => {
                     await fetchCategories();
                 }
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             const defaultMsg = editingCategory
                 ? 'Không thể cập nhật danh mục. Tên danh mục có thể đã tồn tại.'
                 : 'Không thể tạo danh mục. Tên danh mục có thể đã tồn tại.';
-            const serverMsg = err?.response?.data?.message || defaultMsg;
-            setFormError(serverMsg);
+            setFormError(getErrorMessage(err, defaultMsg));
         } finally {
             setSubmitting(false);
         }
@@ -214,10 +222,8 @@ export const AdminCategoryPage: React.FC = () => {
             } else {
                 await fetchCategories();
             }
-        } catch (err: any) {
-            const serverMsg =
-                err?.response?.data?.message || 'Không thể xóa danh mục. Vui lòng thử lại.';
-            setDeleteError(serverMsg);
+        } catch (err: unknown) {
+            setDeleteError(getErrorMessage(err, 'Không thể xóa danh mục. Vui lòng thử lại.'));
         } finally {
             setIsDeleting(false);
         }
@@ -243,10 +249,10 @@ export const AdminCategoryPage: React.FC = () => {
                 `Đã chuyển danh mục "${updated.name}" sang trạng thái ${updated.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'
                 }.`
             );
-        } catch (err: any) {
-            const serverMsg =
-                err?.response?.data?.message || 'Không thể cập nhật trạng thái danh mục. Vui lòng thử lại.';
-            setToggleError(serverMsg);
+        } catch (err: unknown) {
+            setToggleError(
+                getErrorMessage(err, 'Không thể cập nhật trạng thái danh mục. Vui lòng thử lại.')
+            );
         } finally {
             setTogglingId(null);
         }

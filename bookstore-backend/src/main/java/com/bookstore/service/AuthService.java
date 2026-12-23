@@ -68,6 +68,14 @@ public class AuthService {
             throw new BusinessException("Email already exists");
         }
 
+        long remaining = otpStore.remainingCooldownSeconds(normalizedEmail);
+        if (remaining > 0) {
+            throw new BusinessException(
+                    "Vui lòng đợi " + remaining + " giây trước khi gửi lại mã OTP.",
+                    HttpStatus.TOO_MANY_REQUESTS
+            );
+        }
+
         String passwordHash = passwordEncoder.encode(request.getPassword());
         String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
         String otp = otpStore.savePendingRegistration(
@@ -301,18 +309,21 @@ public class AuthService {
                 Admin admin = adminRepository.findById(userId)
                         .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
                 admin.setPasswordHash(encodedPassword);
+                admin.advanceAuthVersion();
                 adminRepository.save(admin);
             }
             case "STAFF" -> {
                 Staff staff = staffRepository.findById(userId)
                         .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
                 staff.setPasswordHash(encodedPassword);
+                staff.advanceAuthVersion();
                 staffRepository.save(staff);
             }
             default -> {
                 Customer customer = customerRepository.findById(userId)
                         .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
                 customer.setPasswordHash(encodedPassword);
+                customer.advanceAuthVersion();
                 customerRepository.save(customer);
             }
         }
@@ -328,13 +339,13 @@ public class AuthService {
         Optional<Admin> admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
         if (admin.isPresent()) {
             Admin a = admin.get();
-            return Optional.of(new AccountMatch(a.getAdminId(), a.getEmail(), null, a.getPasswordHash(), a.getStatus(), "ADMIN", 0L));
+            return Optional.of(new AccountMatch(a.getAdminId(), a.getEmail(), null, a.getPasswordHash(), a.getStatus(), "ADMIN", a.getAuthVersion()));
         }
 
         Optional<Staff> staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail);
         if (staff.isPresent()) {
             Staff s = staff.get();
-            return Optional.of(new AccountMatch(s.getStaffId(), s.getEmail(), null, s.getPasswordHash(), s.getStatus(), "STAFF", 0L));
+            return Optional.of(new AccountMatch(s.getStaffId(), s.getEmail(), null, s.getPasswordHash(), s.getStatus(), "STAFF", s.getAuthVersion()));
         }
 
         return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)

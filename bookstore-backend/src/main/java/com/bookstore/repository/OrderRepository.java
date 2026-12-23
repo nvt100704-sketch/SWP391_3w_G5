@@ -54,16 +54,14 @@ public interface OrderRepository extends JpaRepository<ShopOrder, Long>, JpaSpec
 
     @Query(value = """
             SELECT
-                CAST(o.created_at AS DATE) AS orderDate,
-                COUNT(*) AS orderCount,
-                COALESCE(SUM(o.total_amount), 0) AS revenue
+                o.created_at,
+                o.total_amount
             FROM orders o
             WHERE o.status = 'DELIVERED'
               AND o.created_at >= :start AND o.created_at < :end
-            GROUP BY CAST(o.created_at AS DATE)
-            ORDER BY orderDate ASC
+            ORDER BY o.created_at ASC
             """, nativeQuery = true)
-    List<Object[]> fetchDailyRevenues(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    List<Object[]> fetchDeliveredOrdersForDailyRevenue(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query(value = """
             SELECT

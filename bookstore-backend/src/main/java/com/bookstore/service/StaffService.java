@@ -7,6 +7,7 @@ import com.bookstore.dto.response.StaffResponse;
 import com.bookstore.entity.Admin;
 import com.bookstore.entity.Staff;
 import com.bookstore.repository.AdminRepository;
+import com.bookstore.repository.CustomerRepository;
 import com.bookstore.repository.StaffRepository;
 
 import com.bookstore.exception.BusinessException;
@@ -27,14 +28,17 @@ public class StaffService {
     private static final int MAX_PAGE_SIZE = 50;
     private final StaffRepository staffRepository;
     private final AdminRepository adminRepository;
+    private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
     public StaffService(
             StaffRepository staffRepository,
             AdminRepository adminRepository,
+            CustomerRepository customerRepository,
             PasswordEncoder passwordEncoder) {
         this.staffRepository = staffRepository;
         this.adminRepository = adminRepository;
+        this.customerRepository = customerRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -85,8 +89,10 @@ public class StaffService {
                 .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
 
         String normalizedEmail = request.email().strip().toLowerCase(Locale.ROOT);
-        if (staffRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new BusinessException("Email nhân viên đã tồn tại trong hệ thống", HttpStatus.CONFLICT);
+        if (staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
+                || adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
+                || customerRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
+            throw new BusinessException("Email đã tồn tại trong hệ thống", HttpStatus.CONFLICT);
         }
 
         Staff staff = new Staff();
@@ -110,7 +116,7 @@ public class StaffService {
         String nextStatus = request.status().strip().toUpperCase(Locale.ROOT);
         staff.setStatus(nextStatus);
         staff.setManagedByAdmin(admin);
-        staff.setEmailVerifiedAt(java.time.LocalDateTime.now());
+        staff.advanceAuthVersion();
 
         Staff saved = staffRepository.save(staff);
         return toResponse(saved);

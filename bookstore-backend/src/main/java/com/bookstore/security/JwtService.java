@@ -51,7 +51,7 @@ public class JwtService {
             payload.put("userId", userId);
             payload.put("role", role);
             payload.put("jti", UUID.randomUUID().toString());
-            if ("CUSTOMER".equals(role)) payload.put("authVersion", authVersion);
+            payload.put("authVersion", authVersion);
             payload.put("iat", nowSeconds);
             payload.put("exp", expSeconds);
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { authApi } from '../api/authApi';
 import { ApiErrorResponse } from '../api/axiosClient';
@@ -17,6 +17,8 @@ function resolveLandingPath(role: AuthUser['role']): string {
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const infoMessage = (location.state as { message?: string } | null)?.message ?? '';
 
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -137,6 +139,7 @@ export const LoginPage: React.FC = () => {
             noValidate
             style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
           >
+            {infoMessage && <Alert type="success" message={infoMessage} />}
             {serverError && <Alert type="error" message={serverError} />}
 
             {unverifiedEmail && (

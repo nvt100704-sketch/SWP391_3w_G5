@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ApiErrorResponse } from '../../api/axiosClient';
 import { profileApi } from '../../api/profileApi';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { FormInput } from '../../components/FormInput';
+import { authStorage } from '../../utils/authStorage';
 type Feedback = { type: 'success' | 'error'; message: string };
 function requestError(error: unknown, fallback: string): Feedback {
   const data = axios.isAxiosError<ApiErrorResponse>(error) ? error.response?.data : undefined;
@@ -13,6 +15,7 @@ function requestError(error: unknown, fallback: string): Feedback {
 }
 
 export function ChangePasswordPage() {
+  const navigate = useNavigate();
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<Feedback>();
 
@@ -30,7 +33,11 @@ export function ChangePasswordPage() {
         confirmPassword: String(fields.get('confirmPassword') ?? ''),
       });
       form.reset();
-      setPasswordFeedback({ type: 'success', message: 'Đã đổi mật khẩu.' });
+      authStorage.clearSession();
+      navigate('/login', {
+        replace: true,
+        state: { message: 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.' },
+      });
     } catch (error) {
       setPasswordFeedback(requestError(error, 'Không thể đổi mật khẩu.'));
     } finally {

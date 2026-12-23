@@ -25,6 +25,12 @@ public class Staff {
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 
+    @Column(name = "auth_version")
+    private Long authVersion = 0L;
+
+    public long getAuthVersion() { return authVersion == null ? 0L : authVersion; }
+    public void advanceAuthVersion() { authVersion = Math.addExact(getAuthVersion(), 1L); }
+
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
 

@@ -97,13 +97,6 @@ public class DataSeeder implements CommandLineRunner {
     private Admin seedAdmin(LocalDateTime verifiedAt) {
         String email = "admin@bookstore.vn";
         return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .map(existing -> {
-                    if (!passwordEncoder.matches(DEV_PASSWORD, existing.getPasswordHash())) {
-                        existing.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
-                        return adminRepository.save(existing);
-                    }
-                    return existing;
-                })
                 .orElseGet(() -> {
                     Admin admin = new Admin();
                     admin.setEmail(email);
@@ -116,21 +109,15 @@ public class DataSeeder implements CommandLineRunner {
 
     private void seedStaff(Admin admin, LocalDateTime verifiedAt) {
         String email = "staff@bookstore.vn";
-        staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .ifPresentOrElse(existing -> {
-                    if (!passwordEncoder.matches(DEV_PASSWORD, existing.getPasswordHash())) {
-                        existing.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
-                        staffRepository.save(existing);
-                    }
-                }, () -> {
-                    Staff staff = new Staff();
-                    staff.setManagedByAdmin(admin);
-                    staff.setEmail(email);
-                    staff.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
-                    staff.setStatus("ACTIVE");
-                    staff.setEmailVerifiedAt(verifiedAt);
-                    staffRepository.save(staff);
-                });
+        if (staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email).isEmpty()) {
+            Staff staff = new Staff();
+            staff.setManagedByAdmin(admin);
+            staff.setEmail(email);
+            staff.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
+            staff.setStatus("ACTIVE");
+            staff.setEmailVerifiedAt(verifiedAt);
+            staffRepository.save(staff);
+        }
     }
 
     private void seedCustomer(
@@ -139,22 +126,16 @@ public class DataSeeder implements CommandLineRunner {
             String phone,
             String status,
             LocalDateTime verifiedAt) {
-        customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .ifPresentOrElse(existing -> {
-                    if (!passwordEncoder.matches(DEV_PASSWORD, existing.getPasswordHash())) {
-                        existing.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
-                        customerRepository.save(existing);
-                    }
-                }, () -> {
-                    Customer customer = new Customer();
-                    customer.setEmail(email);
-                    customer.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
-                    customer.setFullName(fullName);
-                    customer.setPhone(phone);
-                    customer.setStatus(status);
-                    customer.setEmailVerifiedAt(verifiedAt);
-                    customerRepository.save(customer);
-                });
+        if (customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email).isEmpty()) {
+            Customer customer = new Customer();
+            customer.setEmail(email);
+            customer.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
+            customer.setFullName(fullName);
+            customer.setPhone(phone);
+            customer.setStatus(status);
+            customer.setEmailVerifiedAt(verifiedAt);
+            customerRepository.save(customer);
+        }
     }
 
     private void seedCatalog(Admin admin) {

@@ -1,6 +1,8 @@
 package com.bookstore.security;
 
+import com.bookstore.repository.AdminRepository;
 import com.bookstore.repository.CustomerRepository;
+import com.bookstore.repository.StaffRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,21 +24,38 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final TokenBlacklistService tokenBlacklistService;
 
     private final CustomerRepository customers;
+    private final AdminRepository admins;
+    private final StaffRepository staff;
 
     public JwtAuthenticationFilter(JwtService jwtService, TokenBlacklistService tokenBlacklistService,
-                                   CustomerRepository customers) {
+                                   CustomerRepository customers, AdminRepository admins, StaffRepository staff) {
         this.jwtService = jwtService;
         this.tokenBlacklistService = tokenBlacklistService;
         this.customers = customers;
+        this.admins = admins;
+        this.staff = staff;
     }
 
-    private boolean isCurrentCustomerSession(JwtService.JwtClaims claims) {
-        if (!"CUSTOMER".equals(claims.role())) return true;
-        return customers.findByCustomerIdAndDeletedAtIsNull(claims.userId())
-                .filter(c -> "ACTIVE".equals(c.getStatus()))
-                .filter(c -> c.getEmail().equalsIgnoreCase(claims.email()))
-                .filter(c -> c.getAuthVersion() == claims.authVersion())
-                .isPresent();
+    private boolean isCurrentSession(JwtService.JwtClaims claims) {
+        return switch (claims.role()) {
+            case "CUSTOMER" -> customers.findByCustomerIdAndDeletedAtIsNull(claims.userId())
+                    .filter(c -> "ACTIVE".equals(c.getStatus()))
+                    .filter(c -> c.getEmail().equalsIgnoreCase(claims.email()))
+                    .filter(c -> c.getAuthVersion() == claims.authVersion())
+                    .isPresent();
+            case "ADMIN" -> admins.findById(claims.userId())
+                    .filter(a -> a.getDeletedAt() == null)
+                    .filter(a -> "ACTIVE".equals(a.getStatus()))
+                    .filter(a -> a.getEmail().equalsIgnoreCase(claims.email()))
+                    .filter(a -> a.getAuthVersion() == claims.authVersion())
+                    .isPresent();
+            case "STAFF" -> staff.findByStaffIdAndDeletedAtIsNull(claims.userId())
+                    .filter(s -> "ACTIVE".equals(s.getStatus()))
+                    .filter(s -> s.getEmail().equalsIgnoreCase(claims.email()))
+                    .filter(s -> s.getAuthVersion() == claims.authVersion())
+                    .isPresent();
+            default -> false;
+        };
     }
 
     @Override
@@ -50,7 +69,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             if (!tokenBlacklistService.isRevoked(token)) {
                 JwtService.JwtClaims claims = jwtService.parseAndValidate(token);
-                if (claims != null && isCurrentCustomerSession(claims) && SecurityContextHolder.getContext().getAuthentication() == null) {
+                if (claims != null && isCurrentSession(claims) && SecurityContextHolder.getContext().getAuthentication() == null) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     claims.email(),

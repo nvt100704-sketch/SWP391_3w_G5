@@ -359,10 +359,17 @@ public class VoucherService {
 
     private Admin resolveCreatorAdmin(String actorEmail) {
         return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
+                .map(admin -> {
+                    if (!STATUS_ACTIVE.equals(admin.getStatus())) {
+                        throw new BusinessException("Tài khoản quản trị viên hiện không hoạt động", HttpStatus.FORBIDDEN);
+                    }
+                    return admin;
+                })
                 .orElseGet(() -> {
                     Staff staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
+                            .filter(s -> STATUS_ACTIVE.equals(s.getStatus()))
                             .orElseThrow(() -> new BusinessException(
-                                    "Không tìm thấy tài khoản quản trị hoặc nhân viên",
+                                    "Không tìm thấy tài khoản quản trị hoặc nhân viên hoạt động",
                                     HttpStatus.FORBIDDEN));
                     return staff.getManagedByAdmin();
                 });

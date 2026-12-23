@@ -62,6 +62,7 @@ public class ProfileService {
         }
 
         customer.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        customer.advanceAuthVersion();
     }
 
     private Customer requireActive(Optional<Customer> result) {

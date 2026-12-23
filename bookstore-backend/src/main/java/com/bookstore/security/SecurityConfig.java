@@ -19,6 +19,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -80,9 +81,9 @@ public class SecurityConfig {
                                 "/api/products",
                                 "/api/products/**",
                                 "/api/categories",
-                                "/api/categories/**",
                                 "/api/vouchers/available"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories/paged").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/admin/categories", "/api/admin/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.PUT, "/api/categories", "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
@@ -98,7 +99,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/vouchers/saved").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/apply").hasRole("CUSTOMER")
                         .requestMatchers("/api/admin/vouchers", "/api/admin/vouchers/**")
-                        .hasAnyRole("ADMIN", "STAFF")
+                        .hasRole("ADMIN")
                         .requestMatchers("/api/admin/reviews", "/api/admin/reviews/**")
                         .hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/admin/staff", "/api/admin/staff/**").hasRole("ADMIN")
@@ -111,7 +112,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(allowedOrigins.split(",")));
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+        config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

@@ -124,7 +124,12 @@ public class OrderService {
             Long productId = item.getProduct().getProductId();
             var product = products.findForUpdate(productId)
                     .orElseThrow(() -> conflict("Giỏ hàng chứa sản phẩm đã ngừng bán."));
-            if (!"ACTIVE".equals(product.getStatus())) throw conflict(product.getName() + " hiện không được bán.");
+            if (!"ACTIVE".equals(product.getStatus())
+                    || product.getCategory() == null
+                    || product.getCategory().getDeletedAt() != null
+                    || !"ACTIVE".equals(product.getCategory().getStatus())) {
+                throw conflict(product.getName() + " hiện không được bán.");
+            }
             orderLines.add(new OrderItem(order, product, item.getQuantity()));
         }
 
