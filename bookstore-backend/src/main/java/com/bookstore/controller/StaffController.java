@@ -1,23 +1,18 @@
 package com.bookstore.controller;
+
 import com.bookstore.dto.request.CreateStaffRequest;
 import com.bookstore.dto.request.UpdateStaffStatusRequest;
 import com.bookstore.dto.response.PagedStaffResponse;
 import com.bookstore.dto.response.StaffDetailResponse;
 import com.bookstore.dto.response.StaffResponse;
 import com.bookstore.service.StaffService;
-
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import jakarta.validation.Valid;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/admin/staff")
@@ -47,16 +42,16 @@ public class StaffController {
     @PostMapping
     public ResponseEntity<StaffResponse> createStaff(
             @Valid @RequestBody CreateStaffRequest request,
-            java.security.Principal principal) {
-        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
-                .body(staffService.createStaff(request, principal.getName()));
+            Principal principal) {
+        StaffResponse created = staffService.createStaff(request, principal.getName());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<StaffResponse> updateStaffStatus(
             @PathVariable("id") Long id,
-            @jakarta.validation.Valid @RequestBody UpdateStaffStatusRequest request,
-            java.security.Principal principal) {
+            @Valid @RequestBody UpdateStaffStatusRequest request,
+            Principal principal) {
         return ResponseEntity.ok(staffService.updateStaffStatus(id, request, principal.getName()));
     }
 }
