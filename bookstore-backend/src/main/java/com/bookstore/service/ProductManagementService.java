@@ -1,23 +1,25 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.request.ChangeProductStatusRequest;
 import com.bookstore.dto.request.SaveProductRequest;
 import com.bookstore.dto.response.PagedProductResponse;
 import com.bookstore.dto.response.ProductCategoryOption;
 import com.bookstore.dto.response.ProductDetailResponse;
+import com.bookstore.entity.Admin;
 import com.bookstore.entity.Book;
+import com.bookstore.entity.Category;
+import com.bookstore.entity.Inventory;
 import com.bookstore.entity.Product;
 import com.bookstore.entity.Stationery;
+import com.bookstore.exception.BusinessException;
+import com.bookstore.repository.AdminRepository;
 import com.bookstore.repository.BookRepository;
+import com.bookstore.repository.CategoryRepository;
+import com.bookstore.repository.InventoryRepository;
 import com.bookstore.repository.ProductRepository;
 import com.bookstore.repository.StationeryRepository;
 
-import com.bookstore.entity.Category;
-import com.bookstore.repository.CategoryRepository;
-import com.bookstore.exception.BusinessException;
-import com.bookstore.entity.Inventory;
-import com.bookstore.repository.InventoryRepository;
-import com.bookstore.entity.Admin;
-import com.bookstore.repository.AdminRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,8 @@ import java.util.List;
 
 @Service
 public class ProductManagementService {
+
+    private static final int MAX_PAGE_SIZE = 48;
 
     private final ProductRepository productRepository;
     private final ProductService productService;
@@ -53,12 +57,14 @@ public class ProductManagementService {
 
     @Transactional(readOnly = true)
     public PagedProductResponse getProducts(String keyword, String status, Long categoryId, int page, int size) {
-        PageRequest pageable = PageRequest.of(
-                Math.max(0, page),
-                Math.min(48, Math.max(1, size)),
-                Sort.by(Sort.Direction.DESC, "createdAt", "productId"));
-        return productService.toPagedResponse(
-                productRepository.searchManagedProducts(keyword.strip(), status.strip(), categoryId, pageable));
+        int pageNumber = Math.max(0, page);
+        int pageSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+        Sort newestFirst = Sort.by(Sort.Direction.DESC, "createdAt", "productId");
+        PageRequest request = PageRequest.of(pageNumber, pageSize, newestFirst);
+
+        Page<Product> products = productRepository.searchManagedProducts(
+                keyword.strip(), status.strip(), categoryId, request);
+        return productService.toPagedResponse(products);
     }
 
     @Transactional(readOnly = true)
@@ -68,15 +74,16 @@ public class ProductManagementService {
 
     @Transactional(readOnly = true)
     public ProductDetailResponse getProduct(Long id) {
-        return productService.toDetailResponse(
-                productRepository.findByProductIdAndDeletedAtIsNull(id)
-                        .orElseThrow(this::productNotFound));
+        Product product = productRepository.findByProductIdAndDeletedAtIsNull(id)
+                .orElseThrow(this::productNotFound);
+        return productService.toDetailResponse(product);
     }
 
     @Transactional
     public ProductDetailResponse create(SaveProductRequest request, String email) {
         Admin admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
                 .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
+
         Product product = new Product();
         product.setManagedByAdmin(admin);
         product.setStatus("INACTIVE");
@@ -84,13 +91,16 @@ public class ProductManagementService {
         productRepository.save(product);
         saveTypeDetails(product, request);
 
+        createEmptyInventory(product.getProductId());
+        return productService.toDetailResponse(product);
+    }
+
+    private void createEmptyInventory(Long productId) {
         Inventory inventory = new Inventory();
-        inventory.setProductId(product.getProductId());
+        inventory.setProductId(productId);
         inventory.setOnHandQuantity(0);
         inventory.setReservedQuantity(0);
         inventoryRepository.save(inventory);
-
-        return productService.toDetailResponse(product);
     }
 
     @Transactional
@@ -98,12 +108,9 @@ public class ProductManagementService {
         Product product = productRepository.findForUpdate(id).orElseThrow(this::productNotFound);
         String previousType = product.getProductType();
         applyDetails(product, request);
-        if (!previousType.equals(product.getProductType())) {
-            if ("BOOK".equals(previousType)) {
-                bookRepository.deleteById(id);
-            } else if ("STATIONERY".equals(previousType)) {
-                stationeryRepository.deleteById(id);
-            }
+
+        if (!previousType.equals(request.productType())) {
+            deletePreviousDetails(id, previousType);
         }
         saveTypeDetails(product, request);
         return productService.toDetailResponse(product);
@@ -117,11 +124,9 @@ public class ProductManagementService {
     }
 
     private void applyDetails(Product product, SaveProductRequest request) {
-        if (product.getCategory() == null || !product.getCategory().getCategoryId().equals(request.categoryId())) {
-            Category category = categoryRepository
-                    .findByCategoryIdAndDeletedAtIsNullAndStatus(request.categoryId(), "ACTIVE")
-                    .orElseThrow(() -> new BusinessException("Danh mục không khả dụng", HttpStatus.BAD_REQUEST));
-            product.setCategory(category);
+        Category currentCategory = product.getCategory();
+        if (currentCategory == null || !currentCategory.getCategoryId().equals(request.categoryId())) {
+            product.setCategory(getActiveCategory(request.categoryId()));
         }
         product.setName(request.name().strip());
         product.setProductType(request.productType());
@@ -130,17 +135,30 @@ public class ProductManagementService {
         product.setImageUrl(clean(request.imageUrl()));
     }
 
+    private Category getActiveCategory(Long categoryId) {
+        return categoryRepository.findByCategoryIdAndDeletedAtIsNullAndStatus(categoryId, "ACTIVE")
+                .orElseThrow(() -> new BusinessException("Danh mục không khả dụng", HttpStatus.BAD_REQUEST));
+    }
+
+    private void deletePreviousDetails(Long productId, String previousType) {
+        if ("BOOK".equals(previousType)) {
+            bookRepository.deleteById(productId);
+        } else if ("STATIONERY".equals(previousType)) {
+            stationeryRepository.deleteById(productId);
+        }
+    }
+
     private void saveTypeDetails(Product product, SaveProductRequest request) {
-        Long id = product.getProductId();
+        Long productId = product.getProductId();
         if ("BOOK".equals(product.getProductType())) {
-            Book book = bookRepository.findById(id).orElseGet(Book::new);
-            book.setProductId(id);
+            Book book = bookRepository.findById(productId).orElseGet(Book::new);
+            book.setProductId(productId);
             book.setAuthorName(clean(request.authorName()));
             book.setPublisherName(clean(request.publisherName()));
             bookRepository.save(book);
         } else {
-            Stationery stationery = stationeryRepository.findById(id).orElseGet(Stationery::new);
-            stationery.setProductId(id);
+            Stationery stationery = stationeryRepository.findById(productId).orElseGet(Stationery::new);
+            stationery.setProductId(productId);
             stationery.setBrandName(clean(request.brandName()));
             stationeryRepository.save(stationery);
         }
