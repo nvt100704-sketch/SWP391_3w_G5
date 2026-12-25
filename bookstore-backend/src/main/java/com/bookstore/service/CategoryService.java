@@ -68,7 +68,10 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getActiveCategories() {
+        
+        List<Long> allowedCategoryIds = List.of();
         return categoryRepository.findByDeletedAtIsNullAndStatusOrderByNameAsc("ACTIVE").stream()
+                .filter(c -> allowedCategoryIds.isEmpty() || allowedCategoryIds.contains(c.getCategoryId()))
                 .map(this::toResponse)
                 .toList();
     }

@@ -13,8 +13,6 @@ import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
 import { Alert } from '../components/Alert';
 
-const PAGE_SIZE = 12;
-
 interface PriceRangeOption {
   id: string;
   label: string;
@@ -101,7 +99,6 @@ export const ProductPage: React.FC = () => {
     try {
       const response = await productApi.getProducts({
         page,
-        size: PAGE_SIZE,
         sort,
         categoryId: parsedCategoryId,
         keyword: keyword || undefined,

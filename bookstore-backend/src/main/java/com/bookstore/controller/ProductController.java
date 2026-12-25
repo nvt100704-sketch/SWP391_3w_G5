@@ -25,7 +25,7 @@ public class ProductController {
     @GetMapping
     public ResponseEntity<PagedProductResponse> getProducts(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(defaultValue = "8") int size,
             @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String keyword,

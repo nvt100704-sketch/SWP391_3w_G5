@@ -66,7 +66,7 @@ export const productApi = {
     const response = await axiosClient.get<PagedProductResponse>('/products', {
       params: {
         page: params?.page ?? 0,
-        size: params?.size ?? 12,
+        ...(params?.size !== undefined ? { size: params.size } : {}),
         sort: params?.sort ?? 'newest',
         ...(params?.categoryId !== undefined ? { categoryId: params.categoryId } : {}),
         ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
