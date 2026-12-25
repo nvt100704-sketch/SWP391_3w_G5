@@ -188,7 +188,7 @@ export const MyFeedbackList: React.FC = () => {
                     </div>
                   </div>
 
-                  {!isEditing && !isHidden && (
+                  {!isEditing && !isHidden && !item.reply && (
                     <button
                       type="button"
                       onClick={() => startEdit(item)}
@@ -205,6 +205,17 @@ export const MyFeedbackList: React.FC = () => {
                     >
                       Chỉnh sửa
                     </button>
+                  )}
+                  {!isEditing && !isHidden && item.reply && (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        color: 'var(--color-text-muted)',
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      Đã có phản hồi — không thể chỉnh sửa
+                    </span>
                   )}
                 </div>
 

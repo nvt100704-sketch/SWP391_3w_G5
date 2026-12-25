@@ -16,6 +16,8 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    boolean existsByCodeIgnoreCaseAndVoucherIdNot(String code, Long voucherId);
+
     @EntityGraph(attributePaths = "createdBy")
     List<Voucher> findByDeletedAtIsNullOrderByVoucherIdDesc();
 

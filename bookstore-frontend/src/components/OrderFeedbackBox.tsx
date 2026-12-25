@@ -220,7 +220,7 @@ export const OrderFeedbackBox: React.FC<OrderFeedbackBoxProps> = ({ items }) => 
               </span>
               <StarPicker value={existingReview.rating} size={16} />
             </div>
-            {existingReview.status !== 'HIDDEN' && (
+            {existingReview.status !== 'HIDDEN' && !existingReview.reply && (
               <button
                 type="button"
                 onClick={handleStartEdit}
@@ -228,6 +228,11 @@ export const OrderFeedbackBox: React.FC<OrderFeedbackBoxProps> = ({ items }) => 
               >
                 Chỉnh sửa
               </button>
+            )}
+            {existingReview.status !== 'HIDDEN' && existingReview.reply && (
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                Đã có phản hồi — không thể chỉnh sửa
+              </span>
             )}
           </div>
           <p style={{ margin: 0, fontSize: '13px', lineHeight: '19px', color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>

@@ -280,7 +280,7 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                       </span>
                     )}
                   </div>
-                  {!editing && data.myReview.status === 'VISIBLE' && (
+                  {!editing && data.myReview.status === 'VISIBLE' && !data.myReview.reply && (
                     <button
                       type="button"
                       onClick={handleStartEdit}
@@ -297,6 +297,17 @@ export const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ prod
                     >
                       Chỉnh sửa
                     </button>
+                  )}
+                  {!editing && data.myReview.status === 'VISIBLE' && data.myReview.reply && (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        color: 'var(--color-text-muted)',
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      Đã có phản hồi — không thể chỉnh sửa
+                    </span>
                   )}
                 </div>
 

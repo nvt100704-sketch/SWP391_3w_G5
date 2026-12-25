@@ -19,6 +19,14 @@ const toDateTimeLocalValue = (date: Date): string => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+const toDateTimeLocalFromIso = (iso: string): string => {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) {
+    return iso.slice(0, 16);
+  }
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : toDateTimeLocalValue(date);
+};
+
 const getDefaultForm = () => {
   const now = new Date();
   const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -68,17 +76,15 @@ export const AdminVoucherPage: React.FC = () => {
   const [keyword, setKeyword] = useState<string>('');
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
-  // UC-29.2: Detail modal
-  const [detailVoucher, setDetailVoucher] = useState<VoucherItem | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-
-  // UC-29.3: Create modal
-  const [createOpen, setCreateOpen] = useState(false);
+  // Create / Edit modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState<VoucherItem | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
   const [form, setForm] = useState(getDefaultForm);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // UC-29.4: Delete confirm modal
+  // UC-28.4: Delete confirm modal
   const [deleteTarget, setDeleteTarget] = useState<VoucherItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -119,9 +125,6 @@ export const AdminVoucherPage: React.FC = () => {
           updated.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'
         }.`
       );
-      if (detailVoucher?.voucherId === updated.voucherId) {
-        setDetailVoucher(updated);
-      }
       await loadVouchers();
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
@@ -134,30 +137,52 @@ export const AdminVoucherPage: React.FC = () => {
     }
   };
 
-  const handleViewDetail = async (voucherId: number) => {
-    setDetailLoading(true);
+  const handleOpenCreate = () => {
+    setEditingVoucher(null);
+    setForm(getDefaultForm());
+    setFormError('');
+    setModalOpen(true);
+  };
+
+  const handleOpenEdit = async (voucherId: number) => {
+    setEditLoading(true);
     setError('');
+    setFormError('');
     try {
       const detail = await voucherApi.getAdminVoucherDetail(voucherId);
-      setDetailVoucher(detail);
+      setEditingVoucher(detail);
+      setForm({
+        code: detail.code,
+        name: detail.name,
+        discountType: detail.discountType,
+        discountValue: String(detail.discountValue),
+        minOrderValue: String(detail.minOrderValue),
+        maxDiscount: detail.maxDiscount !== null ? String(detail.maxDiscount) : '',
+        usageLimit: String(detail.usageLimit),
+        usageLimitPerCustomer: String(detail.usageLimitPerCustomer),
+        startsAt: toDateTimeLocalFromIso(detail.startsAt),
+        endsAt: toDateTimeLocalFromIso(detail.endsAt),
+        status: detail.status,
+      });
+      setModalOpen(true);
     } catch (err) {
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
         setError(err.response.data.message);
       } else {
-        setError('Không thể tải chi tiết mã giảm giá.');
+        setError('Không thể tải thông tin mã giảm giá để chỉnh sửa.');
       }
     } finally {
-      setDetailLoading(false);
+      setEditLoading(false);
     }
   };
 
-  const handleOpenCreate = () => {
-    setForm(getDefaultForm());
+  const handleCloseModal = () => {
+    setModalOpen(false);
+    setEditingVoucher(null);
     setFormError('');
-    setCreateOpen(true);
   };
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -219,17 +244,23 @@ export const AdminVoucherPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      await voucherApi.createVoucher(payload);
-      setCreateOpen(false);
-      setNotice(`Đã tạo mã giảm giá ${payload.code} thành công.`);
+      if (editingVoucher) {
+        await voucherApi.updateVoucher(editingVoucher.voucherId, payload);
+        setNotice(`Đã cập nhật mã giảm giá ${payload.code} thành công.`);
+      } else {
+        await voucherApi.createVoucher(payload);
+        setNotice(`Đã tạo mã giảm giá ${payload.code} thành công.`);
+      }
+      handleCloseModal();
       await loadVouchers();
     } catch (err) {
+      const fallbackMsg = editingVoucher ? 'Không thể cập nhật voucher.' : 'Không thể tạo voucher.';
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
         const fieldErrs = err.response.data.errors;
         const firstFieldErr = fieldErrs ? Object.values(fieldErrs)[0] : '';
-        setFormError(firstFieldErr || err.response.data.message || 'Không thể tạo voucher.');
+        setFormError(firstFieldErr || err.response.data.message || fallbackMsg);
       } else {
-        setFormError('Không thể tạo voucher. Vui lòng thử lại.');
+        setFormError(`${fallbackMsg} Vui lòng thử lại.`);
       }
     } finally {
       setSubmitting(false);
@@ -244,8 +275,8 @@ export const AdminVoucherPage: React.FC = () => {
       await voucherApi.deleteVoucher(deleteTarget.voucherId);
       setNotice(`Đã xóa mã giảm giá ${deleteTarget.code}.`);
       setDeleteTarget(null);
-      if (detailVoucher?.voucherId === deleteTarget.voucherId) {
-        setDetailVoucher(null);
+      if (editingVoucher?.voucherId === deleteTarget.voucherId) {
+        handleCloseModal();
       }
       await loadVouchers();
     } catch (err) {
@@ -392,11 +423,11 @@ export const AdminVoucherPage: React.FC = () => {
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <button
                           type="button"
-                          disabled={detailLoading}
-                          onClick={() => handleViewDetail(v.voucherId)}
+                          disabled={editLoading}
+                          onClick={() => handleOpenEdit(v.voucherId)}
                           className="btn btn-sm btn-outline-brand"
                         >
-                          Chi tiết
+                          Chỉnh sửa
                         </button>
                         <button
                           type="button"
@@ -417,85 +448,8 @@ export const AdminVoucherPage: React.FC = () => {
         </section>
       </div>
 
-      {/* UC-29.2: Detail Modal */}
-      {detailVoucher && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 50,
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '500px',
-              backgroundColor: '#FFFFFF',
-              borderRadius: '10px',
-              padding: '20px 22px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '17px', color: 'var(--color-brand-teal)' }}>
-                Chi tiết mã giảm giá: {detailVoucher.code}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setDetailVoucher(null)}
-                style={{ border: 'none', background: 'none', fontSize: '20px', cursor: 'pointer', color: '#6B7280' }}
-              >
-                ×
-              </button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '8px 12px', fontSize: '13px' }}>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Tên chương trình:</span>
-              <strong>{detailVoucher.name}</strong>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Loại giảm:</span>
-              <span>{detailVoucher.discountType === 'PERCENTAGE' ? 'Phần trăm (%)' : 'Số tiền cố định (₫)'}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Mức giảm:</span>
-              <strong style={{ color: 'var(--color-action-orange)' }}>{formatDiscountLabel(detailVoucher)}</strong>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Đơn tối thiểu:</span>
-              <span>{formatVnd(detailVoucher.minOrderValue)}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Tổng giới hạn lượt dùng:</span>
-              <span>{detailVoucher.usageLimit} lượt</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Giới hạn mỗi khách:</span>
-              <span>{detailVoucher.usageLimitPerCustomer} lượt / khách</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Bắt đầu:</span>
-              <span>{formatDateTimeVi(detailVoucher.startsAt)}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Kết thúc:</span>
-              <span>{formatDateTimeVi(detailVoucher.endsAt)}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Trạng thái:</span>
-              <span>
-                {detailVoucher.status === 'ACTIVE' ? 'Hoạt động (ACTIVE)' : 'Tạm ngưng (INACTIVE)'}
-              </span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>Quản trị viên quản lý:</span>
-              <span>{detailVoucher.createdByEmail || `#${detailVoucher.createdByAdminId}`}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
-              <button
-                type="button"
-                onClick={() => setDetailVoucher(null)}
-                className="btn btn-md btn-outline-neutral"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* UC-29.3: Compact Create Modal (no horizontal/vertical scrollbars) */}
-      {createOpen && (
+      {/* Create / Edit Voucher Modal */}
+      {modalOpen && (
         <div
           role="dialog"
           aria-modal="true"
@@ -511,7 +465,7 @@ export const AdminVoucherPage: React.FC = () => {
           }}
         >
           <form
-            onSubmit={handleCreateSubmit}
+            onSubmit={handleFormSubmit}
             style={{
               width: '100%',
               maxWidth: '520px',
@@ -524,13 +478,20 @@ export const AdminVoucherPage: React.FC = () => {
               gap: '10px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '16px', color: 'var(--color-brand-teal)' }}>
-                Tạo mã giảm giá mới
-              </h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '16px', color: 'var(--color-brand-teal)' }}>
+                  {editingVoucher ? `Chỉnh sửa mã giảm giá: ${editingVoucher.code}` : 'Tạo mã giảm giá mới'}
+                </h2>
+                {editingVoucher && (
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                    Quản trị viên tạo: {editingVoucher.createdByEmail || `#${editingVoucher.createdByAdminId}`}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={() => setCreateOpen(false)}
+                onClick={handleCloseModal}
                 style={{ border: 'none', background: 'none', fontSize: '20px', lineHeight: 1, cursor: 'pointer', color: '#6B7280' }}
               >
                 ×
@@ -685,7 +646,7 @@ export const AdminVoucherPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
               <button
                 type="button"
-                onClick={() => setCreateOpen(false)}
+                onClick={handleCloseModal}
                 className="btn btn-md btn-outline-neutral"
               >
                 Hủy
@@ -695,7 +656,7 @@ export const AdminVoucherPage: React.FC = () => {
                 disabled={submitting}
                 className="btn btn-md btn-primary"
               >
-                {submitting ? 'Đang lưu...' : 'Tạo voucher'}
+                {submitting ? 'Đang lưu...' : editingVoucher ? 'Lưu thay đổi' : 'Tạo voucher'}
               </button>
             </div>
           </form>
