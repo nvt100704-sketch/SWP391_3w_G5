@@ -1,6 +1,8 @@
 package com.bookstore.service;
-import com.bookstore.dto.response.SalesStatisticsResponse;
 
+import com.bookstore.dto.response.SalesStatisticsResponse;
+import com.bookstore.dto.response.SalesStatisticsResponse.DailyRevenueItem;
+import com.bookstore.dto.response.SalesStatisticsResponse.TopProductItem;
 import com.bookstore.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -30,20 +33,22 @@ public class SalesStatisticsService {
 
     @Transactional(readOnly = true)
     public SalesStatisticsResponse getSalesStatistics(LocalDate fromDate, LocalDate toDate) {
-        LocalDate safeTo = toDate != null ? toDate : LocalDate.now(VN_ZONE);
-        LocalDate safeFrom = fromDate != null ? fromDate : safeTo.minusDays(29);
+        LocalDate safeTo = (toDate != null) ? toDate : LocalDate.now(VN_ZONE);
+        LocalDate safeFrom = (fromDate != null) ? fromDate : safeTo.minusDays(29);
+
         if (safeFrom.isAfter(safeTo)) {
-            LocalDate tmp = safeFrom;
+            LocalDate temp = safeFrom;
             safeFrom = safeTo;
-            safeTo = tmp;
+            safeTo = temp;
         }
 
-        LocalDateTime start = safeFrom.atStartOfDay(VN_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
-        LocalDateTime end = safeTo.plusDays(1).atStartOfDay(VN_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        LocalDateTime start = toUtcStartOfDay(safeFrom);
+        LocalDateTime end = toUtcStartOfDay(safeTo.plusDays(1));
 
         Object[] summary = orderRepository.fetchSalesSummary(start, end);
-        // Handle Hibernate wrapping single-row native query result
-        Object[] row = (summary.length == 1 && summary[0] instanceof Object[]) ? (Object[]) summary[0] : summary;
+        Object[] row = (summary.length == 1 && summary[0] instanceof Object[])
+                ? (Object[]) summary[0]
+                : summary;
 
         BigDecimal totalRevenue = toBigDecimal(row[0]);
         long totalOrders = toLong(row[1]);
@@ -54,29 +59,8 @@ public class SalesStatisticsService {
                 ? totalRevenue.divide(BigDecimal.valueOf(completedOrders), 0, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
 
-        Map<LocalDate, DailyAccumulator> dailyMap = new TreeMap<>();
-        for (Object[] r : orderRepository.fetchDeliveredOrdersForDailyRevenue(start, end)) {
-            LocalDate vnDate = toUtcInstant(r[0]).atZone(VN_ZONE).toLocalDate();
-            BigDecimal amount = toBigDecimal(r[1]);
-            dailyMap.computeIfAbsent(vnDate, k -> new DailyAccumulator()).add(amount);
-        }
-        List<SalesStatisticsResponse.DailyRevenueItem> dailyRevenues = dailyMap.entrySet().stream()
-                .map(e -> new SalesStatisticsResponse.DailyRevenueItem(
-                        e.getKey(),
-                        e.getValue().count,
-                        e.getValue().revenue))
-                .toList();
-
-        List<SalesStatisticsResponse.TopProductItem> topProducts = orderRepository
-                .fetchTopProducts(start, end)
-                .stream()
-                .map(r -> new SalesStatisticsResponse.TopProductItem(
-                        toLong(r[0]),
-                        String.valueOf(r[1]),
-                        toLong(r[2]),
-                        toBigDecimal(r[3])))
-                .toList();
-
+        List<DailyRevenueItem> dailyRevenues = buildDailyRevenues(start, end);
+        List<TopProductItem> topProducts = buildTopProducts(start, end);
         long activeProducts = orderRepository.countActiveProducts();
         long totalCustomers = orderRepository.countTotalCustomers();
 
@@ -91,44 +75,73 @@ public class SalesStatisticsService {
                 activeProducts,
                 totalCustomers,
                 dailyRevenues,
-                topProducts);
+                topProducts
+        );
+    }
+
+    private List<DailyRevenueItem> buildDailyRevenues(LocalDateTime start, LocalDateTime end) {
+        Map<LocalDate, DailyTotal> dailyMap = new TreeMap<>();
+
+        for (Object[] row : orderRepository.fetchDeliveredOrdersForDailyRevenue(start, end)) {
+            LocalDate vnDate = toUtcInstant(row[0]).atZone(VN_ZONE).toLocalDate();
+            BigDecimal amount = toBigDecimal(row[1]);
+
+            DailyTotal total = dailyMap.get(vnDate);
+            if (total == null) {
+                total = new DailyTotal();
+                dailyMap.put(vnDate, total);
+            }
+            total.count++;
+            total.revenue = total.revenue.add(amount);
+        }
+
+        List<DailyRevenueItem> result = new ArrayList<>();
+        for (Map.Entry<LocalDate, DailyTotal> entry : dailyMap.entrySet()) {
+            DailyTotal total = entry.getValue();
+            result.add(new DailyRevenueItem(entry.getKey(), total.count, total.revenue));
+        }
+        return result;
+    }
+
+    private List<TopProductItem> buildTopProducts(LocalDateTime start, LocalDateTime end) {
+        List<TopProductItem> result = new ArrayList<>();
+        for (Object[] row : orderRepository.fetchTopProducts(start, end)) {
+            result.add(new TopProductItem(
+                    toLong(row[0]),
+                    String.valueOf(row[1]),
+                    toLong(row[2]),
+                    toBigDecimal(row[3])
+            ));
+        }
+        return result;
+    }
+
+    private LocalDateTime toUtcStartOfDay(LocalDate vnDate) {
+        return vnDate.atStartOfDay(VN_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     private BigDecimal toBigDecimal(Object val) {
-        if (val == null)
-            return BigDecimal.ZERO;
-        if (val instanceof BigDecimal bd)
-            return bd;
+        if (val == null) return BigDecimal.ZERO;
+        if (val instanceof BigDecimal bd) return bd;
         return new BigDecimal(val.toString());
     }
 
     private long toLong(Object val) {
-        if (val == null)
-            return 0L;
-        if (val instanceof Number n)
-            return n.longValue();
+        if (val == null) return 0L;
+        if (val instanceof Number n) return n.longValue();
         return Long.parseLong(val.toString());
     }
 
     private Instant toUtcInstant(Object val) {
-        if (val instanceof Instant i)
-            return i;
-        if (val instanceof Timestamp ts)
-            return ts.toLocalDateTime().toInstant(ZoneOffset.UTC);
-        if (val instanceof OffsetDateTime odt)
-            return odt.toInstant();
-        if (val instanceof LocalDateTime ldt)
-            return ldt.toInstant(ZoneOffset.UTC);
+        if (val instanceof Instant i) return i;
+        if (val instanceof Timestamp ts) return ts.toLocalDateTime().toInstant(ZoneOffset.UTC);
+        if (val instanceof OffsetDateTime odt) return odt.toInstant();
+        if (val instanceof LocalDateTime ldt) return ldt.toInstant(ZoneOffset.UTC);
         return Instant.parse(val.toString());
     }
 
-    private static final class DailyAccumulator {
+    private static class DailyTotal {
         long count;
         BigDecimal revenue = BigDecimal.ZERO;
-
-        void add(BigDecimal amount) {
-            count++;
-            revenue = revenue.add(amount);
-        }
     }
 }
