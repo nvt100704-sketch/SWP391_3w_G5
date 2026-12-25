@@ -1,4 +1,5 @@
 package com.bookstore.repository;
+
 import com.bookstore.entity.CustomerNotification;
 
 import org.springframework.data.domain.Page;
@@ -19,8 +20,11 @@ public interface NotificationRepository extends JpaRepository<CustomerNotificati
 
     @Modifying
     @Query("""
-            update CustomerNotification n set n.readAt = :readAt
-            where n.recipient.customerId = :recipientId and n.notificationId in :ids and n.readAt is null
+            update CustomerNotification n
+            set n.readAt = :readAt
+            where n.recipient.customerId = :recipientId
+              and n.notificationId in :ids
+              and n.readAt is null
             """)
     void markRead(Long recipientId, Set<Long> ids, LocalDateTime readAt);
 

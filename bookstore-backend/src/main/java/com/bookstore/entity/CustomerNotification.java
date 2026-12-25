@@ -33,13 +33,34 @@ public class CustomerNotification {
     @Column(name = "read_at")
     private LocalDateTime readAt;
 
-    protected CustomerNotification() {}
+    protected CustomerNotification() {
+    }
 
-    public Long getNotificationId() { return notificationId; }
-    public Customer getRecipient() { return recipient; }
-    public Staff getCreator() { return creator; }
-    public String getTitle() { return title; }
-    public String getMessage() { return message; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime getReadAt() { return readAt; }
+    public Long getNotificationId() {
+        return notificationId;
+    }
+
+    public Customer getRecipient() {
+        return recipient;
+    }
+
+    public Staff getCreator() {
+        return creator;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getReadAt() {
+        return readAt;
+    }
 }
