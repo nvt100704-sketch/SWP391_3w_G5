@@ -30,7 +30,8 @@ public interface NotificationRepository extends JpaRepository<CustomerNotificati
     String INSERT_FOR_ACTIVE_CUSTOMERS = """
             insert into notifications (recipient_id, created_by, title, message, created_at)
             select c.customer_id, :staffId, :title, :message, :createdAt
-            from customers c where c.status = 'ACTIVE' and c.deleted_at is null
+            from customers c
+            where c.status = 'ACTIVE' and c.deleted_at is null
             """;
 
     @Modifying

@@ -13,8 +13,14 @@ public final class NotificationResponse {
 
     public record UnreadCount(long count) {}
 
-    public record StaffItem(Long notificationId, String title, String message, Instant createdAt,
-                            Recipient recipient, String creatorEmail) {}
+    public record StaffItem(
+            Long notificationId,
+            String title,
+            String message,
+            Instant createdAt,
+            Recipient recipient,
+            String creatorEmail
+    ) {}
 
     public record Recipient(Long customerId, String fullName, String email) {}
 
