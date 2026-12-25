@@ -1,4 +1,5 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.request.CreateStaffRequest;
 import com.bookstore.dto.request.UpdateStaffStatusRequest;
 import com.bookstore.dto.response.PagedStaffResponse;
@@ -6,11 +7,10 @@ import com.bookstore.dto.response.StaffDetailResponse;
 import com.bookstore.dto.response.StaffResponse;
 import com.bookstore.entity.Admin;
 import com.bookstore.entity.Staff;
+import com.bookstore.exception.BusinessException;
 import com.bookstore.repository.AdminRepository;
 import com.bookstore.repository.CustomerRepository;
 import com.bookstore.repository.StaffRepository;
-
-import com.bookstore.exception.BusinessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,7 +20,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 public class StaffService {
@@ -46,19 +48,22 @@ public class StaffService {
     public PagedStaffResponse getStaffAccounts(String keyword, String status, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
-        String safeKeyword = keyword == null ? "" : keyword.strip();
-        String safeStatus = status == null ? "" : status.strip().toUpperCase(Locale.ROOT);
 
-        Pageable pageable = PageRequest.of(
-                safePage,
-                safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+        String cleanKeyword = (keyword == null) ? "" : keyword.trim();
+        String cleanStatus = (status == null) ? "" : status.trim().toUpperCase();
 
-        Page<Staff> staffPage = staffRepository.searchStaffAccounts(safeKeyword, safeStatus, pageable);
+        Sort newestFirst = Sort.by(Sort.Direction.DESC, "createdAt");
+        Pageable pageable = PageRequest.of(safePage, safeSize, newestFirst);
+
+        Page<Staff> staffPage = staffRepository.searchStaffAccounts(cleanKeyword, cleanStatus, pageable);
+
+        List<StaffResponse> items = new ArrayList<>();
+        for (Staff staff : staffPage.getContent()) {
+            items.add(toResponse(staff));
+        }
 
         return new PagedStaffResponse(
-                staffPage.getContent().stream().map(this::toResponse).toList(),
+                items,
                 staffPage.getNumber(),
                 staffPage.getSize(),
                 staffPage.getTotalElements(),
@@ -68,10 +73,9 @@ public class StaffService {
 
     @Transactional(readOnly = true)
     public StaffDetailResponse getStaffDetail(Long staffId) {
-        Staff staff = staffRepository.findByStaffIdAndDeletedAtIsNull(staffId)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản nhân viên", HttpStatus.NOT_FOUND));
-
+        Staff staff = getStaffOrThrow(staffId);
         Admin admin = staff.getManagedByAdmin();
+
         return new StaffDetailResponse(
                 staff.getStaffId(),
                 staff.getEmail(),
@@ -80,26 +84,25 @@ public class StaffService {
                 staff.getCreatedAt(),
                 staff.getUpdatedAt(),
                 admin != null ? admin.getAdminId() : null,
-                admin != null ? admin.getEmail() : null);
+                admin != null ? admin.getEmail() : null
+        );
     }
 
     @Transactional
     public StaffResponse createStaff(CreateStaffRequest request, String adminEmail) {
-        Admin admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(adminEmail)
-                .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
+        Admin admin = getAdminOrThrow(adminEmail);
+        String email = request.email().trim().toLowerCase();
 
-        String normalizedEmail = request.email().strip().toLowerCase(Locale.ROOT);
-        if (staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
-                || adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail).isPresent()
-                || customerRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
+        if (isEmailTaken(email)) {
             throw new BusinessException("Email đã tồn tại trong hệ thống", HttpStatus.CONFLICT);
         }
 
         Staff staff = new Staff();
         staff.setManagedByAdmin(admin);
-        staff.setEmail(normalizedEmail);
+        staff.setEmail(email);
         staff.setPasswordHash(passwordEncoder.encode(request.password()));
         staff.setStatus("ACTIVE");
+        staff.setEmailVerifiedAt(LocalDateTime.now());
 
         Staff saved = staffRepository.save(staff);
         return toResponse(saved);
@@ -107,19 +110,38 @@ public class StaffService {
 
     @Transactional
     public StaffResponse updateStaffStatus(Long staffId, UpdateStaffStatusRequest request, String adminEmail) {
-        Admin admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(adminEmail)
-                .orElseThrow(() -> new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN));
+        Admin admin = getAdminOrThrow(adminEmail);
+        Staff staff = getStaffOrThrow(staffId);
 
-        Staff staff = staffRepository.findByStaffIdAndDeletedAtIsNull(staffId)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản nhân viên", HttpStatus.NOT_FOUND));
-
-        String nextStatus = request.status().strip().toUpperCase(Locale.ROOT);
-        staff.setStatus(nextStatus);
+        staff.setStatus(request.status().trim().toUpperCase());
         staff.setManagedByAdmin(admin);
         staff.advanceAuthVersion();
 
         Staff saved = staffRepository.save(staff);
         return toResponse(saved);
+    }
+
+    private Admin getAdminOrThrow(String adminEmail) {
+        Admin admin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(adminEmail).orElse(null);
+        if (admin == null) {
+            throw new BusinessException("Tài khoản quản trị không hợp lệ", HttpStatus.FORBIDDEN);
+        }
+        return admin;
+    }
+
+    private Staff getStaffOrThrow(Long staffId) {
+        Staff staff = staffRepository.findByStaffIdAndDeletedAtIsNull(staffId).orElse(null);
+        if (staff == null) {
+            throw new BusinessException("Không tìm thấy tài khoản nhân viên", HttpStatus.NOT_FOUND);
+        }
+        return staff;
+    }
+
+    private boolean isEmailTaken(String email) {
+        boolean inStaff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email).isPresent();
+        boolean inAdmin = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email).isPresent();
+        boolean inCustomer = customerRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(email);
+        return inStaff || inAdmin || inCustomer;
     }
 
     private StaffResponse toResponse(Staff staff) {
@@ -129,6 +151,7 @@ public class StaffService {
                 staff.getStatus(),
                 staff.getEmailVerifiedAt(),
                 staff.getCreatedAt(),
-                staff.getUpdatedAt());
+                staff.getUpdatedAt()
+        );
     }
 }
