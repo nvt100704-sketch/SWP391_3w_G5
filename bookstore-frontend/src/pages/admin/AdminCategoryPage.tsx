@@ -235,20 +235,29 @@ export const AdminCategoryPage: React.FC = () => {
         setTogglingId(cat.categoryId);
         try {
             const updated = await categoryApi.toggleCategoryStatus(cat.categoryId);
-            setData((prev) =>
-                prev
-                    ? {
-                        ...prev,
-                        items: prev.items.map((item) =>
-                            item.categoryId === updated.categoryId ? updated : item
-                        ),
-                    }
-                    : prev
-            );
             setSuccessMsg(
                 `Đã chuyển danh mục "${updated.name}" sang trạng thái ${updated.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'
                 }.`
             );
+
+            if (statusFilter) {
+                if (data && data.items.length === 1 && page > 0) {
+                    setPage((p) => Math.max(0, p - 1));
+                } else {
+                    await fetchCategories();
+                }
+            } else {
+                setData((prev) =>
+                    prev
+                        ? {
+                            ...prev,
+                            items: prev.items.map((item) =>
+                                item.categoryId === updated.categoryId ? updated : item
+                            ),
+                        }
+                        : prev
+                );
+            }
         } catch (err: unknown) {
             setToggleError(
                 getErrorMessage(err, 'Không thể cập nhật trạng thái danh mục. Vui lòng thử lại.')
@@ -303,180 +312,180 @@ export const AdminCategoryPage: React.FC = () => {
                     </div>
 
                     <div style={{ overflowX: 'auto' }}>
-                {listError ? (
-                    <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
-                        <Alert type="error" message={listError} />
-                        <button
-                            type="button"
-                            onClick={fetchCategories}
-                            className="btn btn-md btn-primary"
-                        >
-                            Thử lại
-                        </button>
-                    </div>
-                ) : loading ? (
-                    <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
-                        Đang tải danh sách danh mục...
-                    </div>
-                ) : items.length === 0 ? (
-                    <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
-                        Chưa có danh mục nào phù hợp.
-                    </div>
-                ) : (
-                    <>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                            <thead>
-                                <tr style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', textAlign: 'left' }}>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>ID</th>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Tên danh mục</th>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Mô tả</th>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Trạng thái</th>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Ngày tạo</th>
-                                    <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, textAlign: 'right' }}>
-                                        Thao tác
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {items.map((cat) => {
-                                    const isActive = cat.status === 'ACTIVE';
-                                    const isToggling = togglingId === cat.categoryId;
-                                    return (
-                                        <tr key={cat.categoryId} style={{ borderBottom: '1px solid #F3F4F6' }}>
-                                            <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                                                #{cat.categoryId}
-                                            </td>
-                                            <td style={{ padding: '12px 16px' }}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openCategoryProductsModal(cat)}
-                                                    title="Nhấn để xem sản phẩm thuộc danh mục này"
-                                                    style={{
-                                                        border: 'none',
-                                                        background: 'none',
-                                                        padding: 0,
-                                                        fontWeight: 700,
-                                                        fontSize: '13px',
-                                                        color: 'var(--color-brand-teal)',
-                                                        cursor: 'pointer',
-                                                        textAlign: 'left',
-                                                    }}
-                                                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
-                                                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
-                                                >
-                                                    {cat.name}
-                                                </button>
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', maxWidth: '340px' }}>
-                                                {cat.description || '—'}
-                                            </td>
-                                            <td style={{ padding: '12px 16px' }}>
-                                                <button
-                                                    type="button"
-                                                    disabled={isToggling}
-                                                    onClick={() => handleToggleStatus(cat)}
-                                                    title="Nhấn để chuyển đổi trạng thái"
-                                                    style={{
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '6px',
-                                                        padding: '4px 10px',
-                                                        borderRadius: '999px',
-                                                        border: isActive ? '1px solid #A7F3D0' : '1px solid #D1D5DB',
-                                                        fontSize: '11px',
-                                                        fontWeight: 700,
-                                                        backgroundColor: isActive ? '#ECFDF5' : '#F3F4F6',
-                                                        color: isActive ? '#047857' : '#4B5563',
-                                                        whiteSpace: 'nowrap',
-                                                        cursor: isToggling ? 'wait' : 'pointer',
-                                                        opacity: isToggling ? 0.65 : 1,
-                                                    }}
-                                                >
-                                                    <span
-                                                        style={{
-                                                            width: '7px',
-                                                            height: '7px',
-                                                            borderRadius: '50%',
-                                                            backgroundColor: isActive ? '#10B981' : '#9CA3AF',
-                                                        }}
-                                                    />
-                                                    {isToggling ? 'Đang đổi...' : isActive ? 'Hoạt động' : 'Tạm ngưng'}
-                                                </button>
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
-                                                {new Date(cat.createdAt).toLocaleDateString('vi-VN')}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openEditModal(cat)}
-                                                        className="btn btn-sm btn-outline-brand"
-                                                    >
-                                                        Sửa
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openDeleteModal(cat)}
-                                                        className="btn btn-sm btn-outline-danger"
-                                                    >
-                                                        Xóa
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-
-                        {data && data.totalPages > 1 && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '8px',
-                                    padding: '14px 16px',
-                                    borderTop: '1px solid #F3F4F6',
-                                }}
-                            >
+                        {listError ? (
+                            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
+                                <Alert type="error" message={listError} />
                                 <button
                                     type="button"
-                                    disabled={data.page <= 0}
-                                    onClick={() => setPage((p) => Math.max(0, p - 1))}
-                                    className="btn btn-sm btn-outline-neutral"
+                                    onClick={fetchCategories}
+                                    className="btn btn-md btn-primary"
                                 >
-                                    Trước
-                                </button>
-
-                                {Array.from({ length: data.totalPages }).map((_, idx) => {
-                                    const isActivePage = idx === data.page;
-                                    return (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            onClick={() => setPage(idx)}
-                                            className={`btn btn-sm ${isActivePage ? 'btn-primary' : 'btn-outline-neutral'}`}
-                                            style={{ minWidth: '30px', padding: '0 8px' }}
-                                        >
-                                            {idx + 1}
-                                        </button>
-                                    );
-                                })}
-
-                                <button
-                                    type="button"
-                                    disabled={data.page >= data.totalPages - 1}
-                                    onClick={() => setPage((p) => Math.min(data.totalPages - 1, p + 1))}
-                                    className="btn btn-sm btn-outline-neutral"
-                                >
-                                    Sau
+                                    Thử lại
                                 </button>
                             </div>
+                        ) : loading ? (
+                            <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
+                                Đang tải danh sách danh mục...
+                            </div>
+                        ) : items.length === 0 ? (
+                            <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: '14px' }}>
+                                Chưa có danh mục nào phù hợp.
+                            </div>
+                        ) : (
+                            <>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                    <thead>
+                                        <tr style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', textAlign: 'left' }}>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>ID</th>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Tên danh mục</th>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Mô tả</th>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Trạng thái</th>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Ngày tạo</th>
+                                            <th style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', fontWeight: 600, textAlign: 'right' }}>
+                                                Thao tác
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {items.map((cat) => {
+                                            const isActive = cat.status === 'ACTIVE';
+                                            const isToggling = togglingId === cat.categoryId;
+                                            return (
+                                                <tr key={cat.categoryId} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                                                    <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                                        #{cat.categoryId}
+                                                    </td>
+                                                    <td style={{ padding: '12px 16px' }}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openCategoryProductsModal(cat)}
+                                                            title="Nhấn để xem sản phẩm thuộc danh mục này"
+                                                            style={{
+                                                                border: 'none',
+                                                                background: 'none',
+                                                                padding: 0,
+                                                                fontWeight: 700,
+                                                                fontSize: '13px',
+                                                                color: 'var(--color-brand-teal)',
+                                                                cursor: 'pointer',
+                                                                textAlign: 'left',
+                                                            }}
+                                                            onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+                                                            onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
+                                                        >
+                                                            {cat.name}
+                                                        </button>
+                                                    </td>
+                                                    <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', maxWidth: '340px' }}>
+                                                        {cat.description || '—'}
+                                                    </td>
+                                                    <td style={{ padding: '12px 16px' }}>
+                                                        <button
+                                                            type="button"
+                                                            disabled={isToggling}
+                                                            onClick={() => handleToggleStatus(cat)}
+                                                            title="Nhấn để chuyển đổi trạng thái"
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '6px',
+                                                                padding: '4px 10px',
+                                                                borderRadius: '999px',
+                                                                border: isActive ? '1px solid #A7F3D0' : '1px solid #D1D5DB',
+                                                                fontSize: '11px',
+                                                                fontWeight: 700,
+                                                                backgroundColor: isActive ? '#ECFDF5' : '#F3F4F6',
+                                                                color: isActive ? '#047857' : '#4B5563',
+                                                                whiteSpace: 'nowrap',
+                                                                cursor: isToggling ? 'wait' : 'pointer',
+                                                                opacity: isToggling ? 0.65 : 1,
+                                                            }}
+                                                        >
+                                                            <span
+                                                                style={{
+                                                                    width: '7px',
+                                                                    height: '7px',
+                                                                    borderRadius: '50%',
+                                                                    backgroundColor: isActive ? '#10B981' : '#9CA3AF',
+                                                                }}
+                                                            />
+                                                            {isToggling ? 'Đang đổi...' : isActive ? 'Hoạt động' : 'Tạm ngưng'}
+                                                        </button>
+                                                    </td>
+                                                    <td style={{ padding: '12px 16px', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
+                                                        {new Date(cat.createdAt).toLocaleDateString('vi-VN')}
+                                                    </td>
+                                                    <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEditModal(cat)}
+                                                                className="btn btn-sm btn-outline-brand"
+                                                            >
+                                                                Sửa
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openDeleteModal(cat)}
+                                                                className="btn btn-sm btn-outline-danger"
+                                                            >
+                                                                Xóa
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+
+                                {data && data.totalPages > 1 && (
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            padding: '14px 16px',
+                                            borderTop: '1px solid #F3F4F6',
+                                        }}
+                                    >
+                                        <button
+                                            type="button"
+                                            disabled={data.page <= 0}
+                                            onClick={() => setPage((p) => Math.max(0, p - 1))}
+                                            className="btn btn-sm btn-outline-neutral"
+                                        >
+                                            Trước
+                                        </button>
+
+                                        {Array.from({ length: data.totalPages }).map((_, idx) => {
+                                            const isActivePage = idx === data.page;
+                                            return (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    onClick={() => setPage(idx)}
+                                                    className={`btn btn-sm ${isActivePage ? 'btn-primary' : 'btn-outline-neutral'}`}
+                                                    style={{ minWidth: '30px', padding: '0 8px' }}
+                                                >
+                                                    {idx + 1}
+                                                </button>
+                                            );
+                                        })}
+
+                                        <button
+                                            type="button"
+                                            disabled={data.page >= data.totalPages - 1}
+                                            onClick={() => setPage((p) => Math.min(data.totalPages - 1, p + 1))}
+                                            className="btn btn-sm btn-outline-neutral"
+                                        >
+                                            Sau
+                                        </button>
+                                    </div>
+                                )}
+                            </>
                         )}
-                    </>
-                )}
                     </div>
                 </section>
             </div>
@@ -772,9 +781,7 @@ export const AdminCategoryPage: React.FC = () => {
                             <Alert type="error" message={deleteError} />
                         ) : (
                             <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)', lineHeight: '20px' }}>
-                                Bạn có chắc chắn muốn xóa vĩnh viễn danh mục{' '}
-                                <strong style={{ color: 'var(--color-text-primary)' }}>"{deletingCategory.name}"</strong>?
-                                Hành động này không thể hoàn tác.
+                                Bạn có chắc chắn muốn xóa danh mục{' '}
                             </p>
                         )}
 

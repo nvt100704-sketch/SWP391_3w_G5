@@ -1,24 +1,26 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.request.ApplyVoucherRequest;
 import com.bookstore.dto.request.CreateVoucherRequest;
+import com.bookstore.dto.request.UpdateVoucherRequest;
 import com.bookstore.dto.request.UpdateVoucherStatusRequest;
 import com.bookstore.dto.response.ApplyVoucherResponse;
 import com.bookstore.dto.response.VoucherResponse;
+import com.bookstore.entity.Admin;
+import com.bookstore.entity.Customer;
 import com.bookstore.entity.SavedVoucher;
 import com.bookstore.entity.SavedVoucherId;
+import com.bookstore.entity.ShopOrder;
+import com.bookstore.entity.Staff;
 import com.bookstore.entity.Voucher;
-import com.bookstore.repository.SavedVoucherRepository;
-import com.bookstore.repository.VoucherRepository;
-
 import com.bookstore.exception.BusinessException;
-import com.bookstore.entity.Customer;
+import com.bookstore.mapper.VoucherMapper;
+import com.bookstore.repository.AdminRepository;
 import com.bookstore.repository.CustomerRepository;
 import com.bookstore.repository.OrderRepository;
-import com.bookstore.entity.ShopOrder;
-import com.bookstore.entity.Admin;
-import com.bookstore.repository.AdminRepository;
-import com.bookstore.entity.Staff;
+import com.bookstore.repository.SavedVoucherRepository;
 import com.bookstore.repository.StaffRepository;
+import com.bookstore.repository.VoucherRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -41,6 +44,8 @@ public class VoucherService {
     private static final String TYPE_FIXED_AMOUNT = "FIXED_AMOUNT";
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_INACTIVE = "INACTIVE";
+
+    // BR-16: Đơn bị hủy hoặc hết hạn thanh toán VNPay không tính vào lượt dùng (tự động hoàn mã)
     private static final Set<ShopOrder.Status> INACTIVE_VOUCHER_ORDER_STATUSES =
             Set.of(ShopOrder.Status.CANCELED, ShopOrder.Status.PAYMENT_EXPIRED);
 
@@ -57,7 +62,8 @@ public class VoucherService {
             CustomerRepository customerRepository,
             AdminRepository adminRepository,
             StaffRepository staffRepository,
-            OrderRepository orderRepository) {
+            OrderRepository orderRepository
+    ) {
         this.voucherRepository = voucherRepository;
         this.savedVoucherRepository = savedVoucherRepository;
         this.customerRepository = customerRepository;
@@ -66,9 +72,9 @@ public class VoucherService {
         this.orderRepository = orderRepository;
     }
 
-    // ==================== CUSTOMER (UC-15, UC-16) ====================
+    // ==================== CUSTOMER (UC-15, UC-16, UC-17, UC-18) ====================
 
-    // UC-15: View Available Vouchers (optional filter by orderAmount, marks saved for logged-in customer)
+    // UC-15: Xem danh sách voucher đang khả dụng (lọc thêm theo orderAmount nếu có)
     @Transactional(readOnly = true)
     public List<VoucherResponse> getAvailableVouchers(BigDecimal orderAmount, String customerEmail) {
         if (orderAmount != null && orderAmount.compareTo(BigDecimal.ZERO) < 0) {
@@ -76,48 +82,47 @@ public class VoucherService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+
+        // Nếu khách đang đăng nhập, nạp thêm danh sách mã đã lưu & số lần khách đã dùng từng mã
         Set<Long> savedIds = Collections.emptySet();
         Map<Long, Long> customerUsageMap = Collections.emptyMap();
-        if (customerEmail != null && !customerEmail.isBlank()) {
-            Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail).orElse(null);
-            if (customer != null) {
-                savedIds = new HashSet<>(savedVoucherRepository.findSavedVoucherIdsByCustomerId(customer.getCustomerId()));
-                customerUsageMap = loadCustomerUsageMap(customer.getCustomerId());
-            }
+        Customer customer = findCustomerIfPresent(customerEmail);
+        if (customer != null) {
+            savedIds = new HashSet<>(savedVoucherRepository.findSavedVoucherIdsByCustomerId(customer.getCustomerId()));
+            customerUsageMap = loadCustomerUsageMap(customer.getCustomerId());
         }
 
         Set<Long> finalSavedIds = savedIds;
-        Map<Long, Long> finalCustomerUsageMap = customerUsageMap;
+        Map<Long, Long> finalUsageMap = customerUsageMap;
+
         return voucherRepository.findAvailableVouchers(now)
                 .stream()
-                .filter(voucher -> orderAmount == null
-                        || voucher.getMinOrderValue().compareTo(orderAmount) <= 0)
-                .map(voucher -> toResponse(
+                .filter(voucher -> orderAmount == null || voucher.getMinOrderValue().compareTo(orderAmount) <= 0)
+                .map(voucher -> VoucherMapper.toResponse(
                         voucher,
                         finalSavedIds.contains(voucher.getVoucherId()),
                         null,
-                        now,
+                        isVoucherActiveAt(voucher, now),
                         false,
-                        finalCustomerUsageMap.getOrDefault(voucher.getVoucherId(), 0L)))
+                        finalUsageMap.getOrDefault(voucher.getVoucherId(), 0L)
+                ))
                 .toList();
     }
 
-    // UC-16: Save Vouchers
+    // UC-16: Lưu mã giảm giá vào ví (BR-17, BR-26: lưu không tính là đã sử dụng)
     @Transactional
     public VoucherResponse saveVoucher(String customerEmail, Long voucherId) {
-        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
-
-        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
-                .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
-
+        Customer customer = getActiveCustomer(customerEmail);
+        Voucher voucher = findVoucherOrThrow(voucherId, "Mã giảm giá không tồn tại");
         LocalDateTime now = LocalDateTime.now();
-        if (!isVoucherCurrentlyUsable(voucher, now)) {
+
+        if (!isVoucherActiveAt(voucher, now)) {
             throw new BusinessException("Mã giảm giá đã hết hạn hoặc không còn khả dụng", HttpStatus.BAD_REQUEST);
         }
 
         long customerUsedCount = orderRepository.countCustomerVoucherUsage(
-                customer.getCustomerId(), voucherId, INACTIVE_VOUCHER_ORDER_STATUSES);
+                customer.getCustomerId(), voucherId, INACTIVE_VOUCHER_ORDER_STATUSES
+        );
         if (customerUsedCount >= voucher.getUsageLimitPerCustomer()) {
             throw new BusinessException(perCustomerLimitReachedMessage(voucher), HttpStatus.BAD_REQUEST);
         }
@@ -133,65 +138,64 @@ public class VoucherService {
         savedVoucher.setSavedAt(now);
         savedVoucherRepository.save(savedVoucher);
 
-        return toResponse(voucher, true, now, now, false, customerUsedCount);
+        return VoucherMapper.toResponse(voucher, true, now, true, false, customerUsedCount);
     }
 
-    // UC-17: View Saved Vouchers
+    // UC-17: Xem danh sách voucher đã lưu trong ví
     @Transactional(readOnly = true)
     public List<VoucherResponse> getSavedVouchers(String customerEmail) {
-        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
-
+        Customer customer = getActiveCustomer(customerEmail);
         LocalDateTime now = LocalDateTime.now();
         Map<Long, Long> customerUsageMap = loadCustomerUsageMap(customer.getCustomerId());
+
         return savedVoucherRepository.findSavedVouchersWithDetails(customer.getCustomerId())
                 .stream()
-                .map(sv -> toResponse(
-                        sv.getVoucher(),
-                        true,
-                        sv.getSavedAt(),
-                        now,
-                        false,
-                        customerUsageMap.getOrDefault(sv.getVoucher().getVoucherId(), 0L)))
+                .map(saved -> {
+                    Voucher voucher = saved.getVoucher();
+                    long usedCount = customerUsageMap.getOrDefault(voucher.getVoucherId(), 0L);
+                    return VoucherMapper.toResponse(
+                            voucher,
+                            true,
+                            saved.getSavedAt(),
+                            isVoucherActiveAt(voucher, now),
+                            false,
+                            usedCount
+                    );
+                })
                 .toList();
     }
 
-    // UC-18: Apply Vouchers
+    // UC-18: Áp dụng mã giảm giá (bước xem trước — OrderService.place sẽ kiểm tra & tính lại khi đặt thật)
     @Transactional(readOnly = true)
     public ApplyVoucherResponse applyVoucher(String customerEmail, ApplyVoucherRequest request) {
-        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
-
+        Customer customer = getActiveCustomer(customerEmail);
         String normalizedCode = request.code().trim().toUpperCase(Locale.ROOT);
+
         Voucher voucher = voucherRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(normalizedCode)
                 .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
 
-        long usedCount = orderRepository.countActiveVoucherUsage(voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+        long usedCount = orderRepository.countActiveVoucherUsage(
+                voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES
+        );
         long customerUsedCount = orderRepository.countCustomerVoucherUsage(
-                customer.getCustomerId(), voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES);
+                customer.getCustomerId(), voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES
+        );
+
         validateVoucherForOrder(voucher, request.orderSubtotal(), usedCount, customerUsedCount);
 
         BigDecimal discountAmount = calculateDiscount(voucher, request.orderSubtotal());
-        BigDecimal finalAmount = request.orderSubtotal().subtract(discountAmount).max(BigDecimal.ZERO);
-
-        return new ApplyVoucherResponse(
-                voucher.getVoucherId(),
-                voucher.getCode(),
-                voucher.getName(),
-                voucher.getDiscountType(),
-                voucher.getDiscountValue(),
-                request.orderSubtotal(),
-                discountAmount,
-                finalAmount,
-                "Áp dụng mã " + voucher.getCode() + " thành công!");
+        return VoucherMapper.toApplyResponse(voucher, request.orderSubtotal(), discountAmount);
     }
 
+    // Kiểm tra đầy đủ điều kiện BR-17 & BR-18 (dùng chung cho cả Preview và OrderService.place)
     public void validateVoucherForOrder(
             Voucher voucher,
             BigDecimal orderSubtotal,
             long usedCount,
-            long customerUsedCount) {
+            long customerUsedCount
+    ) {
         LocalDateTime now = LocalDateTime.now();
+
         if (voucher.getDeletedAt() != null || !STATUS_ACTIVE.equals(voucher.getStatus())) {
             throw new BusinessException("Mã giảm giá hiện đang tạm ngưng áp dụng", HttpStatus.BAD_REQUEST);
         }
@@ -213,16 +217,20 @@ public class VoucherService {
         if (orderSubtotal.compareTo(voucher.getMinOrderValue()) < 0) {
             throw new BusinessException(
                     "Đơn hàng cần tối thiểu " + formatVndPlain(voucher.getMinOrderValue()) + "₫ để dùng mã này",
-                    HttpStatus.BAD_REQUEST);
+                    HttpStatus.BAD_REQUEST
+            );
         }
     }
 
+    // Tính số tiền giảm giá theo BR-19 (dùng BigDecimal để chính xác tiền tệ, dùng chung với OrderService)
     public BigDecimal calculateDiscount(Voucher voucher, BigDecimal orderSubtotal) {
         BigDecimal rawDiscount;
+
         if (TYPE_PERCENTAGE.equals(voucher.getDiscountType())) {
             rawDiscount = orderSubtotal
                     .multiply(voucher.getDiscountValue())
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
             if (voucher.getMaxDiscount() != null && rawDiscount.compareTo(voucher.getMaxDiscount()) > 0) {
                 rawDiscount = voucher.getMaxDiscount();
             }
@@ -230,177 +238,297 @@ public class VoucherService {
             rawDiscount = voucher.getDiscountValue();
         }
 
+        // Tiền giảm không bao giờ vượt quá tiền hàng và không nhỏ hơn 0
         if (rawDiscount.compareTo(orderSubtotal) > 0) {
             return orderSubtotal.setScale(2, RoundingMode.HALF_UP);
         }
         return rawDiscount.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
-    // ==================== ADMIN / STAFF (UC-29) ====================
+    // ==================== ADMIN / STAFF (UC-28) ====================
 
-    // UC-29.1: View Vouchers
+    // UC-28.1: Xem và lọc danh sách mã giảm giá
     @Transactional(readOnly = true)
     public List<VoucherResponse> getAdminVouchers(String status, String keyword) {
-        String normalizedStatus = normalizeFilter(status);
-        if (normalizedStatus != null) {
-            normalizedStatus = normalizedStatus.toUpperCase(Locale.ROOT);
-            if (!STATUS_ACTIVE.equals(normalizedStatus) && !STATUS_INACTIVE.equals(normalizedStatus)) {
-                throw new BusinessException(
-                        "Trạng thái lọc không hợp lệ (chỉ nhận ACTIVE hoặc INACTIVE)",
-                        HttpStatus.BAD_REQUEST);
-            }
-        }
-
-        String normalizedKeyword = normalizeFilter(keyword);
-        String lowerKeyword = normalizedKeyword == null ? null : normalizedKeyword.toLowerCase(Locale.ROOT);
-        String finalStatus = normalizedStatus;
+        String normalizedStatus = parseOptionalStatusFilter(status);
+        String trimmedKeyword = normalizeBlankToNull(keyword);
+        String lowerKeyword = trimmedKeyword != null ? trimmedKeyword.toLowerCase(Locale.ROOT) : null;
         LocalDateTime now = LocalDateTime.now();
 
         return voucherRepository.findByDeletedAtIsNullOrderByVoucherIdDesc()
                 .stream()
-                .filter(v -> finalStatus == null || finalStatus.equalsIgnoreCase(v.getStatus()))
-                .filter(v -> lowerKeyword == null
-                        || (v.getCode() != null && v.getCode().toLowerCase(Locale.ROOT).contains(lowerKeyword))
-                        || (v.getName() != null && v.getName().toLowerCase(Locale.ROOT).contains(lowerKeyword)))
-                .map(voucher -> toResponse(voucher, false, null, now, true, 0L))
+                .filter(voucher -> matchesAdminFilter(voucher, normalizedStatus, lowerKeyword))
+                .map(voucher -> VoucherMapper.toResponse(
+                        voucher,
+                        false,
+                        null,
+                        isVoucherActiveAt(voucher, now),
+                        true,
+                        0L
+                ))
                 .toList();
     }
 
-    // UC-29.2: View Voucher Details
+    // UC-28.2: Xem chi tiết mã giảm giá
     @Transactional(readOnly = true)
     public VoucherResponse getAdminVoucherDetail(Long voucherId) {
-        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá", HttpStatus.NOT_FOUND));
-        return toResponse(voucher, false, null, LocalDateTime.now(), true, 0L);
+        Voucher voucher = findVoucherOrThrow(voucherId, "Không tìm thấy mã giảm giá");
+        LocalDateTime now = LocalDateTime.now();
+        return VoucherMapper.toResponse(voucher, false, null, isVoucherActiveAt(voucher, now), true, 0L);
     }
 
-    // UC-29.3: Create Voucher
+    // UC-28.3: Tạo mã giảm giá mới (BR-51 & BR-52)
     @Transactional
     public VoucherResponse createVoucher(String actorEmail, CreateVoucherRequest request) {
         Admin creatorAdmin = resolveCreatorAdmin(actorEmail);
-
         String normalizedCode = request.code().trim().toUpperCase(Locale.ROOT);
+
         if (voucherRepository.existsByCodeIgnoreCase(normalizedCode)) {
             throw new BusinessException("Mã voucher '" + normalizedCode + "' đã tồn tại", HttpStatus.CONFLICT);
         }
 
-        String normalizedType = request.discountType().trim().toUpperCase(Locale.ROOT);
-        if (!TYPE_PERCENTAGE.equals(normalizedType) && !TYPE_FIXED_AMOUNT.equals(normalizedType)) {
-            throw new BusinessException("Loại giảm giá phải là PERCENTAGE hoặc FIXED_AMOUNT", HttpStatus.BAD_REQUEST);
-        }
-
-        if (TYPE_PERCENTAGE.equals(normalizedType)
-                && request.discountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
-            throw new BusinessException("Phần trăm giảm giá không được vượt quá 100%", HttpStatus.BAD_REQUEST);
-        }
-
-        if (!request.endsAt().isAfter(request.startsAt())) {
-            throw new BusinessException("Thời gian kết thúc phải sau thời gian bắt đầu", HttpStatus.BAD_REQUEST);
-        }
-
-        String normalizedStatus = STATUS_ACTIVE;
-        if (request.status() != null && !request.status().isBlank()) {
-            normalizedStatus = request.status().trim().toUpperCase(Locale.ROOT);
-            if (!STATUS_ACTIVE.equals(normalizedStatus) && !STATUS_INACTIVE.equals(normalizedStatus)) {
-                throw new BusinessException("Trạng thái voucher phải là ACTIVE hoặc INACTIVE", HttpStatus.BAD_REQUEST);
-            }
-        }
-
-        int perCustomerLimit = request.usageLimitPerCustomer() != null ? request.usageLimitPerCustomer() : 1;
-        if (perCustomerLimit > request.usageLimit()) {
-            throw new BusinessException(
-                    "Giới hạn lượt dùng mỗi khách không được vượt quá tổng giới hạn lượt dùng",
-                    HttpStatus.BAD_REQUEST);
-        }
-
         Voucher voucher = new Voucher();
-        voucher.setCode(normalizedCode);
-        voucher.setName(request.name().trim());
-        voucher.setDiscountType(normalizedType);
-        voucher.setDiscountValue(request.discountValue());
-        voucher.setMinOrderValue(request.minOrderValue());
-        voucher.setMaxDiscount(TYPE_PERCENTAGE.equals(normalizedType) ? request.maxDiscount() : null);
-        voucher.setUsageLimit(request.usageLimit());
-        voucher.setUsageLimitPerCustomer(perCustomerLimit);
-        voucher.setStartsAt(request.startsAt());
-        voucher.setEndsAt(request.endsAt());
-        voucher.setStatus(normalizedStatus);
+        applyValidatedVoucherFields(
+                voucher,
+                normalizedCode,
+                request.name(),
+                request.discountType(),
+                request.discountValue(),
+                request.minOrderValue(),
+                request.maxDiscount(),
+                request.usageLimit(),
+                request.usageLimitPerCustomer(),
+                request.startsAt(),
+                request.endsAt(),
+                request.status()
+        );
         voucher.setCreatedBy(creatorAdmin);
 
         Voucher saved = voucherRepository.save(voucher);
-        return toResponse(saved, false, null, LocalDateTime.now(), true, 0L);
+        LocalDateTime now = LocalDateTime.now();
+        return VoucherMapper.toResponse(saved, false, null, isVoucherActiveAt(saved, now), true, 0L);
     }
 
-    // UC-29.4: Delete Voucher (Soft Delete)
+    // Chỉnh sửa thông tin mã giảm giá (BR-51 & BR-52 + không giảm tổng lượt thấp hơn số lượt đã dùng)
+    @Transactional
+    public VoucherResponse updateVoucher(Long voucherId, UpdateVoucherRequest request) {
+        Voucher voucher = findVoucherOrThrow(voucherId, "Không tìm thấy mã giảm giá để chỉnh sửa");
+        String normalizedCode = request.code().trim().toUpperCase(Locale.ROOT);
+
+        if (voucherRepository.existsByCodeIgnoreCaseAndVoucherIdNot(normalizedCode, voucherId)) {
+            throw new BusinessException("Mã voucher '" + normalizedCode + "' đã tồn tại", HttpStatus.CONFLICT);
+        }
+
+        long usedCount = orderRepository.countActiveVoucherUsage(voucherId, INACTIVE_VOUCHER_ORDER_STATUSES);
+        if (request.usageLimit() < usedCount) {
+            throw new BusinessException(
+                    "Tổng lượt dùng không được nhỏ hơn số lượt đã sử dụng (" + usedCount + ")",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        applyValidatedVoucherFields(
+                voucher,
+                normalizedCode,
+                request.name(),
+                request.discountType(),
+                request.discountValue(),
+                request.minOrderValue(),
+                request.maxDiscount(),
+                request.usageLimit(),
+                request.usageLimitPerCustomer(),
+                request.startsAt(),
+                request.endsAt(),
+                request.status()
+        );
+
+        Voucher saved = voucherRepository.save(voucher);
+        LocalDateTime now = LocalDateTime.now();
+        return VoucherMapper.toResponse(saved, false, null, isVoucherActiveAt(saved, now), true, 0L);
+    }
+
+    // UC-28.4: Xóa mềm mã giảm giá (giữ nguyên khóa ngoại cho các đơn hàng lịch sử)
     @Transactional
     public void deleteVoucher(Long voucherId) {
-        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá để xóa", HttpStatus.NOT_FOUND));
+        Voucher voucher = findVoucherOrThrow(voucherId, "Không tìm thấy mã giảm giá để xóa");
         voucher.setDeletedAt(LocalDateTime.now());
         voucher.setStatus(STATUS_INACTIVE);
         voucherRepository.save(voucher);
     }
 
-    // Toggle voucher status (ACTIVE <-> INACTIVE)
+    // Chuyển nhanh trạng thái ACTIVE <-> INACTIVE
     @Transactional
     public VoucherResponse updateVoucherStatus(Long voucherId, UpdateVoucherStatusRequest request) {
-        Voucher voucher = voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy mã giảm giá", HttpStatus.NOT_FOUND));
-
-        String normalizedStatus = request.status().trim().toUpperCase(Locale.ROOT);
-        if (!STATUS_ACTIVE.equals(normalizedStatus) && !STATUS_INACTIVE.equals(normalizedStatus)) {
-            throw new BusinessException("Trạng thái voucher phải là ACTIVE hoặc INACTIVE", HttpStatus.BAD_REQUEST);
-        }
+        Voucher voucher = findVoucherOrThrow(voucherId, "Không tìm thấy mã giảm giá");
+        String normalizedStatus = parseRequiredStatus(request.status());
 
         voucher.setStatus(normalizedStatus);
         Voucher saved = voucherRepository.save(voucher);
-        return toResponse(saved, false, null, LocalDateTime.now(), true, 0L);
+        LocalDateTime now = LocalDateTime.now();
+        return VoucherMapper.toResponse(saved, false, null, isVoucherActiveAt(saved, now), true, 0L);
     }
 
+    // ==================== PRIVATE HELPERS ====================
+
+    private void applyValidatedVoucherFields(
+            Voucher voucher,
+            String normalizedCode,
+            String name,
+            String discountType,
+            BigDecimal discountValue,
+            BigDecimal minOrderValue,
+            BigDecimal maxDiscount,
+            Integer usageLimit,
+            Integer usageLimitPerCustomer,
+            LocalDateTime startsAt,
+            LocalDateTime endsAt,
+            String rawStatus
+    ) {
+        String normalizedType = parseDiscountType(discountType);
+        if (TYPE_PERCENTAGE.equals(normalizedType)
+                && discountValue.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new BusinessException("Phần trăm giảm giá không được vượt quá 100%", HttpStatus.BAD_REQUEST);
+        }
+
+        if (!endsAt.isAfter(startsAt)) {
+            throw new BusinessException("Thời gian kết thúc phải sau thời gian bắt đầu", HttpStatus.BAD_REQUEST);
+        }
+
+        String normalizedStatus = rawStatus != null && !rawStatus.isBlank()
+                ? parseRequiredStatus(rawStatus)
+                : STATUS_ACTIVE;
+
+        int perCustomerLimit = usageLimitPerCustomer != null ? usageLimitPerCustomer : 1;
+        if (perCustomerLimit > usageLimit) {
+            throw new BusinessException(
+                    "Giới hạn lượt dùng mỗi khách không được vượt quá tổng giới hạn lượt dùng",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        voucher.setCode(normalizedCode);
+        voucher.setName(name.trim());
+        voucher.setDiscountType(normalizedType);
+        voucher.setDiscountValue(discountValue);
+        voucher.setMinOrderValue(minOrderValue);
+        voucher.setMaxDiscount(TYPE_PERCENTAGE.equals(normalizedType) ? maxDiscount : null);
+        voucher.setUsageLimit(usageLimit);
+        voucher.setUsageLimitPerCustomer(perCustomerLimit);
+        voucher.setStartsAt(startsAt);
+        voucher.setEndsAt(endsAt);
+        voucher.setStatus(normalizedStatus);
+    }
+
+    private Voucher findVoucherOrThrow(Long voucherId, String notFoundMessage) {
+        return voucherRepository.findByVoucherIdAndDeletedAtIsNull(voucherId)
+                .orElseThrow(() -> new BusinessException(notFoundMessage, HttpStatus.NOT_FOUND));
+    }
+
+    private Customer getActiveCustomer(String email) {
+        Customer customer = customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản khách hàng", HttpStatus.NOT_FOUND));
+        if (!STATUS_ACTIVE.equals(customer.getStatus())) {
+            throw new BusinessException("Tài khoản hiện đang bị khóa hoặc ngừng hoạt động", HttpStatus.FORBIDDEN);
+        }
+        return customer;
+    }
+
+    private Customer findCustomerIfPresent(String customerEmail) {
+        if (customerEmail == null || customerEmail.isBlank()) {
+            return null;
+        }
+        return customerRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(customerEmail).orElse(null);
+    }
+
+    // Xác định Admin tạo mã (nếu Staff tạo thì gắn Admin quản lý của Staff đó)
     private Admin resolveCreatorAdmin(String actorEmail) {
-        return adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
-                .map(admin -> {
-                    if (!STATUS_ACTIVE.equals(admin.getStatus())) {
-                        throw new BusinessException("Tài khoản quản trị viên hiện không hoạt động", HttpStatus.FORBIDDEN);
-                    }
-                    return admin;
-                })
-                .orElseGet(() -> {
-                    Staff staff = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail)
-                            .filter(s -> STATUS_ACTIVE.equals(s.getStatus()))
-                            .orElseThrow(() -> new BusinessException(
-                                    "Không tìm thấy tài khoản quản trị hoặc nhân viên hoạt động",
-                                    HttpStatus.FORBIDDEN));
-                    return staff.getManagedByAdmin();
-                });
+        Optional<Admin> adminOpt = adminRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail);
+        if (adminOpt.isPresent()) {
+            Admin admin = adminOpt.get();
+            if (!STATUS_ACTIVE.equals(admin.getStatus())) {
+                throw new BusinessException("Tài khoản quản trị viên hiện không hoạt động", HttpStatus.FORBIDDEN);
+            }
+            return admin;
+        }
+
+        Optional<Staff> staffOpt = staffRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(actorEmail);
+        if (staffOpt.isPresent()) {
+            Staff staff = staffOpt.get();
+            if (!STATUS_ACTIVE.equals(staff.getStatus())) {
+                throw new BusinessException("Tài khoản nhân viên hiện không hoạt động", HttpStatus.FORBIDDEN);
+            }
+            return staff.getManagedByAdmin();
+        }
+
+        throw new BusinessException("Không tìm thấy tài khoản quản trị hoặc nhân viên hoạt động", HttpStatus.FORBIDDEN);
     }
 
-    private boolean isVoucherCurrentlyUsable(Voucher voucher, LocalDateTime now) {
+    private boolean isVoucherActiveAt(Voucher voucher, LocalDateTime now) {
         return voucher.getDeletedAt() == null
                 && STATUS_ACTIVE.equals(voucher.getStatus())
                 && !now.isBefore(voucher.getStartsAt())
                 && !now.isAfter(voucher.getEndsAt());
     }
 
-    private String normalizeFilter(String value) {
-        if (value == null || value.isBlank()) {
+    private String parseDiscountType(String rawType) {
+        String upper = rawType.trim().toUpperCase(Locale.ROOT);
+        if (!TYPE_PERCENTAGE.equals(upper) && !TYPE_FIXED_AMOUNT.equals(upper)) {
+            throw new BusinessException("Loại giảm giá phải là PERCENTAGE hoặc FIXED_AMOUNT", HttpStatus.BAD_REQUEST);
+        }
+        return upper;
+    }
+
+    private String parseRequiredStatus(String rawStatus) {
+        String upper = rawStatus.trim().toUpperCase(Locale.ROOT);
+        if (!STATUS_ACTIVE.equals(upper) && !STATUS_INACTIVE.equals(upper)) {
+            throw new BusinessException("Trạng thái voucher phải là ACTIVE hoặc INACTIVE", HttpStatus.BAD_REQUEST);
+        }
+        return upper;
+    }
+
+    private String parseOptionalStatusFilter(String rawStatus) {
+        String trimmed = normalizeBlankToNull(rawStatus);
+        if (trimmed == null) {
             return null;
         }
-        return value.trim();
+        String upper = trimmed.toUpperCase(Locale.ROOT);
+        if (!STATUS_ACTIVE.equals(upper) && !STATUS_INACTIVE.equals(upper)) {
+            throw new BusinessException(
+                    "Trạng thái lọc không hợp lệ (chỉ nhận ACTIVE hoặc INACTIVE)",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        return upper;
     }
 
-    private String formatVndPlain(BigDecimal value) {
-        return String.format(Locale.US, "%,.0f", value).replace(',', '.');
+    private boolean matchesAdminFilter(Voucher voucher, String status, String lowerKeyword) {
+        if (status != null && !status.equalsIgnoreCase(voucher.getStatus())) {
+            return false;
+        }
+        if (lowerKeyword == null) {
+            return true;
+        }
+        boolean matchCode = voucher.getCode() != null
+                && voucher.getCode().toLowerCase(Locale.ROOT).contains(lowerKeyword);
+        boolean matchName = voucher.getName() != null
+                && voucher.getName().toLowerCase(Locale.ROOT).contains(lowerKeyword);
+        return matchCode || matchName;
     }
 
+    // Gom nhóm số lượt khách đã dùng theo từng voucher_id trong 1 câu GROUP BY (tránh N+1 query)
     private Map<Long, Long> loadCustomerUsageMap(Long customerId) {
-        Map<Long, Long> map = new HashMap<>();
-        for (Object[] row : orderRepository.countCustomerVoucherUsageGrouped(customerId, INACTIVE_VOUCHER_ORDER_STATUSES)) {
+        Map<Long, Long> usageMap = new HashMap<>();
+        List<Object[]> rows = orderRepository.countCustomerVoucherUsageGrouped(
+                customerId, INACTIVE_VOUCHER_ORDER_STATUSES
+        );
+        for (Object[] row : rows) {
             if (row[0] != null && row[1] != null) {
-                map.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+                Long voucherId = ((Number) row[0]).longValue();
+                Long count = ((Number) row[1]).longValue();
+                usageMap.put(voucherId, count);
             }
         }
-        return map;
+        return usageMap;
     }
 
     private String perCustomerLimitReachedMessage(Voucher voucher) {
@@ -411,36 +539,14 @@ public class VoucherService {
         return "Bạn đã dùng hết " + limit + " lượt của mã giảm giá này";
     }
 
-    private VoucherResponse toResponse(
-            Voucher voucher,
-            boolean saved,
-            LocalDateTime savedAt,
-            LocalDateTime now,
-            boolean includeAdminMeta,
-            long customerUsedCount) {
-        int perCustomerLimit = voucher.getUsageLimitPerCustomer();
-        int remainingUses = Math.max(0, perCustomerLimit - (int) Math.min(customerUsedCount, Integer.MAX_VALUE));
-        boolean usedUp = remainingUses <= 0;
-        return new VoucherResponse(
-                voucher.getVoucherId(),
-                voucher.getCode(),
-                voucher.getName(),
-                voucher.getDiscountType(),
-                voucher.getDiscountValue(),
-                voucher.getMinOrderValue(),
-                voucher.getMaxDiscount(),
-                voucher.getUsageLimit(),
-                perCustomerLimit,
-                voucher.getStartsAt(),
-                voucher.getEndsAt(),
-                voucher.getStatus(),
-                includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getAdminId() : null,
-                includeAdminMeta && voucher.getCreatedBy() != null ? voucher.getCreatedBy().getEmail() : null,
-                saved,
-                savedAt,
-                isVoucherCurrentlyUsable(voucher, now) && !usedUp,
-                usedUp,
-                customerUsedCount,
-                remainingUses);
+    private String normalizeBlankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private String formatVndPlain(BigDecimal value) {
+        return String.format(Locale.US, "%,.0f", value).replace(',', '.');
     }
 }

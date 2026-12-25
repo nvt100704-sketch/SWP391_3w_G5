@@ -1,11 +1,11 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.request.CategoryRequest;
 import com.bookstore.dto.response.CategoryResponse;
 import com.bookstore.dto.response.PagedCategoryResponse;
 import com.bookstore.entity.Category;
-import com.bookstore.repository.CategoryRepository;
-
 import com.bookstore.exception.BusinessException;
+import com.bookstore.repository.CategoryRepository;
 import com.bookstore.repository.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,15 +16,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
 
 @Service
 public class CategoryService {
 
     private static final int MAX_PAGE_SIZE = 50;
-
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
 
@@ -42,33 +40,31 @@ public class CategoryService {
     public PagedCategoryResponse getCategories(int page, int size, String keyword, String status) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
-        Pageable pageable = PageRequest.of(
-                safePage,
-                safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "categoryId")));
 
-        String normalizedKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        String normalizedStatus = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
+        Sort newestFirst = Sort.by(Sort.Direction.DESC, "createdAt", "categoryId");
+        Pageable pageable = PageRequest.of(safePage, safeSize, newestFirst);
 
-        Page<Category> categoryPage = (normalizedKeyword.isEmpty() && normalizedStatus.isEmpty())
-                ? categoryRepository.findByDeletedAtIsNull(pageable)
-                : categoryRepository.searchCategories(normalizedKeyword, normalizedStatus, pageable);
+        String cleanKeyword = (keyword == null) ? "" : keyword.trim().toLowerCase();
+        String cleanStatus = (status == null) ? "" : status.trim().toUpperCase();
 
-        List<CategoryResponse> items = categoryPage.getContent().stream()
-                .map(this::toResponse)
-                .toList();
+        Page<Category> result = categoryRepository.searchCategories(cleanKeyword, cleanStatus, pageable);
+
+        List<CategoryResponse> items = new ArrayList<>();
+        for (Category c : result.getContent()) {
+            items.add(toResponse(c));
+        }
 
         return new PagedCategoryResponse(
                 items,
-                categoryPage.getNumber(),
-                categoryPage.getSize(),
-                categoryPage.getTotalElements(),
-                categoryPage.getTotalPages());
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
     }
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getActiveCategories() {
-        
         List<Long> allowedCategoryIds = List.of();
         return categoryRepository.findByDeletedAtIsNullAndStatusOrderByNameAsc("ACTIVE").stream()
                 .filter(c -> allowedCategoryIds.isEmpty() || allowedCategoryIds.contains(c.getCategoryId()))
@@ -78,15 +74,28 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse create(CategoryRequest req) {
-        String normalizedName = req.getName().trim();
+        String name = req.getName().trim();
+        String description = (req.getDescription() != null) ? req.getDescription().trim() : null;
 
-        if (categoryRepository.findByNameIgnoreCaseAndDeletedAtIsNull(normalizedName).isPresent()) {
-            throw new BusinessException("Danh mục '" + normalizedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        Category existing = categoryRepository.findByNameIgnoreCase(name).orElse(null);
+
+        if (existing != null) {
+            if (existing.getDeletedAt() == null) {
+                throw new BusinessException("Danh mục '" + name + "' đã tồn tại.", HttpStatus.CONFLICT);
+            }
+
+            existing.setDeletedAt(null);
+            existing.setName(name);
+            existing.setDescription(description);
+            existing.setStatus("ACTIVE");
+
+            Category restored = categoryRepository.save(existing);
+            return toResponse(restored);
         }
 
         Category category = new Category();
-        category.setName(normalizedName);
-        category.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
+        category.setName(name);
+        category.setDescription(description);
         category.setStatus("ACTIVE");
 
         Category saved = categoryRepository.save(category);
@@ -94,29 +103,27 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryResponse updateCategory(Long id, CategoryRequest request) {
-        Category category = categoryRepository.findById(id)
-                .filter(c -> c.getDeletedAt() == null)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+    public CategoryResponse updateCategory(Long id, CategoryRequest req) {
+        Category category = getCategoryOrThrow(id);
+        String name = req.getName().trim();
 
-        String trimmedName = request.getName().trim();
-        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNotAndDeletedAtIsNull(trimmedName, id)) {
-            throw new BusinessException("Danh mục '" + trimmedName + "' đã tồn tại.", HttpStatus.CONFLICT);
+        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNot(name, id)) {
+            throw new BusinessException("Danh mục '" + name + "' đã tồn tại.", HttpStatus.CONFLICT);
         }
 
-        if (request.getStatus() != null && !request.getStatus().isBlank()) {
-            String normalizedStatus = request.getStatus().trim().toUpperCase();
-            if (!"ACTIVE".equals(normalizedStatus) && !"INACTIVE".equals(normalizedStatus)) {
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            String newStatus = req.getStatus().trim().toUpperCase();
+            if (!newStatus.equals("ACTIVE") && !newStatus.equals("INACTIVE")) {
                 throw new BusinessException("Trạng thái danh mục không hợp lệ.", HttpStatus.BAD_REQUEST);
             }
-            if ("INACTIVE".equals(normalizedStatus) && "ACTIVE".equalsIgnoreCase(category.getStatus())) {
-                ensureNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+            if (newStatus.equals("INACTIVE") && "ACTIVE".equalsIgnoreCase(category.getStatus())) {
+                checkNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
             }
-            category.setStatus(normalizedStatus);
+            category.setStatus(newStatus);
         }
 
-        category.setName(trimmedName);
-        category.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
+        category.setName(name);
+        category.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
 
         Category updated = categoryRepository.save(category);
         return toResponse(updated);
@@ -124,13 +131,11 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse toggleStatus(Long id) {
-        Category category = categoryRepository.findById(id)
-                .filter(c -> c.getDeletedAt() == null)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+        Category category = getCategoryOrThrow(id);
 
         String nextStatus = "ACTIVE".equalsIgnoreCase(category.getStatus()) ? "INACTIVE" : "ACTIVE";
-        if ("INACTIVE".equals(nextStatus)) {
-            ensureNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+        if (nextStatus.equals("INACTIVE")) {
+            checkNoProductsInCategory(id, "Không thể ngừng hoạt động danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
         }
 
         category.setStatus(nextStatus);
@@ -140,19 +145,27 @@ public class CategoryService {
 
     @Transactional
     public void deleteCategory(Long id) {
-        Category category = categoryRepository.findById(id)
-                .filter(c -> c.getDeletedAt() == null)
-                .orElseThrow(() -> new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND));
+        Category category = getCategoryOrThrow(id);
+        checkNoProductsInCategory(id, "Không thể xóa danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
 
-        ensureNoProductsInCategory(id, "Không thể xóa danh mục vì vẫn còn sản phẩm thuộc danh mục này.");
+        category.setDeletedAt(LocalDateTime.now());
+        category.setStatus("INACTIVE");
 
-        categoryRepository.delete(category);
+        categoryRepository.save(category);
     }
-    
-    private void ensureNoProductsInCategory(Long categoryId, String errorMessage) {
+
+    private Category getCategoryOrThrow(Long id) {
+        Category category = categoryRepository.findById(id).orElse(null);
+        if (category == null || category.getDeletedAt() != null) {
+            throw new BusinessException("Không tìm thấy danh mục.", HttpStatus.NOT_FOUND);
+        }
+        return category;
+    }
+
+    private void checkNoProductsInCategory(Long categoryId, String errorMessage) {
         long productCount = productRepository.countByCategoryCategoryIdAndDeletedAtIsNullAndStatusIn(
-                categoryId,
-                List.of("ACTIVE", "INACTIVE"));
+                categoryId, List.of("ACTIVE", "INACTIVE")
+        );
         if (productCount > 0) {
             throw new BusinessException(errorMessage, HttpStatus.CONFLICT);
         }
@@ -165,6 +178,7 @@ public class CategoryService {
                 c.getDescription(),
                 c.getStatus(),
                 c.getCreatedAt(),
-                c.getUpdatedAt());
+                c.getUpdatedAt()
+        );
     }
 }

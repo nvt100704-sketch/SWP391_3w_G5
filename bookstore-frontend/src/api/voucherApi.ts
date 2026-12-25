@@ -191,13 +191,19 @@ export const voucherApi = {
     return res.data;
   },
 
-  // UC-29.3
+  // UC-28.3
   createVoucher: async (payload: CreateVoucherPayload): Promise<VoucherItem> => {
     const res = await axiosClient.post<VoucherItem>('/admin/vouchers', payload);
     return res.data;
   },
 
-  // UC-29.4
+  // Edit voucher
+  updateVoucher: async (voucherId: number, payload: CreateVoucherPayload): Promise<VoucherItem> => {
+    const res = await axiosClient.put<VoucherItem>(`/admin/vouchers/${voucherId}`, payload);
+    return res.data;
+  },
+
+  // UC-28.4
   deleteVoucher: async (voucherId: number): Promise<void> => {
     await axiosClient.delete(`/admin/vouchers/${voucherId}`);
   },
