@@ -1,13 +1,15 @@
 package com.bookstore.service;
-import com.bookstore.dto.request.CreateNotificationRequest;
-import com.bookstore.entity.CustomerNotification;
-import com.bookstore.repository.NotificationRepository;
 
-import com.bookstore.exception.BusinessException;
+import com.bookstore.dto.request.CreateNotificationRequest;
+import com.bookstore.dto.response.NotificationResponse.*;
 import com.bookstore.entity.Customer;
-import com.bookstore.repository.CustomerRepository;
+import com.bookstore.entity.CustomerNotification;
 import com.bookstore.entity.Staff;
+import com.bookstore.exception.BusinessException;
+import com.bookstore.repository.CustomerRepository;
+import com.bookstore.repository.NotificationRepository;
 import com.bookstore.repository.StaffRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -18,8 +20,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Set;
-
-import static com.bookstore.dto.response.NotificationResponse.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -40,13 +40,20 @@ public class NotificationService {
 
     public Paged<InboxItem> inbox(String email, int page) {
         Long customerId = activeCustomerId(email);
-        return Paged.from(notifications.findByRecipientCustomerId(customerId, pageRequest(page, NEWEST_FIRST))
-                .map(item -> new InboxItem(item.getNotificationId(), item.getTitle(), item.getMessage(),
-                        sentAt(item), item.getReadAt() != null)));
+        PageRequest request = pageRequest(page, NEWEST_FIRST);
+        Page<CustomerNotification> inbox = notifications.findByRecipientCustomerId(customerId, request);
+        return Paged.from(inbox.map(this::toInboxItem));
+    }
+
+    private InboxItem toInboxItem(CustomerNotification item) {
+        boolean read = item.getReadAt() != null;
+        return new InboxItem(item.getNotificationId(), item.getTitle(), item.getMessage(), sentAt(item), read);
     }
 
     public UnreadCount unreadCount(String email) {
-        return new UnreadCount(notifications.countByRecipientCustomerIdAndReadAtIsNull(activeCustomerId(email)));
+        Long customerId = activeCustomerId(email);
+        long unread = notifications.countByRecipientCustomerIdAndReadAtIsNull(customerId);
+        return new UnreadCount(unread);
     }
 
     @Transactional
@@ -110,10 +117,11 @@ public class NotificationService {
     }
 
     private Long activeCustomerId(String email) {
-        return customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .filter(account -> "ACTIVE".equals(account.getStatus()))
-                .map(Customer::getCustomerId)
-                .orElseThrow(() -> new BusinessException("Tài khoản khách hàng không còn hoạt động.", HttpStatus.FORBIDDEN));
+        Customer customer = customers.findByEmailIgnoreCaseAndDeletedAtIsNull(email).orElse(null);
+        if (customer == null || !"ACTIVE".equals(customer.getStatus())) {
+            throw new BusinessException("Tài khoản khách hàng không còn hoạt động.", HttpStatus.FORBIDDEN);
+        }
+        return customer.getCustomerId();
     }
 
     private static Recipient recipient(Customer customer) {
