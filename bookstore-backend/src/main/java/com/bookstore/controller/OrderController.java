@@ -1,7 +1,11 @@
 package com.bookstore.controller;
+
+import com.bookstore.dto.request.CancelOrderRequest;
 import com.bookstore.dto.request.CheckoutRequest;
 import com.bookstore.dto.response.OrderResponse;
 import com.bookstore.dto.response.VnpayNotification;
+import com.bookstore.service.CheckoutService;
+import com.bookstore.service.OrderPaymentService;
 import com.bookstore.service.OrderService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.security.Principal;
 import java.util.Map;
 
@@ -19,55 +24,59 @@ import java.util.Map;
 public class OrderController {
     private static final Logger log = LoggerFactory.getLogger(OrderController.class);
 
-    private final OrderService orders;
+    private final OrderService orderService;
+    private final CheckoutService checkoutService;
+    private final OrderPaymentService paymentService;
 
-    public OrderController(OrderService orders) {
-        this.orders = orders;
+    public OrderController(OrderService orderService, CheckoutService checkoutService, OrderPaymentService paymentService) {
+        this.orderService = orderService;
+        this.checkoutService = checkoutService;
+        this.paymentService = paymentService;
     }
 
     @GetMapping("/orders/checkout")
-    public ResponseEntity<OrderResponse.Checkout> checkout(
-            Principal customer,
-            @RequestParam(required = false) String voucherCode) {
-        return ResponseEntity.ok(orders.checkout(customer.getName(), voucherCode));
+    public OrderResponse.Checkout checkout(Principal customer, @RequestParam(required = false) String voucherCode) {
+        return checkoutService.checkout(customer.getName(), voucherCode);
     }
 
     @PostMapping("/orders")
-    public ResponseEntity<OrderResponse.Placed> place(Principal customer, @Valid @RequestBody CheckoutRequest request,
-                                                      HttpServletRequest servletRequest) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(orders.place(customer.getName(), request, clientIp(servletRequest)));
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderResponse.Placed place(Principal customer,
+                                      @Valid @RequestBody CheckoutRequest request,
+                                      HttpServletRequest servletRequest) {
+        return checkoutService.place(customer.getName(), request, clientIp(servletRequest));
     }
 
     @GetMapping("/orders")
-    public ResponseEntity<OrderResponse.History> history(Principal customer, @RequestParam(defaultValue = "0") int page) {
-        return ResponseEntity.ok(orders.history(customer.getName(), page));
+    public OrderResponse.History history(Principal customer, @RequestParam(defaultValue = "0") int page) {
+        return orderService.history(customer.getName(), page);
     }
 
     @GetMapping("/orders/{id}")
-    public ResponseEntity<OrderResponse.Detail> detail(Principal customer, @PathVariable Long id) {
-        return ResponseEntity.ok(orders.detail(customer.getName(), id));
+    public OrderResponse.Detail detail(Principal customer, @PathVariable Long id) {
+        return orderService.detail(customer.getName(), id);
     }
 
     @PostMapping("/orders/{id}/cancel")
-    public ResponseEntity<OrderResponse.Detail> cancel(Principal customer, @PathVariable Long id,
-                                                         @Valid @RequestBody(required = false) OrderResponse.Cancellation request) {
-        return ResponseEntity.ok(orders.cancel(customer.getName(), id, request == null ? null : request.reason()));
+    public OrderResponse.Detail cancel(Principal customer,
+                                       @PathVariable Long id,
+                                       @Valid @RequestBody(required = false) CancelOrderRequest request) {
+        String reason = request == null ? null : request.reason();
+        return orderService.cancel(customer.getName(), id, reason);
     }
 
     @PostMapping("/orders/{id}/payment")
-    public ResponseEntity<OrderResponse.Placed> payment(Principal customer, @PathVariable Long id,
-                                                         HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(orders.retryPayment(customer.getName(), id, clientIp(servletRequest)));
+    public OrderResponse.Placed retryPayment(Principal customer, @PathVariable Long id, HttpServletRequest request) {
+        return paymentService.retryPayment(customer.getName(), id, clientIp(request));
     }
 
     @GetMapping("/payments/vnpay/ipn")
-    public ResponseEntity<VnpayNotification> notify(@RequestParam Map<String, String> params) {
+    public VnpayNotification receiveIpn(@RequestParam Map<String, String> params) {
         try {
-            return ResponseEntity.ok(orders.acknowledge(params));
+            return paymentService.acknowledge(params);
         } catch (RuntimeException ex) {
             log.error("Could not apply VNPay IPN notification", ex);
-            return ResponseEntity.ok(new VnpayNotification("99", "Unable to update transaction"));
+            return new VnpayNotification("99", "Unable to update transaction");
         }
     }
 
@@ -75,11 +84,11 @@ public class OrderController {
     public ResponseEntity<Void> paymentReturn(@RequestParam Map<String, String> params) {
         try {
             return ResponseEntity.status(HttpStatus.SEE_OTHER)
-                    .location(orders.handleReturn(params)).build();
+                    .location(paymentService.handleReturn(params)).build();
         } catch (RuntimeException ex) {
             log.error("Could not process VNPay return callback", ex);
             return ResponseEntity.status(HttpStatus.SEE_OTHER)
-                    .location(orders.errorReturnLocation()).build();
+                    .location(paymentService.errorReturnLocation()).build();
         }
     }
 

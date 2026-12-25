@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckoutSummary, orderApi, PaymentMethod } from '../api/orderApi';
 import { productManagementError } from '../api/productManagementApi';
 import { profileApi } from '../api/profileApi';
@@ -13,77 +13,47 @@ import { VoucherApplyBox } from '../components/VoucherApplyBox';
 import { orderMoney } from './orderFormatting';
 import './OrderPages.css';
 
-interface CheckoutLocationState {
-  voucherCode?: string | null;
-}
-
-function summaryToAppliedVoucher(result: CheckoutSummary): ApplyVoucherResult | null {
-  if (!result.voucherCode) return null;
-  return {
-    voucherId: 0,
-    code: result.voucherCode,
-    name: result.voucherCode,
-    discountType: 'FIXED_AMOUNT',
-    discountValue: result.voucherDiscount,
-    orderSubtotal: result.subtotal,
-    discountAmount: result.voucherDiscount,
-    finalAmount: result.totalAmount,
-    message: '',
-  };
-}
-
 export function CheckoutPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [summary, setSummary] = useState<CheckoutSummary>();
-  const [appliedVoucher, setAppliedVoucher] = useState<ApplyVoucherResult | null>(null);
+  const [applyingVoucher, setApplyingVoucher] = useState(false);
+  // A request with a null code removes the voucher. No request means the total is confirmed.
+  const [quoteRequest, setQuoteRequest] = useState<{ code: string | null } | null>(
+    () => ({ code: appliedVoucherStorage.get() }),
+  );
+  const [quoteError, setQuoteError] = useState('');
   const [fields, setFields] = useState({ recipientName: '', recipientPhone: '', shippingAddress: '' });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handleVoucherChange = useCallback((next: ApplyVoucherResult | null) => {
-    const nextVoucherCode = next?.code ?? null;
-    setAppliedVoucher(next);
-    appliedVoucherStorage.set(nextVoucherCode);
-    orderApi.checkout(undefined, nextVoucherCode).then(result => {
-      setSummary(result);
-      if (!result.voucherCode) {
-        setAppliedVoucher(null);
-        appliedVoucherStorage.clear();
-      }
-    }).catch(err => {
-      setError(productManagementError(err, 'Không thể cập nhật tóm tắt đơn hàng.'));
-    });
+    setQuoteRequest({ code: next?.code ?? null });
   }, []);
 
   useEffect(() => {
+    if (!quoteRequest) return;
     const controller = new AbortController();
-    const state = location.state as CheckoutLocationState | null;
-    const initialVoucherCode =
-      state && state.voucherCode !== undefined
-        ? state.voucherCode
-        : appliedVoucherStorage.get();
-
-    if (initialVoucherCode) {
-      appliedVoucherStorage.set(initialVoucherCode);
-    }
-
-    orderApi.checkout(controller.signal, initialVoucherCode).then(result => {
+    setQuoteError('');
+    setError('');
+    orderApi.checkout(controller.signal, quoteRequest.code).then(result => {
       if (controller.signal.aborted) return;
       setSummary(result);
-      if (result.items.length > 0 && result.voucherCode) {
-        setAppliedVoucher(summaryToAppliedVoucher(result));
-        appliedVoucherStorage.set(result.voucherCode);
-      } else {
-        setAppliedVoucher(null);
-        if (initialVoucherCode) {
-          appliedVoucherStorage.clear();
-        }
+      appliedVoucherStorage.set(result.voucherCode);
+      setQuoteRequest(null);
+      if (quoteRequest.code && !result.voucherCode && result.items.length) {
+        setError('Mã giảm giá không còn áp dụng được. Vui lòng kiểm tra lại tổng thanh toán.');
       }
     }).catch(err => {
-      if (!controller.signal.aborted) setError(productManagementError(err, 'Không thể tải đơn hàng để thanh toán.'));
+      if (!controller.signal.aborted) {
+        setQuoteError(productManagementError(err, 'Không thể cập nhật tổng thanh toán. Vui lòng thử lại.'));
+      }
     });
+    return () => controller.abort();
+  }, [quoteRequest]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     profileApi.getOwnProfile().then(profile => {
       if (!controller.signal.aborted) {
         setFields(current => ({
@@ -94,14 +64,15 @@ export function CheckoutPage() {
       }
     }).catch(() => {});
     return () => controller.abort();
-  }, [location.state]);
+  }, []);
 
   const voucherDiscount = summary?.voucherDiscount ?? 0;
   const finalTotal = summary?.totalAmount ?? 0;
+  const updatingTotal = applyingVoucher || quoteRequest !== null;
 
   const place = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!summary?.items.length || saving) return;
+    if (!summary?.items.length || saving || updatingTotal) return;
     setError('');
     setSaving(true);
     try {
@@ -127,7 +98,11 @@ export function CheckoutPage() {
     <Link className="order-link" to="/cart">← Quay về giỏ hàng</Link>
     <h1>Thanh toán</h1>
     {error && <Alert type="error" message={error} />}
-    {!summary && !error && <p role="status">Đang tải sản phẩm đã chọn...</p>}
+    {quoteError && quoteRequest && <div className="order-stack">
+      <Alert type="error" message={quoteError} />
+      <Button type="button" onClick={() => setQuoteRequest({ ...quoteRequest })}>Thử lại</Button>
+    </div>}
+    {!summary && !quoteError && <p role="status">Đang tải sản phẩm đã chọn...</p>}
     {summary && summary.items.length === 0 && <div className="order-card">
       <p>Bạn chưa chọn sản phẩm để đặt hàng.</p><Link className="order-link" to="/cart">Chọn sản phẩm trong giỏ</Link>
     </div>}
@@ -168,21 +143,28 @@ export function CheckoutPage() {
         )}</ul>
         <VoucherApplyBox
           orderSubtotal={summary.subtotal}
-          applied={appliedVoucher}
+          applied={summary.voucherCode ? {
+            code: summary.voucherCode, orderSubtotal: summary.subtotal, discountAmount: voucherDiscount,
+          } : null}
+          applying={updatingTotal || saving}
+          onApplyingChange={setApplyingVoucher}
           onAppliedChange={handleVoucherChange}
         />
         <dl className="order-totals">
           <dt>Tạm tính</dt><dd>{orderMoney(summary.subtotal)}</dd>
           {voucherDiscount > 0 && (
             <>
-              <dt style={{ color: '#047857' }}>Giảm giá{(summary.voucherCode || appliedVoucher?.code) ? ` (${summary.voucherCode || appliedVoucher?.code})` : ''}</dt>
+              <dt style={{ color: '#047857' }}>Giảm giá ({summary.voucherCode})</dt>
               <dd style={{ color: '#047857' }}>−{orderMoney(voucherDiscount)}</dd>
             </>
           )}
           <dt>Phí vận chuyển</dt><dd>{summary.shippingFee === 0 ? 'Miễn phí' : orderMoney(summary.shippingFee)}</dd>
           <dt>Tổng thanh toán</dt><dd>{orderMoney(finalTotal)}</dd>
         </dl>
-        <Button type="submit" fullWidth loading={saving}>{paymentMethod === 'COD' ? 'Đặt hàng' : 'Thanh toán VNPay'}</Button>
+        {updatingTotal && !quoteError && <p role="status">Đang cập nhật tổng thanh toán...</p>}
+        <Button type="submit" fullWidth loading={saving} disabled={updatingTotal}>
+          {paymentMethod === 'COD' ? 'Đặt hàng' : 'Thanh toán VNPay'}
+        </Button>
         <Link className="order-link" to="/orders">Xem đơn hàng của tôi</Link>
       </section>
     </form>}

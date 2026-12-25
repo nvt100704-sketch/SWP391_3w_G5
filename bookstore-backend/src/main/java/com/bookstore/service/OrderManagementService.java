@@ -1,33 +1,38 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.request.OrderStatusRequest;
 import com.bookstore.dto.response.OrderManagementResponse;
 import com.bookstore.entity.OrderPayment;
+import com.bookstore.entity.ShopOrder.Status;
 import com.bookstore.entity.ShopOrder;
-import com.bookstore.repository.OrderPaymentRepository;
-import com.bookstore.repository.OrderRepository;
-
-import com.bookstore.util.PublicRecordCode;
-
+import com.bookstore.entity.Staff;
 import com.bookstore.exception.BusinessException;
 import com.bookstore.repository.AdminRepository;
-import com.bookstore.entity.Staff;
+import com.bookstore.repository.OrderPaymentRepository;
+import com.bookstore.repository.OrderRepository;
 import com.bookstore.repository.StaffRepository;
+import com.bookstore.util.PublicRecordCode;
+
+import jakarta.persistence.criteria.Predicate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import jakarta.persistence.criteria.Predicate;
-import java.util.ArrayList;
-import java.util.Locale;
-import java.util.List;
-import java.time.Instant;
-import com.bookstore.entity.ShopOrder.Status;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 @Service
 public class OrderManagementService {
+    private static final Logger log = LoggerFactory.getLogger(OrderManagementService.class);
+
     private final OrderRepository orders;
     private final OrderService orderService;
     private final OrderPaymentRepository payments;
@@ -93,7 +98,7 @@ public class OrderManagementService {
     @Transactional(readOnly = true)
     public OrderManagementResponse.Detail detail(Authentication actor, Long id) {
         requireReader(actor);
-        return toDetail(orders.findById(id).orElseThrow(this::notFound), true);
+        return toDetail(orders.findById(id).orElseThrow(this::notFound));
     }
 
     @Transactional
@@ -103,7 +108,7 @@ public class OrderManagementService {
         Status expected = parseStatus(request.expectedStatus());
         Status target = parseStatus(request.status());
         ShopOrder order = orders.findForUpdate(id).orElseThrow(this::notFound);
-        if (expected == null || order.status != expected) {
+        if (expected == null || order.getStatus() != expected) {
             throw conflict("Đơn hàng đã thay đổi. Vui lòng tải lại chi tiết.");
         }
 
@@ -114,49 +119,45 @@ public class OrderManagementService {
 
         Instant now = Instant.now();
         switch (target) {
-            case CONFIRMED -> {
-                order.status = Status.CONFIRMED;
-                order.confirmedAt = now;
-            }
+            case CONFIRMED -> order.confirm(now);
             case CANCELED -> {
                 String reason = request.cancelReason();
                 if (reason == null || reason.isBlank() || reason.length() > 500) {
                     throw new BusinessException("Vui lòng nhập lý do hủy (tối đa 500 ký tự).");
                 }
-                order.cancelReason = reason.strip();
+                order.setCancelReason(reason.strip());
                 orderService.completeCancellation(order); // releases reserved inventory
-                payment.status = OrderPayment.Status.FAILED;
+                payment.markFailed();
             }
             case SHIPPING -> orderService.markShipped(order); // consumes reserved + on-hand once
             case DELIVERED -> {
-                // Direct CONFIRMED -> DELIVERED must export reserved stock exactly once.
-                // The existing order lock and markShipped overload keep this atomic.
-                if (order.status == Status.CONFIRMED) orderService.markShipped(order);
-                order.status = Status.DELIVERED;
-                order.deliveredAt = now;
-                if (order.paymentMethod == ShopOrder.Method.COD && payment.status == OrderPayment.Status.PENDING) {
-                    payment.status = OrderPayment.Status.PAID;
-                    payment.paidAt = now;
-                    payment.confirmedBy = handler;
+                if (order.getStatus() == Status.CONFIRMED) {
+                    orderService.markShipped(order);
+                }
+                order.markDelivered(now);
+                if (order.getPaymentMethod() == ShopOrder.Method.COD && payment.getStatus() == OrderPayment.Status.PENDING) {
+                    payment.confirmCod(handler, now);
                 }
             }
             default -> throw conflict("Trạng thái không được phép cập nhật thủ công.");
         }
         // staff_id references Staff, not Admin. Admin must never overwrite it with an Admin ID.
-        if (handler != null) order.staff = handler;
-        else org.slf4j.LoggerFactory.getLogger(OrderManagementService.class).info(
-                "Order {} status changed by ADMIN {}: {} -> {}", id, actor.getName(), expected, target);
-        return toDetail(order, true);
+        if (handler != null) {
+            order.setStaff(handler);
+        } else {
+            log.info("Order {} status changed by ADMIN {}: {} -> {}", id, actor.getName(), expected, target);
+        }
+        return toDetail(order);
     }
 
     // VNPay confirmation/expiry belong to the existing gateway; no manual payment or refund.
     // Admin/Staff can cancel unpaid COD orders only while awaiting confirmation.
     private List<Status> allowedStatuses(ShopOrder order, OrderPayment payment) {
-        if (payment == null || payment.method != order.paymentMethod) return List.of();
-        boolean cod = order.paymentMethod == ShopOrder.Method.COD;
-        boolean unpaidCod = cod && payment.status == OrderPayment.Status.PENDING;
-        boolean paid = payment.status == OrderPayment.Status.PAID;
-        return switch (order.status) {
+        if (payment == null || payment.getMethod() != order.getPaymentMethod()) return List.of();
+        boolean cod = order.getPaymentMethod() == ShopOrder.Method.COD;
+        boolean unpaidCod = cod && payment.getStatus() == OrderPayment.Status.PENDING;
+        boolean paid = payment.getStatus() == OrderPayment.Status.PAID;
+        return switch (order.getStatus()) {
             case PENDING_CONFIRMATION -> unpaidCod ? List.of(Status.CONFIRMED, Status.CANCELED) : List.of();
             case CONFIRMED -> unpaidCod || paid ? List.of(Status.SHIPPING, Status.DELIVERED) : List.of();
             case SHIPPING -> unpaidCod || paid ? List.of(Status.DELIVERED) : List.of();
@@ -168,12 +169,21 @@ public class OrderManagementService {
         return new BusinessException(message, HttpStatus.CONFLICT);
     }
 
-    private OrderManagementResponse.Detail toDetail(ShopOrder order, boolean canManage) {
-        List<Status> next = canManage ? allowedStatuses(order,
-                payments.findFirstByOrderIdOrderByIdDesc(order.id).orElse(null)) : List.of();
-        return new OrderManagementResponse.Detail(orderService.toDetail(order), order.customer.getCustomerId(),
-                order.customer.getFullName(), order.customer.getEmail(), order.staff == null ? null : order.staff.getStaffId(),
-                order.staff == null ? null : order.staff.getEmail(), order.voucherDiscount, order.placedAt, next);
+    private OrderManagementResponse.Detail toDetail(ShopOrder order) {
+        OrderPayment payment = payments.findFirstByOrderIdOrderByIdDesc(order.getId()).orElse(null);
+        List<Status> next = allowedStatuses(order, payment);
+        Staff handler = order.getStaff();
+        return new OrderManagementResponse.Detail(
+                orderService.toDetail(order),
+                order.getCustomer().getCustomerId(),
+                order.getCustomer().getFullName(),
+                order.getCustomer().getEmail(),
+                handler == null ? null : handler.getStaffId(),
+                handler == null ? null : handler.getEmail(),
+                order.getVoucherDiscount(),
+                order.getPlacedAt(),
+                next
+        );
     }
 
     private BusinessException notFound() {
@@ -181,9 +191,15 @@ public class OrderManagementService {
     }
 
     private OrderManagementResponse.Row row(ShopOrder order) {
-        return new OrderManagementResponse.Row(orderService.summary(order), order.customer.getCustomerId(),
-                order.customer.getFullName(), order.recipientName, order.recipientPhone,
-                allowedStatuses(order, payments.findFirstByOrderIdOrderByIdDesc(order.id).orElse(null)));
+        OrderPayment payment = payments.findFirstByOrderIdOrderByIdDesc(order.getId()).orElse(null);
+        return new OrderManagementResponse.Row(
+                orderService.summary(order),
+                order.getCustomer().getCustomerId(),
+                order.getCustomer().getFullName(),
+                order.getRecipientName(),
+                order.getRecipientPhone(),
+                allowedStatuses(order, payment)
+        );
     }
 
     private void requireReader(Authentication actor) {

@@ -11,27 +11,33 @@ import org.springframework.stereotype.Component;
 public class OrderPaymentExpiry {
     private static final Logger log = LoggerFactory.getLogger(OrderPaymentExpiry.class);
 
-    private final OrderService orders;
+    private final OrderPaymentService paymentService;
     private final VnpayGateway gateway;
 
-    public OrderPaymentExpiry(OrderService orders, VnpayGateway gateway) {
-        this.orders = orders;
+    public OrderPaymentExpiry(OrderPaymentService paymentService, VnpayGateway gateway) {
+        this.paymentService = paymentService;
         this.gateway = gateway;
     }
 
     @Scheduled(fixedDelay = 15_000)
     public void releaseExpiredOrders() {
-        for (Long id : orders.expiredIds()) {
+        for (Long id : paymentService.expiredIds()) {
             try {
-                var pending = orders.pendingAttempt(id).orElse(null);
-                if (pending == null) {
-                    orders.applyExpiry(id, null, new VnpayGateway.Result(VnpayGateway.Outcome.UNPAID, null));
-                } else {
-                    orders.applyExpiry(id, pending.reference(), gateway.query(pending));
-                }
+                reconcilePayment(id);
             } catch (RuntimeException error) {
                 log.warn("Unable to reconcile expired VNPay order {} ({})", id, error.getClass().getSimpleName());
             }
         }
+    }
+
+    private void reconcilePayment(Long orderId) {
+        VnpayGateway.Query pending = paymentService.pendingAttempt(orderId);
+        if (pending == null) {
+            VnpayGateway.Result unpaid = new VnpayGateway.Result(VnpayGateway.Outcome.UNPAID, null);
+            paymentService.applyExpiry(orderId, null, unpaid);
+            return;
+        }
+        VnpayGateway.Result result = gateway.query(pending);
+        paymentService.applyExpiry(orderId, pending.reference(), result);
     }
 }
