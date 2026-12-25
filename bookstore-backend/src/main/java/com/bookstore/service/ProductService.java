@@ -1,18 +1,19 @@
 package com.bookstore.service;
+
 import com.bookstore.dto.response.PagedProductResponse;
 import com.bookstore.dto.response.ProductDetailResponse;
 import com.bookstore.dto.response.ProductListItemResponse;
 import com.bookstore.entity.Book;
+import com.bookstore.entity.Inventory;
 import com.bookstore.entity.Product;
 import com.bookstore.entity.Stationery;
+import com.bookstore.exception.BusinessException;
 import com.bookstore.repository.BookRepository;
+import com.bookstore.repository.CategoryRepository;
+import com.bookstore.repository.InventoryRepository;
 import com.bookstore.repository.ProductRepository;
 import com.bookstore.repository.StationeryRepository;
 
-import com.bookstore.repository.CategoryRepository;
-import com.bookstore.exception.BusinessException;
-import com.bookstore.entity.Inventory;
-import com.bookstore.repository.InventoryRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -28,10 +29,10 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 public class ProductService {
@@ -87,28 +88,19 @@ public class ProductService {
     }
 
     PagedProductResponse toPagedResponse(Page<Product> productPage) {
-        List<Long> productIds = productPage.getContent().stream()
-                .map(Product::getProductId)
-                .toList();
+        List<Product> products = productPage.getContent();
+        Map<Long, Integer> availableStock = loadAvailableStock(products);
+        List<ProductListItemResponse> items = new ArrayList<>();
 
-        Map<Long, Integer> stockMap = productIds.isEmpty()
-                ? Map.of()
-                : inventoryRepository.findByProductIdIn(productIds).stream()
-                        .collect(Collectors.toMap(Inventory::getProductId, Inventory::getAvailableQuantity));
-
-        List<ProductListItemResponse> items = productPage.getContent().stream()
-                .map(p -> new ProductListItemResponse(
-                        p.getProductId(),
-                        p.getName(),
-                        p.getProductType(),
-                        p.getCategory().getCategoryId(),
-                        p.getCategory().getName(),
-                        p.getSellingPrice(),
-                        p.getImageUrl(),
-                        p.getStatus(),
-                        stockMap.getOrDefault(p.getProductId(), 0)
-                ))
-                .toList();
+        for (Product product : products) {
+            int quantity = availableStock.getOrDefault(product.getProductId(), 0);
+            ProductListItemResponse item = new ProductListItemResponse(
+                    product.getProductId(), product.getName(), product.getProductType(),
+                    product.getCategory().getCategoryId(), product.getCategory().getName(),
+                    product.getSellingPrice(), product.getImageUrl(), product.getStatus(), quantity
+            );
+            items.add(item);
+        }
 
         return new PagedProductResponse(
                 items,
@@ -117,6 +109,23 @@ public class ProductService {
                 productPage.getTotalElements(),
                 productPage.getTotalPages()
         );
+    }
+
+    private Map<Long, Integer> loadAvailableStock(List<Product> products) {
+        if (products.isEmpty()) {
+            return Map.of();
+        }
+
+        List<Long> productIds = new ArrayList<>();
+        for (Product product : products) {
+            productIds.add(product.getProductId());
+        }
+
+        Map<Long, Integer> availableStock = new HashMap<>();
+        for (Inventory inventory : inventoryRepository.findByProductIdIn(productIds)) {
+            availableStock.put(inventory.getProductId(), inventory.getAvailableQuantity());
+        }
+        return availableStock;
     }
 
     @Transactional(readOnly = true)
