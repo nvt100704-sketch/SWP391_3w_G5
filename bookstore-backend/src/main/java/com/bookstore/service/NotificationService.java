@@ -63,22 +63,33 @@ public class NotificationService {
 
     public Paged<StaffItem> list(String email, int page) {
         activeStaff(email);
-        return Paged.from(notifications.findByCreatorIsNotNull(pageRequest(page, NEWEST_FIRST))
-                .map(item -> new StaffItem(item.getNotificationId(), item.getTitle(), item.getMessage(), sentAt(item),
-                        recipient(item.getRecipient()), item.getCreator().getEmail())));
+        PageRequest request = pageRequest(page, NEWEST_FIRST);
+        Page<CustomerNotification> sent = notifications.findByCreatorIsNotNull(request);
+        return Paged.from(sent.map(this::toStaffItem));
+    }
+
+    private StaffItem toStaffItem(CustomerNotification item) {
+        Recipient customer = recipient(item.getRecipient());
+        String staffEmail = item.getCreator().getEmail();
+        return new StaffItem(item.getNotificationId(), item.getTitle(), item.getMessage(),
+                sentAt(item), customer, staffEmail);
     }
 
     public Paged<Recipient> recipients(String email, String keyword, int page) {
         activeStaff(email);
-        return Paged.from(customers.findNotificationRecipients(keyword.strip(), pageRequest(page, Sort.by("fullName", "customerId")))
-                .map(NotificationService::recipient));
+        PageRequest request = pageRequest(page, Sort.by("fullName", "customerId"));
+        Page<Customer> results = customers.findNotificationRecipients(keyword.strip(), request);
+        return Paged.from(results.map(NotificationService::recipient));
     }
 
     @Transactional
     public Sent send(String email, CreateNotificationRequest request) {
         Long staffId = activeStaff(email).getStaffId();
-        Set<Long> selected = request.recipientIds() == null ? Set.of() : request.recipientIds();
-        if (request.allCustomers() ? !selected.isEmpty() : selected.isEmpty()) {
+        Set<Long> selected = request.recipientIds();
+        boolean hasSelectedCustomers = selected != null && !selected.isEmpty();
+        boolean bothOptions = request.allCustomers() && hasSelectedCustomers;
+        boolean neitherOption = !request.allCustomers() && !hasSelectedCustomers;
+        if (bothOptions || neitherOption) {
             throw new BusinessException("Vui lòng chọn từng khách hàng hoặc chọn toàn bộ khách hàng đang hoạt động.");
         }
 
@@ -87,15 +98,23 @@ public class NotificationService {
         if (title.isEmpty() || message.isEmpty()) {
             throw new BusinessException("Vui lòng nhập tiêu đề và nội dung thông báo.");
         }
-        LocalDateTime createdAt = LocalDateTime.now();
+
         if (request.allCustomers()) {
-            int count = notifications.insertForAllActiveCustomers(staffId, title, message, createdAt);
-            if (count == 0) {
-                throw new BusinessException("Hiện chưa có khách hàng đang hoạt động.");
-            }
-            return new Sent(count);
+            return sendToAll(staffId, title, message);
         }
-        int count = notifications.insertForSelectedCustomers(staffId, title, message, createdAt, selected);
+        return sendToSelected(staffId, title, message, selected);
+    }
+
+    private Sent sendToAll(Long staffId, String title, String message) {
+        int count = notifications.insertForAllActiveCustomers(staffId, title, message, LocalDateTime.now());
+        if (count == 0) {
+            throw new BusinessException("Hiện chưa có khách hàng đang hoạt động.");
+        }
+        return new Sent(count);
+    }
+
+    private Sent sendToSelected(Long staffId, String title, String message, Set<Long> selected) {
+        int count = notifications.insertForSelectedCustomers(staffId, title, message, LocalDateTime.now(), selected);
         if (count != selected.size()) {
             throw new BusinessException("Có khách hàng đã chọn không còn hoạt động. Vui lòng cập nhật danh sách người nhận.");
         }
@@ -111,9 +130,11 @@ public class NotificationService {
     }
 
     private Staff activeStaff(String email) {
-        return staff.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
-                .filter(account -> "ACTIVE".equals(account.getStatus()))
-                .orElseThrow(() -> new BusinessException("Tài khoản nhân viên không còn hoạt động.", HttpStatus.FORBIDDEN));
+        Staff account = staff.findByEmailIgnoreCaseAndDeletedAtIsNull(email).orElse(null);
+        if (account == null || !"ACTIVE".equals(account.getStatus())) {
+            throw new BusinessException("Tài khoản nhân viên không còn hoạt động.", HttpStatus.FORBIDDEN);
+        }
+        return account;
     }
 
     private Long activeCustomerId(String email) {
