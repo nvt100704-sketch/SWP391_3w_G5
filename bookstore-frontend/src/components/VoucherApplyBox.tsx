@@ -12,20 +12,23 @@ import { ApiErrorResponse } from '../api/axiosClient';
 
 interface VoucherApplyBoxProps {
   orderSubtotal: number;
-  applied: ApplyVoucherResult | null;
+  applied: Pick<ApplyVoucherResult, 'code' | 'orderSubtotal' | 'discountAmount'> | null;
+  applying: boolean;
+  onApplyingChange: (applying: boolean) => void;
   onAppliedChange: (result: ApplyVoucherResult | null) => void;
 }
 
 export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
   orderSubtotal,
   applied,
+  applying,
+  onApplyingChange,
   onAppliedChange,
 }) => {
   const [codeInput, setCodeInput] = useState(applied?.code ?? '');
   const [savedVouchers, setSavedVouchers] = useState<VoucherItem[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [savedError, setSavedError] = useState('');
-  const [applying, setApplying] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -96,6 +99,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
   }, [orderSubtotal, applied, onAppliedChange]);
 
   const applyCode = async (rawCode: string) => {
+    if (applying) return;
     setError('');
     const normalized = rawCode.trim().toUpperCase();
     if (!normalized) {
@@ -107,7 +111,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
       return;
     }
 
-    setApplying(true);
+    onApplyingChange(true);
     try {
       const result = await voucherApi.applyVoucher({
         code: normalized,
@@ -116,14 +120,13 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
       setCodeInput(result.code);
       onAppliedChange(result);
     } catch (err) {
-      onAppliedChange(null);
       if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data?.message) {
         setError(err.response.data.message);
       } else {
         setError('Không thể áp dụng mã giảm giá. Vui lòng thử lại.');
       }
     } finally {
-      setApplying(false);
+      onApplyingChange(false);
     }
   };
 
@@ -160,6 +163,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
       <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
         <input
           type="text"
+          disabled={applying}
           value={codeInput}
           onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
           onKeyDown={(e) => {
@@ -224,6 +228,7 @@ export const VoucherApplyBox: React.FC<VoucherApplyBoxProps> = ({
           </span>
           <button
             type="button"
+            disabled={applying}
             onClick={handleRemove}
             style={{
               border: 'none',

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { cartApi, CartItem } from '../api/cartApi';
 import { productManagementError } from '../api/productManagementApi';
@@ -29,7 +29,8 @@ function CartContent({ customerId }: { customerId: number }) {
   const [busy, setBusy] = useState<number | 'all'>();
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
   const [appliedVoucher, setAppliedVoucher] = useState<ApplyVoucherResult | null>(null);
-  const restoredVoucherRef = useRef(false);
+  const [applyingVoucher, setApplyingVoucher] = useState(false);
+  const [voucherToRestore, setVoucherToRestore] = useState(appliedVoucherStorage.get);
 
   const handleAppliedVoucherChange = useCallback((next: ApplyVoucherResult | null) => {
     setAppliedVoucher(next);
@@ -111,30 +112,31 @@ function CartContent({ customerId }: { customerId: number }) {
   const selectedSubtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
 
   useEffect(() => {
-    if (restoredVoucherRef.current || !items) return;
-    restoredVoucherRef.current = true;
-    const savedCode = appliedVoucherStorage.get();
-    if (!savedCode || selectedSubtotal <= 0) return;
+    if (!items || !voucherToRestore) return;
+    if (selectedSubtotal <= 0) {
+      setVoucherToRestore(null);
+      return;
+    }
 
     let cancelled = false;
     voucherApi
-      .applyVoucher({ code: savedCode, orderSubtotal: selectedSubtotal })
+      .applyVoucher({ code: voucherToRestore, orderSubtotal: selectedSubtotal })
       .then((res) => {
-        if (!cancelled) {
-          setAppliedVoucher(res);
-          appliedVoucherStorage.set(res.code);
-        }
+        if (!cancelled) handleAppliedVoucherChange(res);
       })
       .catch(() => {
-        if (!cancelled) {
-          appliedVoucherStorage.clear();
-        }
+        if (!cancelled) handleAppliedVoucherChange(null);
+      })
+      .finally(() => {
+        if (!cancelled) setVoucherToRestore(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [items, selectedSubtotal]);
+  }, [items, selectedSubtotal, voucherToRestore, handleAppliedVoucherChange]);
 
+  const voucherPending = applyingVoucher || !!voucherToRestore ||
+    (!!appliedVoucher && Math.abs(appliedVoucher.orderSubtotal - selectedSubtotal) >= 0.01);
   const discountAmount = appliedVoucher?.discountAmount ?? 0;
   const finalTotal = Math.max(0, selectedSubtotal - discountAmount);
   return <div className="storefront-page"><Header /><main className="cart-page">
@@ -190,6 +192,8 @@ function CartContent({ customerId }: { customerId: number }) {
         <VoucherApplyBox
           orderSubtotal={selectedSubtotal}
           applied={appliedVoucher}
+          applying={voucherPending}
+          onApplyingChange={setApplyingVoucher}
           onAppliedChange={handleAppliedVoucherChange}
         />
         {appliedVoucher && (
@@ -203,8 +207,11 @@ function CartContent({ customerId }: { customerId: number }) {
           <strong>{money(finalTotal)}</strong>
         </p>
         <Button type="button" fullWidth className="cart-checkout-button"
-          disabled={!selectedItems.length || busy !== undefined || removing !== undefined}
-          onClick={() => navigate('/checkout', { state: { voucherCode: appliedVoucher?.code ?? null } })}>Thanh toán</Button>
+          disabled={!selectedItems.length || busy !== undefined || removing !== undefined || voucherPending}
+          onClick={() => {
+            appliedVoucherStorage.set(appliedVoucher?.code ?? null);
+            navigate('/checkout');
+          }}>Thanh toán</Button>
         <Link to="/products">Tiếp tục mua sắm</Link>
       </aside></div>)}
   </main><Footer /></div>;

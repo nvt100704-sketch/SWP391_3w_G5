@@ -165,7 +165,6 @@ public class VoucherService {
                 .toList();
     }
 
-    // UC-18: Áp dụng mã giảm giá (bước xem trước — OrderService.place sẽ kiểm tra & tính lại khi đặt thật)
     @Transactional(readOnly = true)
     public ApplyVoucherResponse applyVoucher(String customerEmail, ApplyVoucherRequest request) {
         Customer customer = getActiveCustomer(customerEmail);
@@ -174,20 +173,20 @@ public class VoucherService {
         Voucher voucher = voucherRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(normalizedCode)
                 .orElseThrow(() -> new BusinessException("Mã giảm giá không tồn tại", HttpStatus.NOT_FOUND));
 
-        long usedCount = orderRepository.countActiveVoucherUsage(
-                voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES
-        );
-        long customerUsedCount = orderRepository.countCustomerVoucherUsage(
-                customer.getCustomerId(), voucher.getVoucherId(), INACTIVE_VOUCHER_ORDER_STATUSES
-        );
-
-        validateVoucherForOrder(voucher, request.orderSubtotal(), usedCount, customerUsedCount);
-
-        BigDecimal discountAmount = calculateDiscount(voucher, request.orderSubtotal());
+        BigDecimal discountAmount = discountForCustomer(voucher, customer.getCustomerId(), request.orderSubtotal());
         return VoucherMapper.toApplyResponse(voucher, request.orderSubtotal(), discountAmount);
     }
 
-    // Kiểm tra đầy đủ điều kiện BR-17 & BR-18 (dùng chung cho cả Preview và OrderService.place)
+    BigDecimal discountForCustomer(Voucher voucher, Long customerId, BigDecimal subtotal) {
+        Long voucherId = voucher.getVoucherId();
+        long totalUses = orderRepository.countActiveVoucherUsage(voucherId, INACTIVE_VOUCHER_ORDER_STATUSES);
+        long customerUses = orderRepository.countCustomerVoucherUsage(
+                customerId, voucherId, INACTIVE_VOUCHER_ORDER_STATUSES);
+
+        validateVoucherForOrder(voucher, subtotal, totalUses, customerUses);
+        return calculateDiscount(voucher, subtotal);
+    }
+
     public void validateVoucherForOrder(
             Voucher voucher,
             BigDecimal orderSubtotal,
@@ -222,7 +221,6 @@ public class VoucherService {
         }
     }
 
-    // Tính số tiền giảm giá theo BR-19 (dùng BigDecimal để chính xác tiền tệ, dùng chung với OrderService)
     public BigDecimal calculateDiscount(Voucher voucher, BigDecimal orderSubtotal) {
         BigDecimal rawDiscount;
 
